@@ -97,7 +97,9 @@ public partial class HorizonViewControl
         RenderScene();
         Dispatcher.BeginInvoke(async () =>
         {
-            await System.Threading.Tasks.Task.Delay(350);
+            await System.Threading.Tasks.Task.Delay(100);
+            RenderScene();
+            await System.Threading.Tasks.Task.Delay(250);
             _isRedrawingScene = false;
             UpdateBusyState();
         });

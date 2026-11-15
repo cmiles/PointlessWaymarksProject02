@@ -4,25 +4,81 @@ using System.Text.Json.Serialization;
 namespace PointedHorizons.Models;
 
 /// <summary>
-/// A named mountain peak or highpoint loaded from an .hgt companion .peaks.json file.
+/// A named mountain peak or highpoint loaded from an .hgt companion .peaks.json or .points.json file.
 /// </summary>
 public class DemPeakRecord
 {
+    private string _name = string.Empty;
+    private double _lat;
+    private double _lon;
+    private double _ele;
+
     [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
+    public string Name
+    {
+        get => _name;
+        set => _name = value ?? string.Empty;
+    }
 
     [JsonPropertyName("lat")]
-    public double Lat { get; set; }
+    public double Lat
+    {
+        get => _lat;
+        set => _lat = value;
+    }
+
+    [JsonPropertyName("latitude")]
+    public double Latitude
+    {
+        get => _lat;
+        set { if (_lat == 0) _lat = value; }
+    }
 
     [JsonPropertyName("lon")]
-    public double Lon { get; set; }
+    public double Lon
+    {
+        get => _lon;
+        set => _lon = value;
+    }
+
+    [JsonPropertyName("longitude")]
+    public double Longitude
+    {
+        get => _lon;
+        set { if (_lon == 0) _lon = value; }
+    }
+
+    [JsonPropertyName("lng")]
+    public double Lng
+    {
+        get => _lon;
+        set { if (_lon == 0) _lon = value; }
+    }
 
     [JsonPropertyName("ele")]
-    public double Ele { get; set; }
+    public double Ele
+    {
+        get => _ele;
+        set => _ele = value;
+    }
+
+    [JsonPropertyName("elevation")]
+    public double Elevation
+    {
+        get => _ele;
+        set { if (_ele == 0) _ele = value; }
+    }
+
+    [JsonPropertyName("alt")]
+    public double Alt
+    {
+        get => _ele;
+        set { if (_ele == 0) _ele = value; }
+    }
 }
 
 /// <summary>
-/// Root structure of a 1°x1° .peaks.json companion file.
+/// Root structure of a 1°x1° .peaks.json or .points.json companion file.
 /// </summary>
 public class DemTilePeaks
 {
@@ -34,6 +90,9 @@ public class DemTilePeaks
 
     [JsonPropertyName("peaks")]
     public List<DemPeakRecord> Peaks { get; set; } = [];
+
+    [JsonPropertyName("points")]
+    public List<DemPeakRecord>? Points { get; set; }
 }
 
 public class HorizonProfilePoint

@@ -162,6 +162,8 @@ public partial class MainPage
                 }
             };
         }
+
+        SetupOptionsInputAutoScroll();
     }
 
     private void ThemeManager_ThemeChanged(object? sender, EventArgs e)
@@ -504,7 +506,12 @@ public partial class MainPage
 
             if (OptionsPageContainer != null)
             {
-                OptionsPageContainer.Margin = new Thickness(10, 12, 10, 12);
+                OptionsPageContainer.Margin = new Thickness(10, 12, 10, 16);
+            }
+
+            if (OptionsBottomSpacer != null)
+            {
+                OptionsBottomSpacer.Height = 320;
             }
 
             if (CompactNavPanel != null)
@@ -760,6 +767,11 @@ public partial class MainPage
             if (OptionsPageContainer != null)
             {
                 OptionsPageContainer.Margin = new Thickness(16, 20, 16, 20);
+            }
+
+            if (OptionsBottomSpacer != null)
+            {
+                OptionsBottomSpacer.Height = 24;
             }
 
             if (CompactNavPanel != null)
@@ -1538,6 +1550,51 @@ public partial class MainPage
         }
     }
 
+    private void SetupOptionsInputAutoScroll()
+    {
+        if (TxtMapTilerApiKeyInput != null)
+        {
+            TxtMapTilerApiKeyInput.GotFocus += (s, e) =>
+            {
+                ScrollOptionsCardIntoView(CardOptionsMapTiler);
+            };
+        }
+
+        if (TxtGeoNamesUsernameInput != null)
+        {
+            TxtGeoNamesUsernameInput.GotFocus += (s, e) =>
+            {
+                ScrollOptionsCardIntoView(CardOptionsGeoNames);
+            };
+        }
+    }
+
+    private void ScrollOptionsCardIntoView(FrameworkElement? card)
+    {
+        if (OptionsScrollViewer == null || OptionsPageContainer == null || card == null) return;
+
+        double offset = 0;
+        foreach (UIElement child in OptionsPageContainer.Children)
+        {
+            if (child == card) break;
+            if (child is FrameworkElement fe && fe.Visibility == Visibility.Visible)
+            {
+                offset += fe.ActualHeight + fe.Margin.Top + fe.Margin.Bottom;
+            }
+        }
+
+        // Scroll so the card is near the top of the viewport (with a 16px top buffer)
+        var targetOffset = Math.Max(0, offset - 16);
+        OptionsScrollViewer.ScrollToVerticalOffset(targetOffset);
+
+        // Re-apply after short delay to account for soft keyboard slide animation
+        Dispatcher.BeginInvoke(async () =>
+        {
+            await System.Threading.Tasks.Task.Delay(280);
+            OptionsScrollViewer.ScrollToVerticalOffset(targetOffset);
+        });
+    }
+
     private void BtnOpenPmTilesConfig_Click(object sender, RoutedEventArgs e)
     {
         ShowPmTilesModal();
@@ -1770,6 +1827,7 @@ public partial class MainPage
 
     private void BtnRefresh_Click(object sender, RoutedEventArgs e)
     {
+        DemService.ClearMemoryCache();
         ViewModel.ScheduleHorizonGeneration(immediate: true);
     }
 

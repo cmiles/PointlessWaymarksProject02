@@ -264,6 +264,9 @@
                                         ToolTipService.ToolTip="Check online catalog for software updates" />
                             </StackPanel>
                         </Border>
+
+                        <!-- Bottom spacer to ensure bottom cards (MapTiler, Updates) can scroll comfortably above mobile keyboard -->
+                        <Border x:Name="OptionsBottomSpacer" Height="40" Background="Transparent" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

@@ -142,36 +142,70 @@ public partial class AppUpdateWindowControl
             }
         }
 
+        if (WindowRootBorder != null)
+        {
+            WindowRootBorder.Margin = isCompact ? new Thickness(8) : new Thickness(0);
+        }
+
+        if (BtnCloseHeader != null)
+        {
+            if (isCompact)
+            {
+                BtnCloseHeader.Width = 36;
+                BtnCloseHeader.Height = 36;
+                BtnCloseHeader.FontSize = 13;
+            }
+            else
+            {
+                BtnCloseHeader.Width = 26;
+                BtnCloseHeader.Height = 26;
+                BtnCloseHeader.FontSize = 11;
+            }
+        }
+
         if (FooterButtonsGrid != null && BtnDismiss != null && BtnUpdate != null)
         {
             if (isCompact)
             {
-                // Small screen: stack buttons vertically
+                // Small screen: stack buttons vertically and make them twice their current height (~52px) for touch friendliness
                 Grid.SetRow(BtnDismiss, 1);
                 Grid.SetColumn(BtnDismiss, 0);
                 Grid.SetColumnSpan(BtnDismiss, 2);
                 BtnDismiss.HorizontalAlignment = HorizontalAlignment.Stretch;
-                BtnDismiss.Margin = new Thickness(0, 6, 0, 0);
+                BtnDismiss.Margin = new Thickness(0, 10, 0, 0);
+                BtnDismiss.MinHeight = 52;
+                BtnDismiss.Padding = new Thickness(14, 14, 14, 14);
+                BtnDismiss.FontSize = 13.5;
 
                 Grid.SetRow(BtnUpdate, 0);
                 Grid.SetColumn(BtnUpdate, 0);
                 Grid.SetColumnSpan(BtnUpdate, 2);
                 BtnUpdate.HorizontalAlignment = HorizontalAlignment.Stretch;
                 BtnUpdate.Margin = new Thickness(0);
+                BtnUpdate.MinHeight = 52;
+                BtnUpdate.Padding = new Thickness(14, 14, 14, 14);
+                BtnUpdate.FontSize = 13.5;
             }
             else
             {
+                // Desktop: side by side with standard desktop height (~26px)
                 Grid.SetRow(BtnDismiss, 0);
                 Grid.SetColumn(BtnDismiss, 0);
                 Grid.SetColumnSpan(BtnDismiss, 1);
                 BtnDismiss.HorizontalAlignment = HorizontalAlignment.Left;
                 BtnDismiss.Margin = new Thickness(0);
+                BtnDismiss.MinHeight = 26;
+                BtnDismiss.Padding = new Thickness(12, 6, 12, 6);
+                BtnDismiss.FontSize = 11;
 
                 Grid.SetRow(BtnUpdate, 0);
                 Grid.SetColumn(BtnUpdate, 1);
                 Grid.SetColumnSpan(BtnUpdate, 1);
                 BtnUpdate.HorizontalAlignment = HorizontalAlignment.Right;
                 BtnUpdate.Margin = new Thickness(0);
+                BtnUpdate.MinHeight = 26;
+                BtnUpdate.Padding = new Thickness(14, 6, 14, 6);
+                BtnUpdate.FontSize = 11;
             }
         }
 

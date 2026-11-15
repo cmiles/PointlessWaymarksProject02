@@ -211,9 +211,19 @@ public partial class PmTilesConfigControl
             }
 
             var demCount = OfflineDataService.GetLocalDemFileCount();
-            TxtDemStatus.Text = demCount > 0
-                ? $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} found in folder"
-                : "No local DEM files currently in folder (network DEMs will be cached when loaded)";
+            var peaksCount = OfflineDataService.GetLocalPeaksFileCount();
+            if (demCount > 0)
+            {
+                TxtDemStatus.Text = peaksCount > 0
+                    ? $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} and {peaksCount} companion peak file{(peaksCount == 1 ? "" : "s")} found"
+                    : $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} found (0 companion .peaks.json files found)";
+            }
+            else
+            {
+                TxtDemStatus.Text = peaksCount > 0
+                    ? $"No local DEM files found ({peaksCount} companion .peaks.json file{(peaksCount == 1 ? "" : "s")} found)"
+                    : "No local DEM files currently in folder (network DEMs will be cached when loaded)";
+            }
 
             _workingLayers =
             [

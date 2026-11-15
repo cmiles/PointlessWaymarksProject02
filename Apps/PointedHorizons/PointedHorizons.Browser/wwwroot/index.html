@@ -45,6 +45,22 @@
     <script src="js/directions-bar.js"></script>
     <script src="js/pointed-map.js"></script>
     <script src="js/fullscreen-map.js"></script>
+    <script>
+        // Ensure focused input fields automatically scroll into view on mobile devices when virtual keyboard pops up
+        document.addEventListener('focusin', function (e) {
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+                setTimeout(function () {
+                    try {
+                        if (typeof e.target.scrollIntoViewIfNeeded === 'function') {
+                            e.target.scrollIntoViewIfNeeded();
+                        } else if (typeof e.target.scrollIntoView === 'function') {
+                            e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    } catch (err) { }
+                }, 300);
+            }
+        });
+    </script>
 </head>
 
 <body>

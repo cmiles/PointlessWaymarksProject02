@@ -64,8 +64,59 @@ public static class OfflineDataService
 {
     private const string SettingsStorageKey = "pointedhorizons_offline_settings_v1";
 
-    public const string DefaultPhotinoPmTilesDir = @"M:\PointlessWaymarksPublications\pmtiles";
-    public const string DefaultPhotinoDemDir = @"M:\PointlessWaymarksPublications\dem";
+    public static string DefaultPhotinoPmTilesDir
+    {
+        get
+        {
+            try
+            {
+                if (Directory.Exists(@"M:\PointlessWaymarksPublications\pmtiles"))
+                {
+                    return @"M:\PointlessWaymarksPublications\pmtiles";
+                }
+            }
+            catch { }
+
+            try
+            {
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (!string.IsNullOrEmpty(docs))
+                {
+                    return Path.Combine(docs, "PointedHorizons", "pmtiles");
+                }
+            }
+            catch { }
+
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pmtiles");
+        }
+    }
+
+    public static string DefaultPhotinoDemDir
+    {
+        get
+        {
+            try
+            {
+                if (Directory.Exists(@"M:\PointlessWaymarksPublications\dem"))
+                {
+                    return @"M:\PointlessWaymarksPublications\dem";
+                }
+            }
+            catch { }
+
+            try
+            {
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (!string.IsNullOrEmpty(docs))
+                {
+                    return Path.Combine(docs, "PointedHorizons", "dem");
+                }
+            }
+            catch { }
+
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dem");
+        }
+    }
 
     private static string? _customPmTilesDir;
     private static string? _customDemDir;
@@ -75,7 +126,25 @@ public static class OfflineDataService
     private static List<PmTileLayerConfig>? _cachedLayers;
     private static bool _settingsLoaded;
 
+    private static readonly List<string> _additionalSearchDirectories = [];
+    private static readonly object _additionalSearchDirsLock = new();
+
     public static event EventHandler? ConfigChanged;
+
+    /// <summary>
+    /// Registers an additional candidate directory to search for offline PMTiles, DEMs, GPX, and peak files.
+    /// </summary>
+    public static void AddCandidateDirectory(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) return;
+        lock (_additionalSearchDirsLock)
+        {
+            if (!_additionalSearchDirectories.Contains(directory, StringComparer.OrdinalIgnoreCase))
+            {
+                _additionalSearchDirectories.Add(directory);
+            }
+        }
+    }
 
     /// <summary>
     /// Gets whether PMTiles and local filesystem offline storage are supported on the current platform.
@@ -369,6 +438,7 @@ public static class OfflineDataService
     public static void Refresh()
     {
         _cachedLayers = null;
+        DemService.ClearMemoryCache();
         ConfigChanged?.Invoke(null, EventArgs.Empty);
     }
 
@@ -393,38 +463,90 @@ public static class OfflineDataService
                     dirs.Add(Path.Combine(baseDir, "pmtiles"));
                 }
 
-                dirs.Add("/storage/emulated/0/Documents/PointedHorizons/pmtiles");
-                dirs.Add("/storage/emulated/0/Documents/PointedHorizons");
-                dirs.Add("/storage/emulated/0/Download/PointedHorizons/pmtiles");
-                dirs.Add("/storage/emulated/0/Download/PointedHorizons");
+                string[] androidRoots =
+                [
+                    "/storage/emulated/0/Documents/PointedHorizons",
+                    "/storage/emulated/0/Download/PointedHorizons",
+                    "/storage/emulated/0/PointedHorizons",
+                    "/storage/emulated/0/Documents",
+                    "/storage/emulated/0/Download",
+                    "/storage/emulated/0",
+                    "/sdcard/Documents/PointedHorizons",
+                    "/sdcard/Download/PointedHorizons",
+                    "/sdcard/PointedHorizons",
+                    "/sdcard/Documents",
+                    "/sdcard/Download",
+                    "/sdcard"
+                ];
+
+                foreach (var root in androidRoots)
+                {
+                    dirs.Add(Path.Combine(root, "pmtiles"));
+                    dirs.Add(root);
+                }
+
+                // Check external storage volumes (/storage/XXXX-XXXX)
+                try
+                {
+                    var storageDir = new DirectoryInfo("/storage");
+                    if (storageDir.Exists)
+                    {
+                        foreach (var sub in storageDir.GetDirectories())
+                        {
+                            if (!sub.Name.Equals("emulated", StringComparison.OrdinalIgnoreCase) &&
+                                !sub.Name.Equals("self", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var sdPath = sub.FullName;
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons", "pmtiles"));
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons", "pmtiles"));
+                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons", "pmtiles"));
+                                dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "pmtiles"));
+                                dirs.Add(sdPath);
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
             catch { }
         }
 
-        return
-        [
-            .. dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+        lock (_additionalSearchDirsLock)
+        {
+            foreach (var addDir in _additionalSearchDirectories)
             {
-                try
-                {
-                    return Directory.Exists(d);
-                }
-                catch
-                {
-                    return false;
-                }
-            })
-        ];
+                dirs.Add(addDir);
+                dirs.Add(Path.Combine(addDir, "pmtiles"));
+            }
+        }
+
+        return [.. dirs.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
-    /// Returns all candidate directories where DEM (.hgt, .zip) files may be located.
+    /// Returns all candidate directories where DEM (.hgt, .zip) and companion peak/point files may be located.
     /// </summary>
     public static List<string> GetDemCandidateDirectories()
     {
         var dirs = new List<string>();
         var primary = DemDirectory;
-        if (!string.IsNullOrEmpty(primary)) dirs.Add(primary);
+        if (!string.IsNullOrEmpty(primary))
+        {
+            dirs.Add(primary);
+            dirs.Add(Path.Combine(primary, "points"));
+            dirs.Add(Path.Combine(primary, "peaks"));
+            var parent = Path.GetDirectoryName(primary);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                dirs.Add(parent);
+                dirs.Add(Path.Combine(parent, "dem"));
+                dirs.Add(Path.Combine(parent, "points"));
+                dirs.Add(Path.Combine(parent, "peaks"));
+            }
+        }
 
         if (IsAndroid)
         {
@@ -435,30 +557,79 @@ public static class OfflineDataService
                 {
                     dirs.Add(baseDir);
                     dirs.Add(Path.Combine(baseDir, "dem"));
+                    dirs.Add(Path.Combine(baseDir, "points"));
+                    dirs.Add(Path.Combine(baseDir, "peaks"));
                 }
 
-                dirs.Add("/storage/emulated/0/Documents/PointedHorizons/dem");
-                dirs.Add("/storage/emulated/0/Documents/PointedHorizons");
-                dirs.Add("/storage/emulated/0/Download/PointedHorizons/dem");
-                dirs.Add("/storage/emulated/0/Download/PointedHorizons");
+                string[] androidRoots =
+                [
+                    "/storage/emulated/0/Documents/PointedHorizons",
+                    "/storage/emulated/0/Download/PointedHorizons",
+                    "/storage/emulated/0/PointedHorizons",
+                    "/storage/emulated/0/Documents",
+                    "/storage/emulated/0/Download",
+                    "/storage/emulated/0",
+                    "/sdcard/Documents/PointedHorizons",
+                    "/sdcard/Download/PointedHorizons",
+                    "/sdcard/PointedHorizons",
+                    "/sdcard/Documents",
+                    "/sdcard/Download",
+                    "/sdcard"
+                ];
+
+                foreach (var root in androidRoots)
+                {
+                    dirs.Add(Path.Combine(root, "dem"));
+                    dirs.Add(Path.Combine(root, "points"));
+                    dirs.Add(Path.Combine(root, "peaks"));
+                    dirs.Add(root);
+                }
+
+                // Check external storage volumes (/storage/XXXX-XXXX)
+                try
+                {
+                    var storageDir = new DirectoryInfo("/storage");
+                    if (storageDir.Exists)
+                    {
+                        foreach (var sub in storageDir.GetDirectories())
+                        {
+                            if (!sub.Name.Equals("emulated", StringComparison.OrdinalIgnoreCase) &&
+                                !sub.Name.Equals("self", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var sdPath = sub.FullName;
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons", "dem"));
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons", "points"));
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons", "peaks"));
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons", "dem"));
+                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons", "dem"));
+                                dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "dem"));
+                                dirs.Add(Path.Combine(sdPath, "points"));
+                                dirs.Add(Path.Combine(sdPath, "peaks"));
+                                dirs.Add(sdPath);
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
             catch { }
         }
 
-        return
-        [
-            .. dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+        lock (_additionalSearchDirsLock)
+        {
+            foreach (var addDir in _additionalSearchDirectories)
             {
-                try
-                {
-                    return Directory.Exists(d);
-                }
-                catch
-                {
-                    return false;
-                }
-            })
-        ];
+                dirs.Add(addDir);
+                dirs.Add(Path.Combine(addDir, "dem"));
+                dirs.Add(Path.Combine(addDir, "points"));
+                dirs.Add(Path.Combine(addDir, "peaks"));
+            }
+        }
+
+        return [.. dirs.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
@@ -481,10 +652,53 @@ public static class OfflineDataService
                     dirs.Add(baseDir);
                 }
 
-                dirs.Add("/storage/emulated/0/Documents/PointedHorizons/gpx");
-                dirs.Add("/storage/emulated/0/Documents/PointedHorizons");
-                dirs.Add("/storage/emulated/0/Download/PointedHorizons/gpx");
-                dirs.Add("/storage/emulated/0/Download/PointedHorizons");
+                string[] androidRoots =
+                [
+                    "/storage/emulated/0/Documents/PointedHorizons",
+                    "/storage/emulated/0/Download/PointedHorizons",
+                    "/storage/emulated/0/PointedHorizons",
+                    "/storage/emulated/0/Documents",
+                    "/storage/emulated/0/Download",
+                    "/storage/emulated/0",
+                    "/sdcard/Documents/PointedHorizons",
+                    "/sdcard/Download/PointedHorizons",
+                    "/sdcard/PointedHorizons",
+                    "/sdcard/Documents",
+                    "/sdcard/Download",
+                    "/sdcard"
+                ];
+
+                foreach (var root in androidRoots)
+                {
+                    dirs.Add(Path.Combine(root, "gpx"));
+                    dirs.Add(root);
+                }
+
+                // Check external storage volumes (/storage/XXXX-XXXX)
+                try
+                {
+                    var storageDir = new DirectoryInfo("/storage");
+                    if (storageDir.Exists)
+                    {
+                        foreach (var sub in storageDir.GetDirectories())
+                        {
+                            if (!sub.Name.Equals("emulated", StringComparison.OrdinalIgnoreCase) &&
+                                !sub.Name.Equals("self", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var sdPath = sub.FullName;
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons", "gpx"));
+                                dirs.Add(Path.Combine(sdPath, "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons", "gpx"));
+                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons", "gpx"));
+                                dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons"));
+                                dirs.Add(Path.Combine(sdPath, "gpx"));
+                                dirs.Add(sdPath);
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
             catch { }
         }
@@ -497,20 +711,16 @@ public static class OfflineDataService
             catch { }
         }
 
-        return
-        [
-            .. dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+        lock (_additionalSearchDirsLock)
+        {
+            foreach (var addDir in _additionalSearchDirectories)
             {
-                try
-                {
-                    return Directory.Exists(d);
-                }
-                catch
-                {
-                    return false;
-                }
-            })
-        ];
+                dirs.Add(addDir);
+                dirs.Add(Path.Combine(addDir, "gpx"));
+            }
+        }
+
+        return [.. dirs.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
@@ -806,29 +1016,52 @@ public static class OfflineDataService
 
         try
         {
-            string[] candidateExtensions = [".hgt", ".HGT", ".zip", ".ZIP", ".hgt.zip", ".HGT.ZIP"];
+            var raw = tileKey.Trim();
+            var clean = raw;
+            while (clean.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                   clean.EndsWith(".hgt", StringComparison.OrdinalIgnoreCase))
+            {
+                clean = Path.GetFileNameWithoutExtension(clean);
+            }
+
+            string[] candidateExtensions = [".hgt", ".HGT", ".zip", ".ZIP", ".hgt.zip", ".HGT.ZIP", ".HGT.zip"];
+            var candidatePrefixes = new[]
+            {
+                clean,
+                clean.ToUpperInvariant(),
+                clean.ToLowerInvariant(),
+                raw,
+                raw.ToUpperInvariant(),
+                raw.ToLowerInvariant()
+            }.Distinct(StringComparer.Ordinal).ToList();
 
             foreach (var dir in GetDemCandidateDirectories())
             {
                 try
                 {
-                    foreach (var ext in candidateExtensions)
+                    foreach (var prefix in candidatePrefixes)
                     {
-                        var path = Path.Combine(dir, $"{tileKey}{ext}");
-                        if (File.Exists(path)) return path;
+                        foreach (var ext in candidateExtensions)
+                        {
+                            var path = Path.Combine(dir, $"{prefix}{ext}");
+                            if (File.Exists(path)) return path;
+                        }
 
-                        var lowerPath = Path.Combine(dir, $"{tileKey.ToLowerInvariant()}{ext}");
-                        if (File.Exists(lowerPath)) return lowerPath;
-
-                        var upperPath = Path.Combine(dir, $"{tileKey.ToUpperInvariant()}{ext}");
-                        if (File.Exists(upperPath)) return upperPath;
+                        var directPath = Path.Combine(dir, prefix);
+                        if (File.Exists(directPath) &&
+                            (directPath.EndsWith(".hgt", StringComparison.OrdinalIgnoreCase) ||
+                             directPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            return directPath;
+                        }
                     }
 
                     var dirInfo = new DirectoryInfo(dir);
                     if (dirInfo.Exists)
                     {
                         var match = dirInfo.GetFiles()
-                            .FirstOrDefault(f => f.Name.StartsWith(tileKey, StringComparison.OrdinalIgnoreCase) &&
+                            .FirstOrDefault(f => (f.Name.StartsWith(clean, StringComparison.OrdinalIgnoreCase) ||
+                                                  f.Name.StartsWith(raw, StringComparison.OrdinalIgnoreCase)) &&
                                                  (f.Name.EndsWith(".hgt", StringComparison.OrdinalIgnoreCase) ||
                                                   f.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)));
                         if (match != null && File.Exists(match.FullName))
@@ -858,17 +1091,65 @@ public static class OfflineDataService
 
         try
         {
-            var dir = DemDirectory;
-            if (!Directory.Exists(dir))
+            var raw = tileKey.Trim();
+            var clean = raw;
+            while (clean.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                   clean.EndsWith(".hgt", StringComparison.OrdinalIgnoreCase))
             {
-                Directory.CreateDirectory(dir);
+                clean = Path.GetFileNameWithoutExtension(clean);
+            }
+            clean = clean.ToUpperInvariant();
+
+            var targetDirs = new List<string>();
+
+            // 1. If DEM was already known in a candidate directory, keep it there
+            var demPath = FindLocalDemFile(tileKey);
+            if (!string.IsNullOrEmpty(demPath))
+            {
+                var demDir = Path.GetDirectoryName(demPath);
+                if (!string.IsNullOrEmpty(demDir)) targetDirs.Add(demDir);
             }
 
-            var savePath = Path.Combine(dir, $"{tileKey.ToUpperInvariant()}.hgt");
-            if (!File.Exists(savePath))
+            // 2. Primary configured/default DEM directory
+            var primary = DemDirectory;
+            if (!string.IsNullOrEmpty(primary)) targetDirs.Add(primary);
+
+            // 3. Platform writable fallbacks if primary fails
+            try
             {
-                await File.WriteAllBytesAsync(savePath, hgtBytes);
-                Debug.WriteLine($"[OfflineDataService] Cached downloaded DEM to: {savePath}");
+                var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+                if (!string.IsNullOrEmpty(personal)) targetDirs.Add(Path.Combine(personal, "PointedHorizons", "dem"));
+            }
+            catch { }
+
+            try
+            {
+                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(appData)) targetDirs.Add(Path.Combine(appData, "PointedHorizons", "dem"));
+            }
+            catch { }
+
+            foreach (var dir in targetDirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+
+                    var savePath = Path.Combine(dir, $"{clean}.hgt");
+                    if (!File.Exists(savePath) || new FileInfo(savePath).Length == 0)
+                    {
+                        await File.WriteAllBytesAsync(savePath, hgtBytes);
+                        Debug.WriteLine($"[OfflineDataService] Cached downloaded DEM to: {savePath}");
+                        return;
+                    }
+                }
+                catch (Exception exDir)
+                {
+                    Debug.WriteLine($"[OfflineDataService] Unable to save DEM to {dir}: {exDir.Message}");
+                }
             }
         }
         catch (Exception ex)
@@ -878,7 +1159,8 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Checks for a local .peaks.json companion file matching tileKey in candidate DEM directories.
+    /// Checks for a local companion peaks/points file (.peaks.json, .points.json, .hgt.points.json, etc.)
+    /// matching tileKey in candidate DEM and points directories.
     /// </summary>
     public static string? FindLocalPeaksFile(string tileKey)
     {
@@ -887,22 +1169,124 @@ public static class OfflineDataService
 
         try
         {
-            var clean = Path.GetFileNameWithoutExtension(tileKey).Trim();
-            string[] candidateNames =
+            var raw = tileKey.Trim();
+            var clean = raw;
+            while (clean.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                   clean.EndsWith(".hgt", StringComparison.OrdinalIgnoreCase))
+            {
+                clean = Path.GetFileNameWithoutExtension(clean);
+            }
+
+            // 1. Gather all candidate directories to check.
+            // Check the directory where the DEM file itself was found FIRST!
+            var dirs = new List<string>();
+
+            var demPath = FindLocalDemFile(tileKey);
+            if (!string.IsNullOrEmpty(demPath))
+            {
+                var demDir = Path.GetDirectoryName(demPath);
+                if (!string.IsNullOrEmpty(demDir))
+                {
+                    dirs.Add(demDir);
+                    dirs.Add(Path.Combine(demDir, "points"));
+                    dirs.Add(Path.Combine(demDir, "peaks"));
+                    var parentDir = Path.GetDirectoryName(demDir);
+                    if (!string.IsNullOrEmpty(parentDir))
+                    {
+                        dirs.Add(Path.Combine(parentDir, "points"));
+                        dirs.Add(Path.Combine(parentDir, "peaks"));
+                    }
+                }
+            }
+
+            dirs.AddRange(GetDemCandidateDirectories());
+            var candidateDirs = dirs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            string[] candidateExtensions =
             [
-                $"{clean}.peaks.json",
-                $"{clean.ToLowerInvariant()}.peaks.json",
-                $"{clean.ToUpperInvariant()}.peaks.json"
+                ".peaks.json",
+                ".PEAKS.JSON",
+                ".Peaks.Json",
+                ".points.json",
+                ".POINTS.JSON",
+                ".Points.Json",
+                ".hgt.peaks.json",
+                ".HGT.PEAKS.JSON",
+                ".HGT.peaks.json",
+                ".hgt.points.json",
+                ".HGT.POINTS.JSON",
+                ".HGT.points.json",
+                "_peaks.json",
+                "_PEAKS.JSON",
+                "_points.json",
+                "_POINTS.JSON",
+                "-peaks.json",
+                "-PEAKS.JSON",
+                "-points.json",
+                "-POINTS.JSON",
+                ".peaks",
+                ".PEAKS",
+                ".points",
+                ".POINTS",
+                ".hgt.peaks",
+                ".HGT.PEAKS",
+                ".hgt.points",
+                ".HGT.POINTS",
+                ".json",
+                ".JSON",
+                ".hgt.json",
+                ".HGT.JSON",
+                ".HGT.json"
             ];
 
-            foreach (var dir in GetDemCandidateDirectories())
+            var candidatePrefixes = new[]
+            {
+                clean,
+                clean.ToUpperInvariant(),
+                clean.ToLowerInvariant(),
+                raw,
+                raw.ToUpperInvariant(),
+                raw.ToLowerInvariant()
+            }.Distinct(StringComparer.Ordinal).ToList();
+
+            foreach (var dir in candidateDirs)
             {
                 try
                 {
-                    foreach (var name in candidateNames)
+                    // Direct file existence check - DO NOT check Directory.Exists(dir) first,
+                    // as Scoped Storage on Android can return false for Directory.Exists while
+                    // File.Exists on direct child paths succeeds!
+                    foreach (var prefix in candidatePrefixes)
                     {
-                        var path = Path.Combine(dir, name);
-                        if (File.Exists(path)) return path;
+                        foreach (var ext in candidateExtensions)
+                        {
+                            var path = Path.Combine(dir, $"{prefix}{ext}");
+                            if (File.Exists(path)) return path;
+                        }
+                    }
+
+                    // Directory scan fallback (case-insensitive for Android Linux filesystems)
+                    var dirInfo = new DirectoryInfo(dir);
+                    if (dirInfo.Exists)
+                    {
+                        var files = dirInfo.GetFiles();
+                        foreach (var prefix in candidatePrefixes)
+                        {
+                            var match = files.FirstOrDefault(f =>
+                                f.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                                (f.Name.EndsWith(".peaks.json", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".points.json", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".hgt.peaks.json", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".hgt.points.json", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".peaks", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".points", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)));
+
+                            if (match != null && File.Exists(match.FullName))
+                            {
+                                return match.FullName;
+                            }
+                        }
                     }
                 }
                 catch { }
@@ -917,6 +1301,42 @@ public static class OfflineDataService
     }
 
     /// <summary>
+    /// Gets the count of companion peak files (.peaks.json, .points.json) present across candidate local DEM directories.
+    /// </summary>
+    public static int GetLocalPeaksFileCount()
+    {
+        if (!IsPmTilesSupported) return 0;
+        try
+        {
+            var count = 0;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var dir in GetDemCandidateDirectories())
+            {
+                try
+                {
+                    var dirInfo = new DirectoryInfo(dir);
+                    if (!dirInfo.Exists) continue;
+                    foreach (var file in dirInfo.GetFiles())
+                    {
+                        if ((file.Name.EndsWith(".peaks.json", StringComparison.OrdinalIgnoreCase) ||
+                             file.Name.EndsWith(".points.json", StringComparison.OrdinalIgnoreCase) ||
+                             file.Name.EndsWith(".hgt.peaks.json", StringComparison.OrdinalIgnoreCase) ||
+                             file.Name.EndsWith(".hgt.points.json", StringComparison.OrdinalIgnoreCase)) &&
+                            seen.Add(file.Name))
+                        {
+                            count++;
+                        }
+                    }
+                }
+                catch { }
+            }
+            return count;
+        }
+        catch { }
+        return 0;
+    }
+
+    /// <summary>
     /// Caches downloaded .peaks.json companion content to the local DEM folder.
     /// </summary>
     public static async Task SaveDownloadedPeaksAsync(string tileKey, string jsonContent)
@@ -926,18 +1346,62 @@ public static class OfflineDataService
 
         try
         {
-            var dir = DemDirectory;
-            if (!Directory.Exists(dir))
+            var raw = tileKey.Trim();
+            var clean = raw;
+            while (clean.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                   clean.EndsWith(".hgt", StringComparison.OrdinalIgnoreCase))
             {
-                Directory.CreateDirectory(dir);
+                clean = Path.GetFileNameWithoutExtension(clean);
+            }
+            clean = clean.ToUpperInvariant();
+
+            var targetDirs = new List<string>();
+
+            // 1. Prefer directory where the DEM file was found (side-by-side)
+            var demPath = FindLocalDemFile(tileKey);
+            if (!string.IsNullOrEmpty(demPath))
+            {
+                var demDir = Path.GetDirectoryName(demPath);
+                if (!string.IsNullOrEmpty(demDir)) targetDirs.Add(demDir);
             }
 
-            var clean = Path.GetFileNameWithoutExtension(tileKey).Trim().ToUpperInvariant();
-            var savePath = Path.Combine(dir, $"{clean}.peaks.json");
-            if (!File.Exists(savePath))
+            // 2. Primary configured/default DEM directory
+            var primary = DemDirectory;
+            if (!string.IsNullOrEmpty(primary)) targetDirs.Add(primary);
+
+            // 3. Platform writable fallbacks if primary fails
+            try
             {
-                await File.WriteAllTextAsync(savePath, jsonContent);
-                Debug.WriteLine($"[OfflineDataService] Cached downloaded peaks JSON to: {savePath}");
+                var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+                if (!string.IsNullOrEmpty(personal)) targetDirs.Add(Path.Combine(personal, "PointedHorizons", "dem"));
+            }
+            catch { }
+
+            try
+            {
+                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(appData)) targetDirs.Add(Path.Combine(appData, "PointedHorizons", "dem"));
+            }
+            catch { }
+
+            foreach (var dir in targetDirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+
+                    var savePath = Path.Combine(dir, $"{clean}.peaks.json");
+                    await File.WriteAllTextAsync(savePath, jsonContent);
+                    Debug.WriteLine($"[OfflineDataService] Cached downloaded peaks JSON to: {savePath}");
+                    return;
+                }
+                catch (Exception exDir)
+                {
+                    Debug.WriteLine($"[OfflineDataService] Unable to save peaks JSON to {dir}: {exDir.Message}");
+                }
             }
         }
         catch (Exception ex)

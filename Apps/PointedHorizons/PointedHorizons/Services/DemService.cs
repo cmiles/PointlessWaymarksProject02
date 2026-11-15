@@ -27,7 +27,21 @@ public static class DemService
     private static readonly ConcurrentDictionary<string, List<DemPeakRecord>> _peaksCache =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly ConcurrentDictionary<string, bool> _peaksPendingOrFailed =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HttpClient _httpClient = CreateHttpClient();
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        try
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("PointedHorizons/1.0 (Windows; Android; OpenSilver)");
+        }
+        catch { }
+        return client;
+    }
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
@@ -72,6 +86,7 @@ public static class DemService
     {
         _tileCache.Clear();
         _peaksCache.Clear();
+        _peaksPendingOrFailed.Clear();
     }
 
     /// <summary>
@@ -261,21 +276,21 @@ public static class DemService
     public static List<DemPeakRecord> GetOrLoadPeaks(string tileKey)
     {
         if (string.IsNullOrWhiteSpace(tileKey)) return [];
-        tileKey = tileKey.Trim().ToUpperInvariant();
+        var cleanKey = tileKey.Trim().ToUpperInvariant();
 
-        if (_peaksCache.TryGetValue(tileKey, out var cached))
+        if (_peaksCache.TryGetValue(cleanKey, out var cached))
         {
             return cached;
         }
 
-        var localFilePath = OfflineDataService.FindLocalPeaksFile(tileKey);
+        var localFilePath = OfflineDataService.FindLocalPeaksFile(cleanKey);
         if (!string.IsNullOrEmpty(localFilePath) && File.Exists(localFilePath))
         {
             try
             {
                 var json = File.ReadAllText(localFilePath);
-                var peaks = ParsePeaksJson(json, tileKey);
-                _peaksCache[tileKey] = peaks;
+                var peaks = ParsePeaksJson(json, cleanKey);
+                _peaksCache[cleanKey] = peaks;
                 return peaks;
             }
             catch (Exception ex)
@@ -297,23 +312,23 @@ public static class DemService
         IProgress<string>? progress = null)
     {
         if (string.IsNullOrWhiteSpace(tileKey)) return [];
-        tileKey = tileKey.Trim().ToUpperInvariant();
+        var cleanKey = tileKey.Trim().ToUpperInvariant();
 
         // 1. In-memory cache
-        if (_peaksCache.TryGetValue(tileKey, out var cached))
+        if (_peaksCache.TryGetValue(cleanKey, out var cached))
         {
             return cached;
         }
 
         // 2. Check local companion file (.peaks.json beside .hgt)
-        var localFilePath = OfflineDataService.FindLocalPeaksFile(tileKey);
+        var localFilePath = OfflineDataService.FindLocalPeaksFile(cleanKey);
         if (!string.IsNullOrEmpty(localFilePath) && File.Exists(localFilePath))
         {
             try
             {
                 var json = await File.ReadAllTextAsync(localFilePath);
-                var peaks = ParsePeaksJson(json, tileKey);
-                _peaksCache[tileKey] = peaks;
+                var peaks = ParsePeaksJson(json, cleanKey);
+                _peaksCache[cleanKey] = peaks;
                 return peaks;
             }
             catch (Exception ex)
@@ -324,32 +339,42 @@ public static class DemService
         }
 
         // 3. Online fetch from remote server if possible
-        try
+        var baseUrl = DemBaseUrl.TrimEnd('/');
+        string[] candidateUrls =
+        [
+            $"{baseUrl}/{cleanKey}.peaks.json",
+            $"{baseUrl}/{cleanKey}.hgt.peaks.json",
+            $"{baseUrl}/{cleanKey}.points.json"
+        ];
+
+        foreach (var url in candidateUrls)
         {
-            var baseUrl = DemBaseUrl.TrimEnd('/');
-            var url = $"{baseUrl}/{tileKey}.peaks.json";
-
-            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-            if (response.IsSuccessStatusCode)
+            try
             {
-                var json = await response.Content.ReadAsStringAsync();
-                var peaks = ParsePeaksJson(json, tileKey);
-                _peaksCache[tileKey] = peaks;
+                progress?.Report($"Fetching companion peaks for {cleanKey}...");
+                using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+                if (response.IsSuccessStatusCode)
+                {
+                    var json = await response.Content.ReadAsStringAsync();
+                    var peaks = ParsePeaksJson(json, cleanKey);
+                    _peaksCache[cleanKey] = peaks;
 
-                // Automatically cache downloaded peaks JSON to local folder
-                _ = OfflineDataService.SaveDownloadedPeaksAsync(tileKey, json);
+                    // Automatically cache downloaded peaks JSON to local folder beside .hgt
+                    await OfflineDataService.SaveDownloadedPeaksAsync(cleanKey, json);
 
-                return peaks;
+                    return peaks;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[DemService] Remote peaks download failed for {url}: {ex.Message}");
             }
         }
-        catch
-        {
-            // Remote download failed, offline, or server not reachable
-        }
 
-        // 4. Missing file or network failure is treated as 0 peaks, NOT an error
+        // 4. Missing file or network failure (e.g. 404 while server upload is in progress) is treated as 0 peaks, NOT an error
         var emptyList = new List<DemPeakRecord>();
-        _peaksCache[tileKey] = emptyList;
+        _peaksCache[cleanKey] = emptyList;
+        _peaksPendingOrFailed[cleanKey] = true;
         return emptyList;
     }
 
@@ -408,16 +433,136 @@ public static class DemService
         return all;
     }
 
-    private static List<DemPeakRecord> ParsePeaksJson(string json, string tileKey)
+    public static List<DemPeakRecord> ParsePeaksJson(string json, string tileKey)
     {
         if (string.IsNullOrWhiteSpace(json)) return [];
 
         try
         {
+            // 1. Standard wrapper object: { "peaks": [...] } or { "points": [...] }
             var doc = JsonSerializer.Deserialize<DemTilePeaks>(json, _jsonOptions);
-            if (doc?.Peaks is { Count: > 0 })
+            var list = doc?.Peaks;
+            if (list == null || list.Count == 0)
             {
-                return [.. doc.Peaks.Where(p => !string.IsNullOrWhiteSpace(p.Name))];
+                list = doc?.Points;
+            }
+
+            if (list is { Count: > 0 })
+            {
+                return [.. list.Where(p => !string.IsNullOrWhiteSpace(p.Name))];
+            }
+
+            // 2. Direct array: [ { "name": ... }, ... ]
+            var array = JsonSerializer.Deserialize<List<DemPeakRecord>>(json, _jsonOptions);
+            if (array is { Count: > 0 })
+            {
+                return [.. array.Where(p => !string.IsNullOrWhiteSpace(p.Name))];
+            }
+
+            // 3. Dynamic JsonDocument inspection: locate array of points regardless of casing or schema
+            using var jsonDoc = JsonDocument.Parse(json);
+            var root = jsonDoc.RootElement;
+            JsonElement targetArray = default;
+            var found = false;
+
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                targetArray = root;
+                found = true;
+            }
+            else if (root.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in root.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Array &&
+                        (prop.NameEquals("peaks") || prop.NameEquals("points") ||
+                         prop.Name.Equals("peaks", StringComparison.OrdinalIgnoreCase) ||
+                         prop.Name.Equals("points", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        targetArray = prop.Value;
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    foreach (var prop in root.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Array)
+                        {
+                            targetArray = prop.Value;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (found && targetArray.ValueKind == JsonValueKind.Array)
+            {
+                var result = new List<DemPeakRecord>();
+                foreach (var item in targetArray.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+
+                    var name = "";
+                    foreach (var prop in item.EnumerateObject())
+                    {
+                        if (prop.Name.Equals("name", StringComparison.OrdinalIgnoreCase) ||
+                            prop.Name.Equals("title", StringComparison.OrdinalIgnoreCase))
+                        {
+                            name = prop.Value.GetString() ?? "";
+                            break;
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+
+                    double lat = 0, lon = 0, ele = 0;
+                    foreach (var prop in item.EnumerateObject())
+                    {
+                        if (prop.Name.Equals("lat", StringComparison.OrdinalIgnoreCase) ||
+                            prop.Name.Equals("latitude", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (prop.Value.TryGetDouble(out var v)) lat = v;
+                            else if (prop.Value.ValueKind == JsonValueKind.String &&
+                                     double.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Any,
+                                         System.Globalization.CultureInfo.InvariantCulture, out var sv)) lat = sv;
+                        }
+                        else if (prop.Name.Equals("lon", StringComparison.OrdinalIgnoreCase) ||
+                                 prop.Name.Equals("longitude", StringComparison.OrdinalIgnoreCase) ||
+                                 prop.Name.Equals("lng", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (prop.Value.TryGetDouble(out var v)) lon = v;
+                            else if (prop.Value.ValueKind == JsonValueKind.String &&
+                                     double.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Any,
+                                         System.Globalization.CultureInfo.InvariantCulture, out var sv)) lon = sv;
+                        }
+                        else if (prop.Name.Equals("ele", StringComparison.OrdinalIgnoreCase) ||
+                                 prop.Name.Equals("elevation", StringComparison.OrdinalIgnoreCase) ||
+                                 prop.Name.Equals("alt", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (prop.Value.TryGetDouble(out var v)) ele = v;
+                            else if (prop.Value.ValueKind == JsonValueKind.String &&
+                                     double.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Any,
+                                         System.Globalization.CultureInfo.InvariantCulture, out var sv)) ele = sv;
+                        }
+                    }
+
+                    result.Add(new DemPeakRecord
+                    {
+                        Name = name,
+                        Lat = lat,
+                        Lon = lon,
+                        Ele = ele
+                    });
+                }
+
+                if (result.Count > 0)
+                {
+                    return result;
+                }
             }
         }
         catch (Exception ex)

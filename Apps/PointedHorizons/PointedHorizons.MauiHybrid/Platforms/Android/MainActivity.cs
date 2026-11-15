@@ -7,7 +7,8 @@ namespace PointedHorizons.MauiHybrid;
 
 [Activity(Label = "Pointed Horizons", Theme = "@style/Maui.SplashTheme", MainLauncher = true,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode |
-                           ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+                           ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density,
+    WindowSoftInputMode = Android.Views.SoftInput.AdjustResize)]
 public class MainActivity : MauiAppCompatActivity
 {
     private static bool _storagePermissionRequested;
@@ -159,6 +160,65 @@ public class MainActivity : MauiAppCompatActivity
                 PointedHorizons.Services.OfflineDataService.SetAndroidBaseDirectory(primaryTarget);
             }
 
+            // Register all discovered candidate directories in OfflineDataService
+            try
+            {
+                var docs = Android.OS.Environment.GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDocuments)?.AbsolutePath;
+                if (!string.IsNullOrEmpty(docs))
+                {
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(docs);
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "PointedHorizons"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "PointedHorizons", "dem"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "PointedHorizons", "points"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "PointedHorizons", "peaks"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "dem"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "points"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "peaks"));
+                }
+            }
+            catch { }
+
+            try
+            {
+                var dl = Android.OS.Environment.GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDownloads)?.AbsolutePath;
+                if (!string.IsNullOrEmpty(dl))
+                {
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(dl);
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons", "dem"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons", "points"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons", "peaks"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "dem"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "points"));
+                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "peaks"));
+                }
+            }
+            catch { }
+
+            try
+            {
+                var extDirs = Android.App.Application.Context.GetExternalFilesDirs(null);
+                if (extDirs != null)
+                {
+                    foreach (var ed in extDirs)
+                    {
+                        if (ed != null && !string.IsNullOrEmpty(ed.AbsolutePath))
+                        {
+                            var ep = ed.AbsolutePath;
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(ep);
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "dem"));
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "points"));
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "peaks"));
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "PointedHorizons"));
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "PointedHorizons", "dem"));
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "PointedHorizons", "points"));
+                            PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(ep, "PointedHorizons", "peaks"));
+                        }
+                    }
+                }
+            }
+            catch { }
+
             PointedHorizons.Services.OfflineDataService.Initialize();
             PointedHorizons.Services.LocalTileServer.StartServer();
         }
@@ -267,7 +327,10 @@ internal class StatusBarInsetsListener : Java.Lang.Object, AndroidX.Core.View.IO
         {
             var statusBars = insets.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.StatusBars() |
                                               AndroidX.Core.View.WindowInsetsCompat.Type.DisplayCutout());
-            v?.SetPadding(0, statusBars.Top, 0, 0);
+            var ime = insets.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.Ime());
+            var navBars = insets.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.NavigationBars());
+            var bottomPadding = Math.Max(ime.Bottom, navBars.Bottom);
+            v?.SetPadding(0, statusBars.Top, 0, bottomPadding);
         }
 
         return insets;

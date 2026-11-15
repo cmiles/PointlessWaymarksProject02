@@ -210,9 +210,35 @@ public static class HorizonRayTracer
         }
 
         // Peak and High Point Detection using DEM companion .peaks.json files & intermediate ridge maxima
-        var activeCandidatePeaks = candidatePeaks ?? DemService.GetLoadedPeaksForTiles(usedTiles);
+        // Ensure any tiles used along the rays have their companion peaks loaded (either from cache, disk, or remote download)
+        foreach (var tileKey in usedTiles)
+        {
+            if (!DemService.IsPeaksLoaded(tileKey))
+            {
+                try
+                {
+                    DemService.GetOrLoadPeaksAsync(tileKey).GetAwaiter().GetResult();
+                }
+                catch { }
+            }
+        }
+
+        var candidateList = new List<DemPeakRecord>();
+        if (candidatePeaks is { Count: > 0 })
+        {
+            candidateList.AddRange(candidatePeaks);
+        }
+        else
+        {
+            candidateList.AddRange(DemService.GetAllLoadedPeaks());
+            if (candidateList.Count == 0)
+            {
+                candidateList.AddRange(DemService.GetLoadedPeaksForTiles(usedTiles));
+            }
+        }
+
         var peaks = DetectPeaks(profilePoints, observerLat, observerLon, eyeElevationM, maxDistanceKm,
-            activeCandidatePeaks, ridgeLayersList);
+            candidateList, ridgeLayersList);
 
         sw.Stop();
 
@@ -259,18 +285,94 @@ public static class HorizonRayTracer
             {
                 var p = candidatePeaks[i];
                 if (string.IsNullOrWhiteSpace(p.Name)) continue;
-                if (p.Name.StartsWith("Ridge ", StringComparison.OrdinalIgnoreCase) ||
-                    p.Name.StartsWith("Summit ", StringComparison.OrdinalIgnoreCase)) continue;
+                var trimmed = p.Name.Trim();
+                if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^(Ridge|Summit)\s+\d+$",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
 
-                var key = $"{p.Name.Trim()}_{Math.Round(p.Lat, 4)}_{Math.Round(p.Lon, 4)}";
+                var key = $"{trimmed}_{Math.Round(p.Lat, 4)}_{Math.Round(p.Lon, 4)}";
                 if (seenKeys.Add(key))
                 {
                     allCandidates.Add(p);
                 }
             }
+
+            // If filtering out "Ridge " / "Summit " left 0 candidates, but candidatePeaks had items,
+            // don't discard them - keep them since they are the only points available.
+            if (allCandidates.Count == 0)
+            {
+                for (var i = 0; i < candidatePeaks.Count; i++)
+                {
+                    var p = candidatePeaks[i];
+                    if (string.IsNullOrWhiteSpace(p.Name)) continue;
+                    var key = $"{p.Name.Trim()}_{Math.Round(p.Lat, 4)}_{Math.Round(p.Lon, 4)}";
+                    if (seenKeys.Add(key))
+                    {
+                        allCandidates.Add(p);
+                    }
+                }
+            }
         }
 
-        if (allCandidates.Count == 0) return visiblePeaks;
+        // If no companion peak/point files are present on the device, fall back to prominent
+        // skyline summits detected from ray-traced profile points so the view is never empty with 0 peaks.
+        if (allCandidates.Count == 0)
+        {
+            var n = points.Count;
+            var window = Math.Max(3, n / 72); // ~5° azimuth window on either side
+
+            for (var i = 0; i < n; i++)
+            {
+                var pt = points[i];
+                if (pt.ElevationM <= 0 || pt.DistanceKm < 0.2) continue;
+
+                var isLocalMax = true;
+                var minNeighborAlt = double.MaxValue;
+
+                for (var offset = -window; offset <= window; offset++)
+                {
+                    if (offset == 0) continue;
+                    var neighborIdx = (i + offset + n) % n;
+                    var neighborAlt = points[neighborIdx].AltitudeAngle;
+                    if (neighborAlt > pt.AltitudeAngle)
+                    {
+                        isLocalMax = false;
+                        break;
+                    }
+                    if (neighborAlt < minNeighborAlt)
+                    {
+                        minNeighborAlt = neighborAlt;
+                    }
+                }
+
+                if (isLocalMax && (pt.AltitudeAngle - minNeighborAlt) >= 0.12)
+                {
+                    var elevFt = Math.Round(pt.ElevationM * 3.28084);
+                    visiblePeaks.Add(new HorizonPeak
+                    {
+                        Name = $"Peak {elevFt:N0}'",
+                        ElevationM = Math.Round(pt.ElevationM, 0),
+                        DistanceKm = Math.Round(pt.DistanceKm, 1),
+                        Azimuth = Math.Round(pt.Azimuth, 1),
+                        AltitudeAngle = Math.Round(pt.AltitudeAngle, 2),
+                        ProminenceM = Math.Round((pt.AltitudeAngle - minNeighborAlt) * 100, 0),
+                        Lat = pt.Lat,
+                        Lon = pt.Lon,
+                        IsSkyline = true
+                    });
+                }
+            }
+
+            var filteredFallback = new List<HorizonPeak>();
+            foreach (var p in visiblePeaks.OrderByDescending(p => p.ElevationM))
+            {
+                if (!filteredFallback.Any(f => AngularDistance(f.Azimuth, p.Azimuth) < 3.0))
+                {
+                    filteredFallback.Add(p);
+                }
+            }
+
+            return [.. filteredFallback.OrderBy(p => p.Azimuth)];
+        }
 
         var cosObsLat = Math.Cos(observerLat * Math.PI / 180.0);
 
@@ -310,7 +412,7 @@ public static class HorizonRayTracer
                 // Prevent duplicate markers if a summit is cataloged multiple times within close proximity
                 var existing = visiblePeaks.FirstOrDefault(v =>
                     v.Name.Equals(cand.Name.Trim(), StringComparison.OrdinalIgnoreCase) &&
-                    (Math.Abs(v.DistanceKm - distKm) < 1.5 || AngularDistance(v.Azimuth, az) < 0.5));
+                    (Math.Abs(v.DistanceKm - distKm) < 5.0 || AngularDistance(v.Azimuth, az) < 3.0));
 
                 if (existing != null)
                 {

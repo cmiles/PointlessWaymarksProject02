@@ -220,8 +220,12 @@
                 const dpr = window.devicePixelRatio || 1;
                 canvas.width = Math.round(width * dpr);
                 canvas.height = Math.round(height * dpr);
-                ctx.resetTransform();
-                ctx.scale(dpr, dpr);
+                if (typeof ctx.setTransform === 'function') {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                } else {
+                    ctx.resetTransform();
+                    ctx.scale(dpr, dpr);
+                }
 
                 const profile360 = data.profilePoints || data.ProfilePoints || [];
                 const peaks360 = data.peaks || data.Peaks || [];
@@ -259,13 +263,14 @@
                     return usableBottom - norm * (usableBottom - usableTop);
                 }
 
-                // Helper: Peak Azimuth to X pixel coordinate within current FOV
+                // Helper: Peak Azimuth to X pixel coordinate within current FOV (continuous across wraparound)
                 function azToX(peakAz) {
-                    let diff = peakAz - startAz;
-                    while (diff < 0) diff += 360;
-                    while (diff >= 360) diff -= 360;
-                    if (diff > fov) return null; // Outside current visible window
-                    return (diff / fov) * width;
+                    let diff = peakAz - centerAz;
+                    while (diff < -180) diff += 360;
+                    while (diff > 180) diff -= 360;
+                    const px = (width / 2) + (diff / fov) * width;
+                    if (px < -60 || px > width + 60) return null;
+                    return px;
                 }
 
                 // Helper: Azimuth to Screen X coordinate centered on centerAz (smooth across screen)
@@ -538,8 +543,8 @@
 
                         const peakAlt = peak.altitudeAngle ?? peak.AltitudeAngle ?? 0;
                         const peakName = (peak.name ?? peak.Name ?? '').trim();
-                        // Only label named peaks from peak/point files - ignore any synthetic ridges or summits
-                        if (!peakName || peakName.startsWith('Ridge ') || peakName.startsWith('Summit ')) return;
+                        // Only label peaks - ignore any synthetic ridge markers
+                        if (!peakName || peakName.startsWith('Ridge ')) return;
                         const peakElevM = peak.elevationM ?? peak.ElevationM ?? 0;
                         const peakElevFt = peak.elevationFt ?? peak.ElevationFt ?? (peakElevM * 3.28084);
                         const peakDistKm = peak.distanceKm ?? peak.DistanceKm ?? 0;
@@ -916,7 +921,7 @@
                         for (let i = 0; i < peaks360.length; i++) {
                             const p = peaks360[i];
                             const pName = (p.name ?? p.Name ?? '').trim();
-                            if (!pName || pName.startsWith('Ridge ') || pName.startsWith('Summit ')) continue;
+                            if (!pName || pName.startsWith('Ridge ')) continue;
                             const pAz = p.azimuth ?? p.Azimuth ?? 0;
                             const px = azToX(pAz);
                             if (px === null || px < -20 || px > width + 20) continue;
@@ -1398,5 +1403,7 @@
         };
 
         render();
+        setTimeout(render, 50);
+        setTimeout(render, 200);
     };
 })();
