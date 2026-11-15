@@ -13,7 +13,7 @@ public class MainActivity : MauiAppCompatActivity
 {
     private static bool _storagePermissionRequested;
 
-    protected override async void OnCreate(Bundle? savedInstanceState)
+    protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
 
@@ -48,10 +48,26 @@ public class MainActivity : MauiAppCompatActivity
             RequestManageAllFilesAccess(this);
         };
 
-        await RequestStoragePermissionsAsync();
         InitializeOfflineStorage();
         AndroidAppUpdateHandler.Initialize();
-        await RequestLocationPermissionsAsync();
+
+        // Defer permission checks until after the splash screen has dismissed and the UI is active
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(1500);
+            try
+            {
+                MainThread.BeginInvokeOnMainThread(async () =>
+                {
+                    await RequestStoragePermissionsAsync();
+                    await RequestLocationPermissionsAsync();
+                });
+            }
+            catch (System.Exception ex)
+            {
+                Android.Util.Log.Warn("MainActivity", $"Deferred permissions check note: {ex.Message}");
+            }
+        });
     }
 
     protected override void OnResume()
@@ -218,9 +234,6 @@ public class MainActivity : MauiAppCompatActivity
                 }
             }
             catch { }
-
-            PointedHorizons.Services.OfflineDataService.Initialize();
-            PointedHorizons.Services.LocalTileServer.StartServer();
         }
         catch (System.Exception ex)
         {

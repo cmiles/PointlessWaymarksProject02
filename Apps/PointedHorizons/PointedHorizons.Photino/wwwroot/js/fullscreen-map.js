@@ -362,6 +362,9 @@
             currentSelectedBaseLayer = options.baseLayer;
             try { localStorage.setItem('pointedhorizons_last_map_layer', currentSelectedBaseLayer); } catch (e) { }
         }
+        if (!pendingPmTilesConfig && window._lastPmTilesConfig) {
+            pendingPmTilesConfig = window._lastPmTilesConfig;
+        }
         currentPointerLat = options.lat != null ? options.lat : 32.2226;
         currentPointerLon = options.lon != null ? options.lon : -110.9747;
         const initialZoom = options.zoom != null ? options.zoom : 13;
@@ -934,15 +937,16 @@
 
         map.on('load', async function () {
             isLoaded = true;
-            if (pendingPmTilesConfig) {
+            const configToApply = pendingPmTilesConfig || window._lastPmTilesConfig;
+            if (configToApply) {
                 try {
-                    await window.fullScreenMap.setPmTilesLayers(pendingPmTilesConfig);
+                    await window.fullScreenMap.setPmTilesLayers(configToApply);
                 } catch (e) {
                     console.warn("[FullScreenMap] Error applying pending PMTiles:", e);
                 }
             }
             if (currentSelectedBaseLayer) {
-                window.fullScreenMap.setBaseLayer(currentSelectedBaseLayer);
+                await window.fullScreenMap.setBaseLayer(currentSelectedBaseLayer);
             }
             if (map.getLayer('padus-layer')) {
                 map.setLayoutProperty('padus-layer', 'visibility', isPadUsVisible ? 'visible' : 'none');
@@ -1307,6 +1311,10 @@
         let styleFileName = null;
         let styleUrl = null;
         let tileServerBase = 'http://127.0.0.1:18234/';
+
+        if (!config && window._lastPmTilesConfig) {
+            config = window._lastPmTilesConfig;
+        }
 
         if (Array.isArray(config)) {
             layers = config;
@@ -1742,33 +1750,60 @@
                         }
                     });
                 } else {
-                    if (!map.getSource(sourceId)) {
-                        map.addSource(sourceId, {
-                            type: 'raster',
-                            url: `pmtiles://${l.url}`,
-                            tileSize: 256
-                        });
-                        activePmTileSourceIds.push(sourceId);
-                    }
+                    const fileNameLower = (l.fileName || '').toLowerCase();
+                    const isDem = fileNameLower.includes('terrain') || fileNameLower.includes('dem') || fileNameLower.includes('elevation') || fileNameLower.includes('rgb');
+                    if (isDem) {
+                        if (!map.getSource(sourceId)) {
+                            map.addSource(sourceId, {
+                                type: 'raster-dem',
+                                url: `pmtiles://${l.url}`,
+                                tileSize: 256,
+                                encoding: 'mapbox'
+                            });
+                            activePmTileSourceIds.push(sourceId);
+                        }
+                        activeTerrainSourceId = sourceId;
+                        if (map.getPitch() > 20) {
+                            try {
+                                map.setTerrain({ source: sourceId, exaggeration: 1.25 });
+                            } catch (tErr) { }
+                        }
+                    } else {
+                        if (!map.getSource(sourceId)) {
+                            map.addSource(sourceId, {
+                                type: 'raster',
+                                url: `pmtiles://${l.url}`,
+                                tileSize: 256
+                            });
+                            activePmTileSourceIds.push(sourceId);
+                        }
 
-                    if (!map.getLayer(layerId)) {
-                        map.addLayer({
-                            id: layerId,
-                            source: sourceId,
-                            type: 'raster',
-                            paint: {
-                                'raster-opacity': l.opacity != null ? l.opacity : 1.0
-                            },
-                            layout: {
-                                visibility: currentSelectedBaseLayer === 'pmtiles' ? 'visible' : 'none'
-                            }
-                        }, anchorLayer);
-                        activePmTileLayerIds.push(layerId);
+                        if (!map.getLayer(layerId)) {
+                            map.addLayer({
+                                id: layerId,
+                                source: sourceId,
+                                type: 'raster',
+                                paint: {
+                                    'raster-opacity': l.opacity != null ? l.opacity : 1.0
+                                },
+                                layout: {
+                                    visibility: currentSelectedBaseLayer === 'pmtiles' ? 'visible' : 'none'
+                                }
+                            }, anchorLayer);
+                            activePmTileLayerIds.push(layerId);
+                        }
                     }
                 }
             } catch (err) {
                 console.warn(`[FullScreenMap] Skipping PMTiles layer "${l.fileName}":`, err.message || err);
             }
+        }
+
+        // If current base layer is pmtiles and 3D pitch is active, ensure terrain is applied
+        if (currentSelectedBaseLayer === 'pmtiles' && map.getPitch() > 20 && activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
+            try {
+                map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
+            } catch (e) { }
         }
 
         ensurePadUsLayerPosition();
@@ -2107,9 +2142,10 @@
 
         if (layerName === 'pmtiles') {
             // If PMTiles layers have not been loaded yet, load them now!
-            if (activePmTileLayerIds.length === 0 && pendingPmTilesConfig) {
+            const cfg = pendingPmTilesConfig || window._lastPmTilesConfig;
+            if (activePmTileLayerIds.length === 0 && cfg) {
                 try {
-                    await window.fullScreenMap.setPmTilesLayers(pendingPmTilesConfig);
+                    await window.fullScreenMap.setPmTilesLayers(cfg);
                 } catch (e) {
                     console.warn("[FullScreenMap] Error loading pending PMTiles in setBaseLayer:", e);
                 }
@@ -2124,6 +2160,13 @@
                 map.setLayoutProperty('padus-layer', 'visibility', isPadUsVisible ? 'visible' : 'none');
             }
             ensureOverlayLayerPositions();
+
+            // If 3D pitch is active, ensure 3D terrain is applied
+            if (map.getPitch() > 20 && activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
+                try {
+                    map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
+                } catch (e) { }
+            }
             return;
         }
 
@@ -2177,8 +2220,9 @@
             { lat: initLat, lon: initLon, zoom: 13 },
             onPointerMovedCb
         );
-        if (pendingPmTilesConfig) {
-            window.fullScreenMap.setPmTilesLayers(pendingPmTilesConfig);
+        const configToApply = pendingPmTilesConfig || window._lastPmTilesConfig;
+        if (configToApply) {
+            window.fullScreenMap.setPmTilesLayers(configToApply);
         }
         if (currentSelectedBaseLayer) {
             window.fullScreenMap.setBaseLayer(currentSelectedBaseLayer);
@@ -2246,7 +2290,7 @@
         }
     }
 
-    window.fullScreenMap.toggle3d = function (force2d) {
+    window.fullScreenMap.toggle3d = async function (force2d) {
         if (!map) {
             recreateMap(currentPointerLat, currentPointerLon);
             return false;
@@ -2269,11 +2313,61 @@
             return false;
         } else {
             // Toggling 3D ON: enable terrain and pitch
+            // 1. Auto-discover terrain source if not yet set or missing
+            if (!activeTerrainSourceId || !map.getSource(activeTerrainSourceId)) {
+                try {
+                    const styleSources = (map.getStyle() && map.getStyle().sources) || {};
+                    for (const [sid, sDef] of Object.entries(styleSources)) {
+                        if (sDef && sDef.type === 'raster-dem') {
+                            activeTerrainSourceId = sid;
+                            break;
+                        }
+                    }
+                    if (!activeTerrainSourceId) {
+                        for (const [sid, sDef] of Object.entries(styleSources)) {
+                            const sidLower = sid.toLowerCase();
+                            if (sidLower.includes('terrain') || sidLower.includes('dem') || sidLower.includes('elevation')) {
+                                activeTerrainSourceId = sid;
+                                break;
+                            }
+                        }
+                    }
+                } catch (e) { }
+            }
+
+            // 2. If still missing and in PMTiles mode, try loading pending PMTiles config
+            if ((!activeTerrainSourceId || !map.getSource(activeTerrainSourceId)) && currentSelectedBaseLayer === 'pmtiles') {
+                const cfg = pendingPmTilesConfig || window._lastPmTilesConfig;
+                if (cfg) {
+                    try {
+                        await window.fullScreenMap.setPmTilesLayers(cfg);
+                    } catch (e) { }
+                }
+            }
+
+            // 3. Apply 3D terrain
             if (activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
                 try {
                     map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
+                } catch (e) {
+                    console.warn("[FullScreenMap] Error applying terrain in toggle3d:", e);
+                }
+            }
+
+            // 4. Ensure hillshade layers are visible in PMTiles mode
+            if (currentSelectedBaseLayer === 'pmtiles') {
+                try {
+                    const styleLayers = (map.getStyle() && map.getStyle().layers) || [];
+                    styleLayers.forEach(l => {
+                        if (l && (l.type === 'hillshade' || (l.id && l.id.toLowerCase().includes('hillshade')))) {
+                            if (map.getLayer(l.id)) {
+                                map.setLayoutProperty(l.id, 'visibility', 'visible');
+                            }
+                        }
+                    });
                 } catch (e) { }
             }
+
             map.easeTo({
                 pitch: 65,
                 duration: 800

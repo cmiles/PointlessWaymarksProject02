@@ -239,16 +239,93 @@
             }
         }
 
+        // -------------------------------------------------------------
+        // Kinetic / Inertial Momentum Scrolling System
+        // -------------------------------------------------------------
+        let kineticRafId = null;
+        let isKineticActive = false;
+        let kineticVelocityAzPerMs = 0;
+        let kineticLastTime = 0;
+        let lastPanCallbackTime = 0;
+
+        function notifyPan(az, force) {
+            if (!onPanCallback) return;
+            const now = performance.now();
+            if (force || (now - lastPanCallbackTime >= 40)) {
+                lastPanCallbackTime = now;
+                onPanCallback(az);
+            }
+        }
+
+        function stopKinetic() {
+            if (kineticRafId) {
+                cancelAnimationFrame(kineticRafId);
+                kineticRafId = null;
+            }
+            isKineticActive = false;
+            kineticVelocityAzPerMs = 0;
+        }
+
+        function startKinetic(initialVelocityAzPerMs) {
+            stopKinetic();
+            if (Math.abs(initialVelocityAzPerMs) < 0.002) return;
+
+            isKineticActive = true;
+            kineticVelocityAzPerMs = initialVelocityAzPerMs;
+            kineticLastTime = performance.now();
+
+            function stepKinetic(now) {
+                if (!isKineticActive) return;
+
+                const dt = Math.min(now - kineticLastTime, 64);
+                kineticLastTime = now;
+
+                if (dt > 0) {
+                    const friction = Math.exp(-0.0028 * dt);
+                    kineticVelocityAzPerMs *= friction;
+
+                    centerAz = normalizeAngle(centerAz + kineticVelocityAzPerMs * dt);
+
+                    render();
+
+                    if (window.setHorizonParams) {
+                        window.setHorizonParams(centerAz);
+                    }
+                    notifyPan(centerAz, false);
+
+                    if (Math.abs(kineticVelocityAzPerMs) < 0.0012) {
+                        stopKinetic();
+                        notifyPan(centerAz, true);
+                        return;
+                    }
+                }
+
+                kineticRafId = requestAnimationFrame(stepKinetic);
+            }
+
+            kineticRafId = requestAnimationFrame(stepKinetic);
+        }
+
         // Mouse Drag to Pan Azimuth
+        let mouseVelocityTracker = [];
+
         function onMouseDown(e) {
+            stopKinetic();
             isDragging = true;
             dragStartX = e.clientX;
             dragStartAz = centerAz;
+            mouseVelocityTracker = [{ x: e.clientX, time: performance.now() }];
             canvas.style.cursor = 'grabbing';
         }
 
         function onMouseMove(e) {
             if (isDragging) {
+                const now = performance.now();
+                mouseVelocityTracker.push({ x: e.clientX, time: now });
+                while (mouseVelocityTracker.length > 1 && (now - mouseVelocityTracker[0].time > 100)) {
+                    mouseVelocityTracker.shift();
+                }
+
                 const deltaX = e.clientX - dragStartX;
                 const rect = canvas.getBoundingClientRect();
                 const deltaAz = -(deltaX / Math.max(1, rect.width)) * fov;
@@ -261,9 +338,7 @@
                     window.setHorizonParams(centerAz);
                 }
 
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
-                }
+                notifyPan(centerAz, false);
             }
         }
 
@@ -271,8 +346,31 @@
             if (isDragging) {
                 isDragging = false;
                 canvas.style.cursor = 'grab';
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
+
+                const now = performance.now();
+                const recent = mouseVelocityTracker.filter(p => now - p.time <= 80);
+                let releaseVelocityAzPerMs = 0;
+
+                if (recent.length >= 2) {
+                    const oldest = recent[0];
+                    const newest = recent[recent.length - 1];
+                    const dt = newest.time - oldest.time;
+                    const dx = newest.x - oldest.x;
+
+                    if (dt >= 10 && Math.abs(dx) >= 3) {
+                        const rect = canvas.getBoundingClientRect();
+                        const width = Math.max(1, rect.width);
+                        const velocityPxPerMs = dx / dt;
+                        releaseVelocityAzPerMs = -(velocityPxPerMs / width) * fov;
+                    }
+                }
+
+                if (Math.abs(releaseVelocityAzPerMs) > 0.003) {
+                    const maxVel = 0.45;
+                    releaseVelocityAzPerMs = Math.max(-maxVel, Math.min(maxVel, releaseVelocityAzPerMs));
+                    startKinetic(releaseVelocityAzPerMs);
+                } else {
+                    notifyPan(centerAz, true);
                 }
             }
         }
@@ -285,19 +383,29 @@
         let isTouchDragging = false;
         let touchStartX = 0;
         let touchStartAz = centerAz;
+        let touchVelocityTracker = [];
 
         function onTouchStart(e) {
+            stopKinetic();
             if (e.touches.length === 1) {
                 isTouchDragging = true;
                 touchStartX = e.touches[0].clientX;
                 touchStartAz = centerAz;
+                touchVelocityTracker = [{ x: touchStartX, time: performance.now() }];
                 e.preventDefault();
             }
         }
 
         function onTouchMove(e) {
             if (isTouchDragging && e.touches.length === 1) {
-                const deltaX = e.touches[0].clientX - touchStartX;
+                const currentX = e.touches[0].clientX;
+                const now = performance.now();
+                touchVelocityTracker.push({ x: currentX, time: now });
+                while (touchVelocityTracker.length > 1 && (now - touchVelocityTracker[0].time > 100)) {
+                    touchVelocityTracker.shift();
+                }
+
+                const deltaX = currentX - touchStartX;
                 const rect = canvas.getBoundingClientRect();
                 const deltaAz = -(deltaX / Math.max(1, rect.width)) * fov;
                 centerAz = normalizeAngle(touchStartAz + deltaAz);
@@ -308,9 +416,7 @@
                     window.setHorizonParams(centerAz);
                 }
 
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
-                }
+                notifyPan(centerAz, false);
                 e.preventDefault();
             }
         }
@@ -318,14 +424,38 @@
         function onTouchEnd(e) {
             if (isTouchDragging) {
                 isTouchDragging = false;
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
+
+                const now = performance.now();
+                const recent = touchVelocityTracker.filter(p => now - p.time <= 80);
+                let releaseVelocityAzPerMs = 0;
+
+                if (recent.length >= 2) {
+                    const oldest = recent[0];
+                    const newest = recent[recent.length - 1];
+                    const dt = newest.time - oldest.time;
+                    const dx = newest.x - oldest.x;
+
+                    if (dt >= 10 && Math.abs(dx) >= 3) {
+                        const rect = canvas.getBoundingClientRect();
+                        const width = Math.max(1, rect.width);
+                        const velocityPxPerMs = dx / dt;
+                        releaseVelocityAzPerMs = -(velocityPxPerMs / width) * fov;
+                    }
+                }
+
+                if (Math.abs(releaseVelocityAzPerMs) > 0.003) {
+                    const maxVel = 0.45;
+                    releaseVelocityAzPerMs = Math.max(-maxVel, Math.min(maxVel, releaseVelocityAzPerMs));
+                    startKinetic(releaseVelocityAzPerMs);
+                } else {
+                    notifyPan(centerAz, true);
                 }
             }
         }
 
         function onTouchCancel() {
             isTouchDragging = false;
+            stopKinetic();
         }
 
         canvas.addEventListener('touchstart', onTouchStart, { passive: false });
@@ -340,6 +470,7 @@
         }
 
         function cleanup() {
+            stopKinetic();
             canvas.removeEventListener('mousedown', onMouseDown);
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', onMouseUp);
@@ -357,6 +488,7 @@
 
         currentInstance = {
             setParams: function (newAz, newFov, newDark) {
+                stopKinetic();
                 if (newAz != null) centerAz = normalizeAngle(newAz);
                 if (newFov != null) fov = Math.max(3, Math.min(160, newFov));
                 if (newDark != null) isDark = newDark;

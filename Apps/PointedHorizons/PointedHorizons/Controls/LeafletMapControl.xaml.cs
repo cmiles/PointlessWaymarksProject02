@@ -100,6 +100,8 @@ public partial class LeafletMapControl
             catch
             {
             }
+
+            SyncMapFromViewModel(panTo: false);
         }
         else
         {
@@ -528,6 +530,7 @@ public partial class LeafletMapControl
             {
                 UpdatePmTilesLayers();
             }
+            SetBaseLayer(_currentBaseLayer);
         }
         catch
         {
@@ -538,7 +541,7 @@ public partial class LeafletMapControl
         }
     }
 
-    private void SyncMapFromViewModel(bool panTo = false)
+    public void SyncMapFromViewModel(bool panTo = false)
     {
         if (ViewModel == null || !_isMapInitialized) return;
 
@@ -564,9 +567,14 @@ public partial class LeafletMapControl
         {
             var payload = OfflineDataService.GetPmTilesConfigPayload();
             var json = System.Text.Json.JsonSerializer.Serialize(payload);
-            Interop.ExecuteJavaScriptVoid(
-                "if (window.pointedMap && window.pointedMap.setPmTilesLayers) { window.pointedMap.setPmTilesLayers(JSON.parse($0)); }",
-                json);
+            Interop.ExecuteJavaScriptVoid(@"
+                (function(config) {
+                    window._lastPointedMapPmTilesConfig = config;
+                    if (window.pointedMap && window.pointedMap.setPmTilesLayers) {
+                        window.pointedMap.setPmTilesLayers(config);
+                    }
+                })(JSON.parse($0));
+            ", json);
         }
         catch (System.Exception ex)
         {

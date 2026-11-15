@@ -907,6 +907,17 @@ public partial class MainPage
                     {
                         LeafletMap.Visibility = Visibility.Visible;
                         LeafletMap.ResizeMap();
+                        LeafletMap.SyncMapFromViewModel(panTo: true);
+
+                        Dispatcher.BeginInvoke(async () =>
+                        {
+                            await System.Threading.Tasks.Task.Delay(100);
+                            if (_currentTab == "HorizonMap" && LeafletMap != null)
+                            {
+                                LeafletMap.ResizeMap();
+                                LeafletMap.SyncMapFromViewModel(panTo: true);
+                            }
+                        });
                     }
                 }
                 else
@@ -936,7 +947,18 @@ public partial class MainPage
                     }
 
                     if (SplitBarBorder != null) SplitBarBorder.Visibility = Visibility.Visible;
-                    if (DirectionsBar != null) DirectionsBar.Redraw();
+                    if (DirectionsBar != null)
+                    {
+                        DirectionsBar.Redraw();
+                        Dispatcher.BeginInvoke(async () =>
+                        {
+                            await System.Threading.Tasks.Task.Delay(80);
+                            if (_currentTab == "Horizon" && DirectionsBar != null)
+                            {
+                                DirectionsBar.Redraw();
+                            }
+                        });
+                    }
                     if (LeafletMap != null) LeafletMap.Visibility = Visibility.Collapsed;
                 }
             }
@@ -972,6 +994,7 @@ public partial class MainPage
                 {
                     LeafletMap.Visibility = Visibility.Visible;
                     LeafletMap.ResizeMap();
+                    LeafletMap.SyncMapFromViewModel(panTo: false);
                 }
             }
         }

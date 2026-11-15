@@ -10,6 +10,7 @@ namespace PointedHorizons.Controls;
 public partial class DirectionsBarControl
 {
     private bool _isInitialized;
+    private bool _isUpdatingFromInternal;
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     public DirectionsBarControl()
@@ -44,15 +45,59 @@ public partial class DirectionsBarControl
         if (e.OldValue is MainViewModel oldVm)
         {
             oldVm.ViewParametersChanged -= Vm_ViewParametersChanged;
+            oldVm.MapDirectionRequested -= Vm_MapDirectionRequested;
+            oldVm.MapFovRequested -= Vm_MapFovRequested;
             oldVm.PropertyChanged -= Vm_PropertyChanged;
         }
 
         if (e.NewValue is MainViewModel newVm)
         {
             newVm.ViewParametersChanged += Vm_ViewParametersChanged;
+            newVm.MapDirectionRequested += Vm_MapDirectionRequested;
+            newVm.MapFovRequested += Vm_MapFovRequested;
             newVm.PropertyChanged += Vm_PropertyChanged;
             UpdateParams();
         }
+    }
+
+    private void Vm_MapDirectionRequested(double bearing)
+    {
+        if (_isUpdatingFromInternal) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isInitialized) return;
+            try
+            {
+                Interop.ExecuteJavaScriptVoid(@"
+                    if (window.setDirectionsBarParams) {
+                        window.setDirectionsBarParams($0, null, $1);
+                    }
+                ", bearing, ThemeManager.Current.IsDark);
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    private void Vm_MapFovRequested(double fov)
+    {
+        if (_isUpdatingFromInternal) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isInitialized) return;
+            try
+            {
+                Interop.ExecuteJavaScriptVoid(@"
+                    if (window.setDirectionsBarParams) {
+                        window.setDirectionsBarParams(null, $0, $1);
+                    }
+                ", fov, ThemeManager.Current.IsDark);
+            }
+            catch
+            {
+            }
+        });
     }
 
     private void Vm_ViewParametersChanged(double? azimuth, double? fov)
@@ -113,7 +158,18 @@ public partial class DirectionsBarControl
 
         Action<double> onPan = (newAzimuth) =>
         {
-            Dispatcher.BeginInvoke(() => { ViewModel?.SetAzimuthFromView(newAzimuth); });
+            Dispatcher.BeginInvoke(() =>
+            {
+                _isUpdatingFromInternal = true;
+                try
+                {
+                    ViewModel?.SetAzimuthFromView(newAzimuth);
+                }
+                finally
+                {
+                    _isUpdatingFromInternal = false;
+                }
+            });
         };
 
         var initAz = ViewModel?.Azimuth ?? 270.0;
@@ -142,7 +198,7 @@ public partial class DirectionsBarControl
         }
     }
 
-    private void UpdateParams()
+    public void UpdateParams()
     {
         if (!_isInitialized || ViewModel == null) return;
         try

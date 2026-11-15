@@ -215,6 +215,17 @@ public static class OfflineDataService
             _selectedStyleFile = normalized;
             try
             {
+                var settingsDir = GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(settingsDir))
+                {
+                    var styleFile = Path.Combine(settingsDir, "pmtiles_style.txt");
+                    File.WriteAllText(styleFile, _selectedStyleFile);
+                }
+            }
+            catch { }
+
+            try
+            {
                 SetLocalStorageItem(SettingsStorageKey + "_style", _selectedStyleFile);
             }
             catch { }
@@ -834,42 +845,73 @@ public static class OfflineDataService
     {
         if (!IsPmTilesSupported) return [];
         EnsureSettingsLoaded();
-        if (_cachedLayers != null) return _cachedLayers;
+        if (_cachedLayers != null && _cachedLayers.Count > 0) return _cachedLayers;
 
         var available = GetAvailablePmTileFiles();
         var layers = new List<PmTileLayerConfig>();
 
-        // Load saved configuration from storage
+        // 1. Try loading saved configuration from disk file first
+        var loadedFromDisk = false;
         try
         {
-            var json = GetLocalStorageItem(SettingsStorageKey + "_layers");
-            if (!string.IsNullOrEmpty(json))
+            var settingsDir = GetSettingsDirectory();
+            if (!string.IsNullOrEmpty(settingsDir))
             {
-                var saved = JsonSerializer.Deserialize<List<PmTileLayerConfig>>(json);
-                if (saved != null)
+                var layersFile = Path.Combine(settingsDir, "pmtiles_layers.json");
+                if (File.Exists(layersFile))
                 {
-                    layers = saved;
+                    var json = File.ReadAllText(layersFile);
+                    if (!string.IsNullOrWhiteSpace(json))
+                    {
+                        var saved = JsonSerializer.Deserialize<List<PmTileLayerConfig>>(json);
+                        if (saved != null && saved.Count > 0)
+                        {
+                            layers = saved;
+                            loadedFromDisk = true;
+                        }
+                    }
                 }
             }
         }
         catch { }
 
-        // Remove layers for files that no longer exist
-        layers.RemoveAll(l => !available.Any(a => string.Equals(a.FileName, l.FileName, StringComparison.OrdinalIgnoreCase)));
-
-        // Add any newly discovered PMTiles files that weren't previously saved (disabled by default)
-        var orderIndex = layers.Count > 0 ? layers.Max(l => l.Order) + 1 : 0;
-        foreach (var file in available)
+        // 2. Fall back to localStorage
+        if (!loadedFromDisk)
         {
-            if (!layers.Any(l => string.Equals(l.FileName, file.FileName, StringComparison.OrdinalIgnoreCase)))
+            try
             {
-                layers.Add(new PmTileLayerConfig
+                var json = GetLocalStorageItem(SettingsStorageKey + "_layers");
+                if (!string.IsNullOrEmpty(json))
                 {
-                    FileName = file.FileName,
-                    IsEnabled = layers.Count == 0, // Auto-enable first file if list was empty
-                    Opacity = 1.0,
-                    Order = orderIndex++
-                });
+                    var saved = JsonSerializer.Deserialize<List<PmTileLayerConfig>>(json);
+                    if (saved != null)
+                    {
+                        layers = saved;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        // Remove layers for files that no longer exist (if available files were discovered)
+        if (available.Count > 0)
+        {
+            layers.RemoveAll(l => !available.Any(a => string.Equals(a.FileName, l.FileName, StringComparison.OrdinalIgnoreCase)));
+
+            // Add any newly discovered PMTiles files that weren't previously saved (disabled by default)
+            var orderIndex = layers.Count > 0 ? layers.Max(l => l.Order) + 1 : 0;
+            foreach (var file in available)
+            {
+                if (!layers.Any(l => string.Equals(l.FileName, file.FileName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    layers.Add(new PmTileLayerConfig
+                    {
+                        FileName = file.FileName,
+                        IsEnabled = layers.Count == 0, // Auto-enable first file if list was empty
+                        Opacity = 1.0,
+                        Order = orderIndex++
+                    });
+                }
             }
         }
 
@@ -886,6 +928,12 @@ public static class OfflineDataService
         try
         {
             var json = JsonSerializer.Serialize(_cachedLayers);
+            var settingsDir = GetSettingsDirectory();
+            if (!string.IsNullOrEmpty(settingsDir))
+            {
+                var layersFile = Path.Combine(settingsDir, "pmtiles_layers.json");
+                File.WriteAllText(layersFile, json);
+            }
             SetLocalStorageItem(SettingsStorageKey + "_layers", json);
         }
         catch { }
@@ -1536,75 +1584,108 @@ public static class OfflineDataService
 
     private static void LoadSettings()
     {
+        // 1. Try loading settings from local disk file first (available synchronously before DOM/JS bridge is ready)
+        var diskLoaded = false;
         try
         {
-            // Verify Interop/DOM localStorage is accessible before marking settings as loaded
-            object? test = Interop.ExecuteJavaScript("typeof localStorage !== 'undefined' ? 'ok' : 'no'");
-            if (test?.ToString() != "ok")
+            var settingsDir = GetSettingsDirectory();
+            if (!string.IsNullOrEmpty(settingsDir))
             {
+                var settingsFile = Path.Combine(settingsDir, "pmtiles_settings.json");
+                if (File.Exists(settingsFile))
+                {
+                    var json = File.ReadAllText(settingsFile);
+                    if (!string.IsNullOrWhiteSpace(json))
+                    {
+                        using var doc = JsonDocument.Parse(json);
+                        var root = doc.RootElement;
+                        if (root.TryGetProperty("pmtilesDir", out var pProp) && pProp.ValueKind == JsonValueKind.String)
+                        {
+                            var dir = pProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(dir)) _customPmTilesDir = dir.Trim();
+                        }
+                        if (root.TryGetProperty("demDir", out var dProp) && dProp.ValueKind == JsonValueKind.String)
+                        {
+                            var dir = dProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(dir)) _customDemDir = dir.Trim();
+                        }
+                        if (root.TryGetProperty("gpxDir", out var gProp) && gProp.ValueKind == JsonValueKind.String)
+                        {
+                            var dir = gProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(dir)) _customGpxDir = dir.Trim();
+                        }
+                        diskLoaded = true;
+                    }
+                }
+
+                var styleFile = Path.Combine(settingsDir, "pmtiles_style.txt");
+                if (File.Exists(styleFile))
+                {
+                    var style = File.ReadAllText(styleFile).Trim();
+                    if (!string.IsNullOrWhiteSpace(style))
+                    {
+                        _selectedStyleFile = style;
+                    }
+                    diskLoaded = true;
+                }
+            }
+        }
+        catch { }
+
+        // 2. Try loading settings from localStorage as fallback / web platform persistence
+        try
+        {
+            object? test = Interop.ExecuteJavaScript("typeof localStorage !== 'undefined' ? 'ok' : 'no'");
+            if (test?.ToString() == "ok")
+            {
+                if (string.IsNullOrEmpty(_selectedStyleFile))
+                {
+                    var savedStyle = GetLocalStorageItem(SettingsStorageKey + "_style");
+                    if (!string.IsNullOrWhiteSpace(savedStyle))
+                    {
+                        _selectedStyleFile = savedStyle.Trim();
+                    }
+                }
+
+                if (!IsAndroid && string.IsNullOrEmpty(_customPmTilesDir))
+                {
+                    var json = GetLocalStorageItem(SettingsStorageKey);
+                    if (!string.IsNullOrEmpty(json))
+                    {
+                        using var doc = JsonDocument.Parse(json);
+                        var root = doc.RootElement;
+                        if (root.TryGetProperty("pmtilesDir", out var pProp) && pProp.ValueKind == JsonValueKind.String)
+                        {
+                            var dir = pProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(dir)) _customPmTilesDir = dir.Trim();
+                        }
+                        if (root.TryGetProperty("demDir", out var dProp) && dProp.ValueKind == JsonValueKind.String)
+                        {
+                            var dir = dProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(dir)) _customDemDir = dir.Trim();
+                        }
+                        if (root.TryGetProperty("gpxDir", out var gProp) && gProp.ValueKind == JsonValueKind.String)
+                        {
+                            var dir = gProp.GetString();
+                            if (!string.IsNullOrWhiteSpace(dir)) _customGpxDir = dir.Trim();
+                        }
+                    }
+                }
+
+                _settingsLoaded = true;
                 return;
             }
         }
-        catch
-        {
-            return;
-        }
-
-        _settingsLoaded = true;
-
-        // Load style selection on all platforms (Photino, Browser, Android)
-        try
-        {
-            var savedStyle = GetLocalStorageItem(SettingsStorageKey + "_style");
-            if (savedStyle != null)
-            {
-                _selectedStyleFile = savedStyle.Trim();
-            }
-        }
         catch { }
 
-        if (IsAndroid) return;
-
-        try
+        if (diskLoaded)
         {
-            var json = GetLocalStorageItem(SettingsStorageKey);
-            if (!string.IsNullOrEmpty(json))
-            {
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-                if (root.TryGetProperty("pmtilesDir", out var pProp) && pProp.ValueKind == JsonValueKind.String)
-                {
-                    var dir = pProp.GetString();
-                    if (!string.IsNullOrWhiteSpace(dir))
-                    {
-                        _customPmTilesDir = dir.Trim();
-                    }
-                }
-                if (root.TryGetProperty("demDir", out var dProp) && dProp.ValueKind == JsonValueKind.String)
-                {
-                    var dir = dProp.GetString();
-                    if (!string.IsNullOrWhiteSpace(dir))
-                    {
-                        _customDemDir = dir.Trim();
-                    }
-                }
-                if (root.TryGetProperty("gpxDir", out var gProp) && gProp.ValueKind == JsonValueKind.String)
-                {
-                    var dir = gProp.GetString();
-                    if (!string.IsNullOrWhiteSpace(dir))
-                    {
-                        _customGpxDir = dir.Trim();
-                    }
-                }
-            }
+            _settingsLoaded = true;
         }
-        catch { }
     }
 
     private static void SaveSettings()
     {
-        if (IsAndroid) return;
-
         try
         {
             var data = new Dictionary<string, string?>
@@ -1614,7 +1695,18 @@ public static class OfflineDataService
                 ["gpxDir"] = _customGpxDir
             };
             var json = JsonSerializer.Serialize(data);
-            SetLocalStorageItem(SettingsStorageKey, json);
+
+            var settingsDir = GetSettingsDirectory();
+            if (!string.IsNullOrEmpty(settingsDir))
+            {
+                var settingsFile = Path.Combine(settingsDir, "pmtiles_settings.json");
+                File.WriteAllText(settingsFile, json);
+            }
+
+            if (!IsAndroid)
+            {
+                SetLocalStorageItem(SettingsStorageKey, json);
+            }
         }
         catch { }
     }

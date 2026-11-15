@@ -14,6 +14,8 @@ public partial class HorizonViewControl
     private bool _isEditingFocalLength;
     private bool _isRetrievingGps;
     private bool _isRedrawingScene;
+    private bool _isCompact;
+    private string? _lastRenderedSceneJson;
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     public HorizonViewControl()
@@ -87,22 +89,68 @@ public partial class HorizonViewControl
 
     private void HorizonViewControl_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        RenderScene();
+        SyncViewFromViewModel();
     }
 
     public void Redraw()
     {
-        _isRedrawingScene = true;
-        UpdateBusyState();
-        RenderScene();
-        Dispatcher.BeginInvoke(async () =>
+        if (ViewModel == null) return;
+
+        if (_lastRenderedSceneJson != ViewModel.CurrentSceneJson)
         {
-            await System.Threading.Tasks.Task.Delay(100);
-            RenderScene();
-            await System.Threading.Tasks.Task.Delay(250);
-            _isRedrawingScene = false;
+            _isRedrawingScene = true;
             UpdateBusyState();
-        });
+            RenderScene();
+            Dispatcher.BeginInvoke(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(100);
+                if (_lastRenderedSceneJson != ViewModel.CurrentSceneJson)
+                {
+                    RenderScene();
+                }
+                else
+                {
+                    SyncViewFromViewModel();
+                }
+                _isRedrawingScene = false;
+                UpdateBusyState();
+            });
+        }
+        else
+        {
+            SyncViewFromViewModel();
+            Dispatcher.BeginInvoke(async () =>
+            {
+                await System.Threading.Tasks.Task.Delay(60);
+                SyncViewFromViewModel();
+            });
+        }
+    }
+
+    public void SyncViewFromViewModel()
+    {
+        if (ViewModel == null) return;
+
+        UpdateFovButtons(ViewModel.FieldOfView);
+        if (TxtCompassHeading != null)
+        {
+            TxtCompassHeading.Text = ViewModel.AzimuthDisplay;
+        }
+
+        var div = Interop.GetDiv(CanvasContainer);
+        if (div == null) return;
+
+        try
+        {
+            Interop.ExecuteJavaScriptVoid(@"
+                if (window.setHorizonParams) {
+                    window.setHorizonParams($0, $1, null);
+                }
+            ", ViewModel.Azimuth, ViewModel.FieldOfView);
+        }
+        catch
+        {
+        }
     }
 
     private void HorizonViewControl_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -193,6 +241,17 @@ public partial class HorizonViewControl
         if (CompassDivider != null)
         {
             CompassDivider.Background = tm.MapOverlayBorder;
+        }
+
+        if (ReadOnlyFocalLengthBorder != null)
+        {
+            ReadOnlyFocalLengthBorder.Background = tm.ButtonInactiveBackground;
+            ReadOnlyFocalLengthBorder.BorderBrush = tm.ButtonInactiveBorder;
+        }
+
+        if (ReadOnlyFocalDivider != null)
+        {
+            ReadOnlyFocalDivider.Background = tm.MapOverlayBorder;
         }
 
         if (ToolbarDivider != null)
@@ -293,12 +352,39 @@ public partial class HorizonViewControl
             TxtMenuFocalUnit.Foreground = tm.TextSecondary;
         }
 
+        if (TxtReadOnlyFocalPrefix != null)
+        {
+            TxtReadOnlyFocalPrefix.Foreground = tm.Accent;
+        }
+
+        if (TxtReadOnlyFocalLength != null)
+        {
+            TxtReadOnlyFocalLength.Foreground = tm.TextPrimary;
+        }
+
+        if (TxtReadOnlyFocalUnit != null)
+        {
+            TxtReadOnlyFocalUnit.Foreground = tm.TextSecondary;
+        }
+
         UpdateFovButtons(ViewModel?.FieldOfView ?? 54.39);
         UpdateBusyState();
     }
 
     public void SetCompactMode(bool isCompact)
     {
+        _isCompact = isCompact;
+
+        if (ReadOnlyFocalLengthBorder != null)
+        {
+            ReadOnlyFocalLengthBorder.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (ReadOnlyFocalDivider != null)
+        {
+            ReadOnlyFocalDivider.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         if (QuickFovPanel != null)
         {
             QuickFovPanel.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
@@ -356,6 +442,22 @@ public partial class HorizonViewControl
                 CompassDivider.Height = 24;
                 CompassDivider.Margin = new Thickness(6, 2, 6, 2);
             }
+
+            if (ReadOnlyFocalLengthBorder != null)
+            {
+                ReadOnlyFocalLengthBorder.MinHeight = 44;
+                ReadOnlyFocalLengthBorder.Padding = new Thickness(10, 8, 10, 8);
+            }
+
+            if (ReadOnlyFocalDivider != null)
+            {
+                ReadOnlyFocalDivider.Height = 24;
+                ReadOnlyFocalDivider.Margin = new Thickness(6, 2, 6, 2);
+            }
+
+            if (TxtReadOnlyFocalPrefix != null) TxtReadOnlyFocalPrefix.FontSize = 13.5;
+            if (TxtReadOnlyFocalLength != null) TxtReadOnlyFocalLength.FontSize = 13.5;
+            if (TxtReadOnlyFocalUnit != null) TxtReadOnlyFocalUnit.FontSize = 12;
 
             if (QuickToolbarBorder != null)
             {
@@ -488,6 +590,22 @@ public partial class HorizonViewControl
                 CompassDivider.Height = 14;
                 CompassDivider.Margin = new Thickness(4, 2, 4, 2);
             }
+
+            if (ReadOnlyFocalLengthBorder != null)
+            {
+                ReadOnlyFocalLengthBorder.MinHeight = 0;
+                ReadOnlyFocalLengthBorder.Padding = new Thickness(8, 4, 8, 4);
+            }
+
+            if (ReadOnlyFocalDivider != null)
+            {
+                ReadOnlyFocalDivider.Height = 14;
+                ReadOnlyFocalDivider.Margin = new Thickness(4, 2, 4, 2);
+            }
+
+            if (TxtReadOnlyFocalPrefix != null) TxtReadOnlyFocalPrefix.FontSize = 11;
+            if (TxtReadOnlyFocalLength != null) TxtReadOnlyFocalLength.FontSize = 11;
+            if (TxtReadOnlyFocalUnit != null) TxtReadOnlyFocalUnit.FontSize = 10;
 
             if (QuickToolbarBorder != null)
             {
@@ -732,6 +850,8 @@ public partial class HorizonViewControl
         var sceneJson = ViewModel.CurrentSceneJson;
         if (string.IsNullOrEmpty(sceneJson)) return;
 
+        _lastRenderedSceneJson = sceneJson;
+
         Action<double> onPan = (newAzimuth) =>
         {
             Dispatcher.BeginInvoke(() => { ViewModel?.SetAzimuthFromView(newAzimuth); });
@@ -749,10 +869,13 @@ public partial class HorizonViewControl
             });
         };
 
+        var curAz = ViewModel.Azimuth;
+        var curFov = ViewModel.FieldOfView;
+
         try
         {
             Interop.ExecuteJavaScriptVoid(@"
-                (function(container, json, panCb, fovCb) {
+                (function(container, json, panCb, fovCb, initAz, initFov) {
                     function tryRender() {
                         if (typeof window.initHorizonCanvas !== 'function') {
                             setTimeout(tryRender, 50);
@@ -762,11 +885,11 @@ public partial class HorizonViewControl
                             if (panCb) panCb(newAz);
                         }, function(newFov) {
                             if (fovCb) fovCb(newFov);
-                        });
+                        }, null, initAz, initFov);
                     }
                     tryRender();
-                })($0, $1, $2, $3);
-            ", div, sceneJson, onPan, onFov);
+                })($0, $1, $2, $3, $4, $5);
+            ", div, sceneJson, onPan, onFov, curAz, curFov);
         }
         catch
         {
@@ -818,6 +941,11 @@ public partial class HorizonViewControl
         if (!_isEditingFocalLength && TxtMenuFocalLength != null)
         {
             TxtMenuFocalLength.Text = flFormatted;
+        }
+
+        if (TxtReadOnlyFocalLength != null)
+        {
+            TxtReadOnlyFocalLength.Text = flFormatted;
         }
     }
 

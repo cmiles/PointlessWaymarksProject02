@@ -48,6 +48,7 @@ public class TrackMetadata
 /// <summary>
 /// Provides persistent storage, recovery, and retrieval for recorded GPS tracks.
 /// Automatically handles crash recovery by detecting unfinalized active tracks on startup.
+/// Uses reliable disk storage on desktop/Android with localStorage mirror/fallback for web.
 /// </summary>
 public static class TrackStorageService
 {
@@ -59,12 +60,19 @@ public static class TrackStorageService
 
     /// <summary>
     /// Checks for and recovers any active track from a previous crashed/unexpectedly closed session.
+    /// Safe against startup deadlocks and returns null if no recovery is needed or if an error occurs.
     /// </summary>
     public static async Task<RecordedTrack?> CheckAndRecoverCrashedTrackAsync()
     {
         try
         {
-            var activeId = GetLocalStorageItem(ActiveIdKey);
+            // 1. Check disk file first (primary on Android/Photino, immune to JS bridge readiness)
+            var activeId = GetDiskActiveTrackId();
+            if (string.IsNullOrEmpty(activeId))
+            {
+                activeId = GetLocalStorageItem(ActiveIdKey);
+            }
+
             if (!string.IsNullOrEmpty(activeId))
             {
                 var track = await GetTrackByIdAsync(activeId);
@@ -80,9 +88,16 @@ public static class TrackStorageService
                     }
 
                     await SaveTrackAsync(track);
+                    ClearDiskActiveTrackId();
                     RemoveLocalStorageItem(ActiveIdKey);
                     TracksUpdated?.Invoke(null, EventArgs.Empty);
                     return track;
+                }
+                else
+                {
+                    // Clean up stale or already finalized active pointer
+                    ClearDiskActiveTrackId();
+                    RemoveLocalStorageItem(ActiveIdKey);
                 }
             }
         }
@@ -99,27 +114,16 @@ public static class TrackStorageService
     /// </summary>
     public static async Task<List<TrackMetadata>> GetTracksIndexAsync()
     {
-        return await Task.Run(() =>
+        try
         {
-            try
-            {
-                var json = GetLocalStorageItem(IndexKey);
-                if (!string.IsNullOrEmpty(json))
-                {
-                    var list = JsonSerializer.Deserialize<List<TrackMetadata>>(json);
-                    if (list != null)
-                    {
-                        return [.. list.OrderByDescending(t => t.StartTime)];
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[TrackStorageService] GetTracksIndex error: {ex.Message}");
-            }
-
-            return new List<TrackMetadata>();
-        });
+            var list = await LoadIndexListAsync();
+            return [.. list.OrderByDescending(t => t.StartTime)];
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] GetTracksIndex error: {ex.Message}");
+            return [];
+        }
     }
 
     /// <summary>
@@ -129,31 +133,40 @@ public static class TrackStorageService
     {
         if (string.IsNullOrWhiteSpace(id)) return null;
 
-        return await Task.Run(() =>
+        try
         {
+            // 1. Check disk first (fast, reliable, thread-safe)
             try
             {
-                var json = GetLocalStorageItem(TrackKeyPrefix + id);
-                if (!string.IsNullOrEmpty(json))
+                var diskPath = GetDiskFilePath(id);
+                if (File.Exists(diskPath))
                 {
-                    return JsonSerializer.Deserialize<RecordedTrack>(json);
-                }
-
-                // Fallback to disk if localStorage was cleared
-                var localPath = GetDiskFilePath(id);
-                if (File.Exists(localPath))
-                {
-                    var diskJson = File.ReadAllText(localPath);
-                    return JsonSerializer.Deserialize<RecordedTrack>(diskJson);
+                    var diskJson = File.ReadAllText(diskPath);
+                    if (!string.IsNullOrEmpty(diskJson))
+                    {
+                        var track = JsonSerializer.Deserialize<RecordedTrack>(diskJson);
+                        if (track != null) return track;
+                    }
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[TrackStorageService] GetTrackById error: {ex.Message}");
+                Debug.WriteLine($"[TrackStorageService] Disk read error for {id}: {ex.Message}");
             }
 
-            return null;
-        });
+            // 2. Fallback to localStorage (browser or migration)
+            var json = GetLocalStorageItem(TrackKeyPrefix + id);
+            if (!string.IsNullOrEmpty(json))
+            {
+                return JsonSerializer.Deserialize<RecordedTrack>(json);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] GetTrackById error: {ex.Message}");
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -176,6 +189,7 @@ public static class TrackStorageService
             Points = []
         };
 
+        SetDiskActiveTrackId(id);
         SetLocalStorageItem(ActiveIdKey, id);
         await SaveTrackAsync(track);
         return track;
@@ -217,6 +231,8 @@ public static class TrackStorageService
         track.IsActive = false;
         track.EndTime = DateTime.UtcNow;
         await SaveTrackAsync(track);
+
+        ClearDiskActiveTrackId();
         RemoveLocalStorageItem(ActiveIdKey);
 
         TrackFileInfo? savedTrackInfo = null;
@@ -248,6 +264,7 @@ public static class TrackStorageService
     /// <summary>
     /// Checks all locally stored recorded tracks and exports any missing ones to the GPX directory on disk.
     /// This recovers any tracks previously recorded before GPX export or when file export was interrupted.
+    /// Safe to call from background threads.
     /// </summary>
     public static async Task EnsureAllSavedTracksExportedToGpxAsync()
     {
@@ -310,122 +327,288 @@ public static class TrackStorageService
     }
 
     /// <summary>
-    /// Deletes a track from localStorage and disk.
+    /// Deletes a track from disk and localStorage.
     /// </summary>
     public static async Task DeleteTrackAsync(string id)
     {
         if (string.IsNullOrWhiteSpace(id)) return;
 
-        await Task.Run(() =>
+        try
         {
+            // Remove from disk
             try
             {
-                RemoveLocalStorageItem(TrackKeyPrefix + id);
-
                 var localPath = GetDiskFilePath(id);
                 if (File.Exists(localPath))
                 {
                     File.Delete(localPath);
                 }
+            }
+            catch { }
 
-                // Update index
-                var indexJson = GetLocalStorageItem(IndexKey);
-                if (!string.IsNullOrEmpty(indexJson))
-                {
-                    var list = JsonSerializer.Deserialize<List<TrackMetadata>>(indexJson) ?? [];
-                    list.RemoveAll(t => t.Id == id);
-                    SetLocalStorageItem(IndexKey, JsonSerializer.Serialize(list));
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[TrackStorageService] DeleteTrack error: {ex.Message}");
-            }
-        });
+            // Remove from localStorage
+            RemoveLocalStorageItem(TrackKeyPrefix + id);
+
+            // Update index
+            var list = await LoadIndexListAsync();
+            list.RemoveAll(t => t.Id == id);
+            await SaveIndexListAsync(list);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] DeleteTrack error: {ex.Message}");
+        }
 
         TracksUpdated?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>
-    /// Persists the track to localStorage and local disk backup.
+    /// Persists the track to disk backup and localStorage.
     /// </summary>
     public static async Task SaveTrackAsync(RecordedTrack track)
     {
         if (string.IsNullOrWhiteSpace(track.Id)) return;
 
-        await Task.Run(() =>
+        try
         {
+            var json = JsonSerializer.Serialize(track);
+
+            // 1. Save to local disk backup (primary on Desktop / Android)
             try
             {
-                var json = JsonSerializer.Serialize(track);
-                SetLocalStorageItem(TrackKeyPrefix + track.Id, json);
-
-                // Local disk backup if available
-                try
+                var diskPath = GetDiskFilePath(track.Id);
+                var dir = Path.GetDirectoryName(diskPath);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
-                    var diskPath = GetDiskFilePath(track.Id);
-                    var dir = Path.GetDirectoryName(diskPath);
-                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    {
-                        Directory.CreateDirectory(dir);
-                    }
-
-                    File.WriteAllText(diskPath, json);
+                    Directory.CreateDirectory(dir);
                 }
-                catch
-                {
-                }
-
-                // Update index
-                var indexJson = GetLocalStorageItem(IndexKey);
-                List<TrackMetadata> list = (!string.IsNullOrEmpty(indexJson))
-                    ? JsonSerializer.Deserialize<List<TrackMetadata>>(indexJson) ?? []
-                    : [];
-
-                var meta = list.FirstOrDefault(t => t.Id == track.Id);
-                if (meta == null)
-                {
-                    meta = new TrackMetadata { Id = track.Id };
-                    list.Add(meta);
-                }
-
-                meta.Name = track.Name;
-                meta.StartTime = track.StartTime;
-                meta.EndTime = track.EndTime;
-                meta.IsActive = track.IsActive;
-                meta.TotalDistanceKm = track.TotalDistanceKm;
-                meta.PointCount = track.Points.Count;
-
-                SetLocalStorageItem(IndexKey, JsonSerializer.Serialize(list));
+                File.WriteAllText(diskPath, json);
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[TrackStorageService] SaveTrack error: {ex.Message}");
+                Debug.WriteLine($"[TrackStorageService] Disk save error: {ex.Message}");
             }
-        });
+
+            // 2. Mirror to localStorage
+            SetLocalStorageItem(TrackKeyPrefix + track.Id, json);
+
+            // 3. Update index
+            var list = await LoadIndexListAsync();
+            var meta = list.FirstOrDefault(t => t.Id == track.Id);
+            if (meta == null)
+            {
+                meta = new TrackMetadata { Id = track.Id };
+                list.Add(meta);
+            }
+
+            meta.Name = track.Name;
+            meta.StartTime = track.StartTime;
+            meta.EndTime = track.EndTime;
+            meta.IsActive = track.IsActive;
+            meta.TotalDistanceKm = track.TotalDistanceKm;
+            meta.PointCount = track.Points.Count;
+
+            await SaveIndexListAsync(list);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] SaveTrack error: {ex.Message}");
+        }
     }
 
-    private static string GetDiskFilePath(string trackId)
+    private static string GetTracksDirectory()
     {
         try
         {
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (!string.IsNullOrEmpty(appData))
             {
-                return Path.Combine(appData, "PointedHorizons", "Tracks", $"{trackId}.json");
+                var dir = Path.Combine(appData, "PointedHorizons", "Tracks");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                return dir;
             }
         }
         catch
         {
         }
 
+        return string.Empty;
+    }
+
+    private static string GetDiskFilePath(string trackId)
+    {
+        var dir = GetTracksDirectory();
+        if (!string.IsNullOrEmpty(dir))
+        {
+            return Path.Combine(dir, $"{trackId}.json");
+        }
         return $"Tracks_{trackId}.json";
+    }
+
+    private static string GetDiskIndexFilePath()
+    {
+        var dir = GetTracksDirectory();
+        if (!string.IsNullOrEmpty(dir))
+        {
+            return Path.Combine(dir, "index.json");
+        }
+        return "Tracks_index.json";
+    }
+
+    private static string GetDiskActiveTrackIdFilePath()
+    {
+        var dir = GetTracksDirectory();
+        if (!string.IsNullOrEmpty(dir))
+        {
+            return Path.Combine(dir, "active_track_id.txt");
+        }
+        return "Tracks_active_track_id.txt";
+    }
+
+    private static string? GetDiskActiveTrackId()
+    {
+        try
+        {
+            var path = GetDiskActiveTrackIdFilePath();
+            if (File.Exists(path))
+            {
+                var id = File.ReadAllText(path).Trim();
+                if (!string.IsNullOrEmpty(id)) return id;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] GetDiskActiveTrackId error: {ex.Message}");
+        }
+        return null;
+    }
+
+    private static void SetDiskActiveTrackId(string id)
+    {
+        try
+        {
+            var path = GetDiskActiveTrackIdFilePath();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            File.WriteAllText(path, id);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] SetDiskActiveTrackId error: {ex.Message}");
+        }
+    }
+
+    private static void ClearDiskActiveTrackId()
+    {
+        try
+        {
+            var path = GetDiskActiveTrackIdFilePath();
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] ClearDiskActiveTrackId error: {ex.Message}");
+        }
+    }
+
+    private static Task<List<TrackMetadata>> LoadIndexListAsync()
+    {
+        // 1. Try disk index first
+        try
+        {
+            var indexPath = GetDiskIndexFilePath();
+            if (File.Exists(indexPath))
+            {
+                var diskJson = File.ReadAllText(indexPath);
+                if (!string.IsNullOrEmpty(diskJson))
+                {
+                    var list = JsonSerializer.Deserialize<List<TrackMetadata>>(diskJson);
+                    if (list != null && list.Count > 0)
+                    {
+                        return Task.FromResult(list);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] LoadIndexList disk error: {ex.Message}");
+        }
+
+        // 2. Fallback to localStorage
+        try
+        {
+            var json = GetLocalStorageItem(IndexKey);
+            if (!string.IsNullOrEmpty(json))
+            {
+                var list = JsonSerializer.Deserialize<List<TrackMetadata>>(json);
+                if (list != null && list.Count > 0)
+                {
+                    SaveDiskIndex(list);
+                    return Task.FromResult(list);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] LoadIndexList localStorage error: {ex.Message}");
+        }
+
+        return Task.FromResult(new List<TrackMetadata>());
+    }
+
+    private static void SaveDiskIndex(List<TrackMetadata> list)
+    {
+        try
+        {
+            var indexPath = GetDiskIndexFilePath();
+            var dir = Path.GetDirectoryName(indexPath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            var json = JsonSerializer.Serialize(list);
+            File.WriteAllText(indexPath, json);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] SaveDiskIndex error: {ex.Message}");
+        }
+    }
+
+    private static Task SaveIndexListAsync(List<TrackMetadata> list)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(list);
+            SaveDiskIndex(list);
+            SetLocalStorageItem(IndexKey, json);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackStorageService] SaveIndexListAsync error: {ex.Message}");
+        }
+
+        return Task.CompletedTask;
     }
 
     private static string? GetLocalStorageItem(string key)
     {
         try
         {
+            // In hybrid/desktop, calling Interop.ExecuteJavaScript off the UI thread can deadlock.
+            // On background threads, return null and rely on disk storage.
+            if (System.Windows.Application.Current?.RootVisual?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            {
+                return null;
+            }
+
             object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", key);
             return val?.ToString();
         }
@@ -439,6 +622,15 @@ public static class TrackStorageService
     {
         try
         {
+            if (System.Windows.Application.Current?.RootVisual?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(() =>
+                {
+                    try { Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", key, value); } catch { }
+                });
+                return;
+            }
+
             Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", key, value);
         }
         catch
@@ -450,6 +642,15 @@ public static class TrackStorageService
     {
         try
         {
+            if (System.Windows.Application.Current?.RootVisual?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+            {
+                dispatcher.BeginInvoke(() =>
+                {
+                    try { Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", key); } catch { }
+                });
+                return;
+            }
+
             Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", key);
         }
         catch

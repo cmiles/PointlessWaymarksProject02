@@ -9,7 +9,7 @@
         }
     };
 
-    window.initHorizonCanvas = function (container, jsonString, onPanCallback, onFovCallback, onPeakSelectedCallback) {
+    window.initHorizonCanvas = function (container, jsonString, onPanCallback, onFovCallback, onPeakSelectedCallback, initialAz, initialFov) {
         if (!container) return;
 
         let data;
@@ -67,9 +67,19 @@
         let isDark = data.isDark ?? data.IsDark ?? false;
         let isMetric = data.isMetric ?? data.IsMetric ?? true;
 
+        function normalizeAngle(a) {
+            a = a % 360;
+            if (a < 0) a += 360;
+            return a;
+        }
+
         // 360° Viewing State
-        let centerAz = data.azimuthCenter ?? data.AzimuthCenter ?? 0;
-        let fov = data.fieldOfView ?? data.FieldOfView ?? 45;
+        let centerAz = (typeof initialAz === 'number' && !isNaN(initialAz))
+            ? normalizeAngle(initialAz)
+            : normalizeAngle(data.azimuthCenter ?? data.AzimuthCenter ?? 0);
+        let fov = (typeof initialFov === 'number' && !isNaN(initialFov))
+            ? Math.max(3, Math.min(160, initialFov))
+            : Math.max(3, Math.min(160, data.fieldOfView ?? data.FieldOfView ?? 45));
         let verticalTiltDeg = 0; // Dynamic pitch offset in degrees
 
         let mouseX = -1;
@@ -79,12 +89,6 @@
         let dragStartY = 0;
         let dragStartAz = centerAz;
         let dragStartTilt = 0;
-
-        function normalizeAngle(a) {
-            a = a % 360;
-            if (a < 0) a += 360;
-            return a;
-        }
 
         function getCardinal(deg) {
             const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -1076,19 +1080,101 @@
         }
 
         // -------------------------------------------------------------
+        // Kinetic / Inertial Momentum Scrolling System (Horizontal Azimuth)
+        // -------------------------------------------------------------
+        let kineticRafId = null;
+        let isKineticActive = false;
+        let kineticVelocityAzPerMs = 0;
+        let kineticLastTime = 0;
+        let lastPanCallbackTime = 0;
+
+        function notifyPan(az, force) {
+            if (!onPanCallback) return;
+            const now = performance.now();
+            if (force || (now - lastPanCallbackTime >= 40)) {
+                lastPanCallbackTime = now;
+                onPanCallback(az);
+            }
+        }
+
+        function stopKinetic() {
+            if (kineticRafId) {
+                cancelAnimationFrame(kineticRafId);
+                kineticRafId = null;
+            }
+            isKineticActive = false;
+            kineticVelocityAzPerMs = 0;
+        }
+
+        function startKinetic(initialVelocityAzPerMs) {
+            stopKinetic();
+            if (Math.abs(initialVelocityAzPerMs) < 0.002) return;
+
+            isKineticActive = true;
+            kineticVelocityAzPerMs = initialVelocityAzPerMs;
+            kineticLastTime = performance.now();
+
+            function stepKinetic(now) {
+                if (!isKineticActive) return;
+
+                const dt = Math.min(now - kineticLastTime, 64);
+                kineticLastTime = now;
+
+                if (dt > 0) {
+                    // Exponential friction decay:
+                    // e^(-0.0028 * dt) gives ~0.954 per 16.7ms frame.
+                    // This creates a buttery smooth natural deceleration curve that
+                    // coasts gently and halts cleanly without any sudden jerk.
+                    const friction = Math.exp(-0.0028 * dt);
+                    kineticVelocityAzPerMs *= friction;
+
+                    centerAz = normalizeAngle(centerAz + kineticVelocityAzPerMs * dt);
+
+                    render();
+
+                    if (window.setDirectionsBarParams) {
+                        window.setDirectionsBarParams(centerAz, fov);
+                    }
+                    notifyPan(centerAz, false);
+
+                    // Stop condition: when velocity drops below ~1.2 deg/sec (0.0012 deg/ms)
+                    if (Math.abs(kineticVelocityAzPerMs) < 0.0012) {
+                        stopKinetic();
+                        notifyPan(centerAz, true);
+                        return;
+                    }
+                }
+
+                kineticRafId = requestAnimationFrame(stepKinetic);
+            }
+
+            kineticRafId = requestAnimationFrame(stepKinetic);
+        }
+
+        // -------------------------------------------------------------
         // Mouse Events (Desktop)
         // -------------------------------------------------------------
+        let mouseVelocityTracker = [];
+
         function onMouseDown(e) {
+            stopKinetic();
             isDragging = true;
             dragStartX = e.clientX;
             dragStartY = e.clientY;
             dragStartAz = centerAz;
             dragStartTilt = verticalTiltDeg;
+            mouseVelocityTracker = [{ x: e.clientX, time: performance.now() }];
             canvas.style.cursor = 'grabbing';
         }
 
         function onMouseMove(e) {
             if (isDragging) {
+                const now = performance.now();
+                mouseVelocityTracker.push({ x: e.clientX, time: now });
+                while (mouseVelocityTracker.length > 1 && (now - mouseVelocityTracker[0].time > 100)) {
+                    mouseVelocityTracker.shift();
+                }
+
                 const deltaX = e.clientX - dragStartX;
                 const deltaY = e.clientY - dragStartY;
                 const rect = canvas.getBoundingClientRect();
@@ -1108,9 +1194,7 @@
                     window.setDirectionsBarParams(centerAz, fov);
                 }
 
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
-                }
+                notifyPan(centerAz, false);
             } else {
                 const rect = canvas.getBoundingClientRect();
                 if (e.clientX >= rect.left && e.clientX <= rect.right &&
@@ -1146,8 +1230,31 @@
             if (isDragging) {
                 isDragging = false;
                 canvas.style.cursor = 'grab';
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
+
+                const now = performance.now();
+                const recent = mouseVelocityTracker.filter(p => now - p.time <= 80);
+                let releaseVelocityAzPerMs = 0;
+
+                if (recent.length >= 2) {
+                    const oldest = recent[0];
+                    const newest = recent[recent.length - 1];
+                    const dt = newest.time - oldest.time;
+                    const dx = newest.x - oldest.x;
+
+                    if (dt >= 10 && Math.abs(dx) >= 3) {
+                        const rect = canvas.getBoundingClientRect();
+                        const width = Math.max(1, rect.width);
+                        const velocityPxPerMs = dx / dt;
+                        releaseVelocityAzPerMs = -(velocityPxPerMs / width) * fov;
+                    }
+                }
+
+                if (Math.abs(releaseVelocityAzPerMs) > 0.003) {
+                    const maxVel = 0.45;
+                    releaseVelocityAzPerMs = Math.max(-maxVel, Math.min(maxVel, releaseVelocityAzPerMs));
+                    startKinetic(releaseVelocityAzPerMs);
+                } else {
+                    notifyPan(centerAz, true);
                 }
             }
         }
@@ -1163,6 +1270,7 @@
 
         // Mouse Wheel for Smooth Field Of View Zooming (3° - 160°)
         function onWheel(e) {
+            stopKinetic();
             e.preventDefault();
             const delta = e.deltaY > 0 ? 3 : -3;
             fov = Math.max(3, Math.min(160, fov + delta));
@@ -1186,7 +1294,8 @@
         // -------------------------------------------------------------
         // Touch Events (Mobile Android / Tablets / Touchscreens)
         // Supports:
-        // - Single-finger 360° continuous drag pan & pitch tilt
+        // - Single-finger 360° continuous drag pan & pitch tilt with kinetic momentum
+        // - Instant tap-to-stop kinetic deceleration
         // - Two-finger smooth pinch-to-zoom (FOV 3° - 160°)
         // - Simultaneous pinch zoom + pan
         // - Tap to inspect summit altitude angle, elevation, & distance
@@ -1202,6 +1311,8 @@
         let pinchStartMidX = 0;
         let pinchStartMidY = 0;
         let touchMoved = false;
+        let wasKineticRunningOnTouchStart = false;
+        let touchVelocityTracker = [];
 
         function getTouchDist(t0, t1) {
             return Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
@@ -1215,6 +1326,9 @@
         }
 
         function onTouchStart(e) {
+            wasKineticRunningOnTouchStart = isKineticActive;
+            stopKinetic();
+
             if (e.touches.length === 1) {
                 isTouchDragging = true;
                 isPinching = false;
@@ -1223,6 +1337,7 @@
                 touchStartY = e.touches[0].clientY;
                 touchStartAz = centerAz;
                 touchStartTilt = verticalTiltDeg;
+                touchVelocityTracker = [{ x: touchStartX, time: performance.now() }];
                 tooltip.style.display = 'none';
                 mouseX = -1;
                 mouseY = -1;
@@ -1276,13 +1391,20 @@
                 if (onFovCallback) {
                     onFovCallback(fov);
                 }
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
-                }
+                notifyPan(centerAz, false);
                 e.preventDefault();
             } else if (isTouchDragging && e.touches.length === 1) {
-                const deltaX = e.touches[0].clientX - touchStartX;
-                const deltaY = e.touches[0].clientY - touchStartY;
+                const currentX = e.touches[0].clientX;
+                const currentY = e.touches[0].clientY;
+                const now = performance.now();
+
+                touchVelocityTracker.push({ x: currentX, time: now });
+                while (touchVelocityTracker.length > 1 && (now - touchVelocityTracker[0].time > 100)) {
+                    touchVelocityTracker.shift();
+                }
+
+                const deltaX = currentX - touchStartX;
+                const deltaY = currentY - touchStartY;
 
                 if (Math.abs(deltaX) > 2 || Math.abs(deltaY) > 2) {
                     touchMoved = true;
@@ -1303,9 +1425,7 @@
                 if (window.setDirectionsBarParams) {
                     window.setDirectionsBarParams(centerAz, fov);
                 }
-                if (onPanCallback) {
-                    onPanCallback(centerAz);
-                }
+                notifyPan(centerAz, false);
                 e.preventDefault();
             }
         }
@@ -1321,30 +1441,52 @@
                     touchStartAz = centerAz;
                     touchStartTilt = verticalTiltDeg;
                     touchMoved = true;
+                    touchVelocityTracker = [{ x: touchStartX, time: performance.now() }];
                 } else if (e.touches.length === 0) {
                     isPinching = false;
                     if (onFovCallback) {
                         onFovCallback(fov);
                     }
-                    if (onPanCallback) {
-                        onPanCallback(centerAz);
-                    }
+                    notifyPan(centerAz, true);
                 }
             } else if (isTouchDragging) {
                 if (e.touches.length === 0) {
                     isTouchDragging = false;
-                    if (onPanCallback) {
-                        onPanCallback(centerAz);
+
+                    const now = performance.now();
+                    const recent = touchVelocityTracker.filter(p => now - p.time <= 80);
+                    let releaseVelocityAzPerMs = 0;
+
+                    if (recent.length >= 2) {
+                        const oldest = recent[0];
+                        const newest = recent[recent.length - 1];
+                        const dt = newest.time - oldest.time;
+                        const dx = newest.x - oldest.x;
+
+                        if (dt >= 10 && Math.abs(dx) >= 3) {
+                            const rect = canvas.getBoundingClientRect();
+                            const width = Math.max(1, rect.width);
+                            const velocityPxPerMs = dx / dt;
+                            releaseVelocityAzPerMs = -(velocityPxPerMs / width) * fov;
+                        }
                     }
 
-                    // Quick tap without dragging: inspect clicked summit/terrain point
-                    if (!touchMoved) {
-                        const rect = canvas.getBoundingClientRect();
-                        if (touchStartX >= rect.left && touchStartX <= rect.right &&
-                            touchStartY >= rect.top && touchStartY <= rect.bottom) {
-                            mouseX = touchStartX - rect.left;
-                            mouseY = touchStartY - rect.top;
-                            render();
+                    if (Math.abs(releaseVelocityAzPerMs) > 0.003) {
+                        const maxVel = 0.45;
+                        releaseVelocityAzPerMs = Math.max(-maxVel, Math.min(maxVel, releaseVelocityAzPerMs));
+                        startKinetic(releaseVelocityAzPerMs);
+                    } else {
+                        notifyPan(centerAz, true);
+
+                        // Quick tap without dragging (and not catching a kinetic scroll): inspect clicked summit/terrain point
+                        if (!touchMoved && !wasKineticRunningOnTouchStart) {
+                            const rect = canvas.getBoundingClientRect();
+                            if (touchStartX >= rect.left && touchStartX <= rect.right &&
+                                touchStartY >= rect.top && touchStartY <= rect.bottom) {
+                                mouseX = touchStartX - rect.left;
+                                mouseY = touchStartY - rect.top;
+                                render();
+                            }
                         }
                     }
                 }
@@ -1354,6 +1496,7 @@
         function onTouchCancel() {
             isTouchDragging = false;
             isPinching = false;
+            stopKinetic();
         }
 
         canvas.addEventListener('touchstart', onTouchStart, { passive: false });
@@ -1368,6 +1511,7 @@
         }
 
         function cleanup() {
+            stopKinetic();
             canvas.removeEventListener('mousedown', onMouseDown);
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', onMouseUp);
@@ -1388,6 +1532,7 @@
         // Store instance API so C# can update azimuth, FOV or tilt without re-calculating
         currentInstance = {
             setParams: function (newAz, newFov, newTilt) {
+                stopKinetic();
                 if (newAz != null) {
                     centerAz = normalizeAngle(newAz);
                 }

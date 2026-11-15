@@ -28,6 +28,23 @@
 
                 <Border x:Name="CompassDivider" Width="1" Margin="4,2" Height="14" VerticalAlignment="Center"/>
 
+                <!-- Read-Only Focal Length Display (visible on small screen mobile to the right of bearing) -->
+                <Border x:Name="ReadOnlyFocalLengthBorder" Visibility="Collapsed"
+                        CornerRadius="6" BorderThickness="1"
+                        Margin="2" Padding="8,4" VerticalAlignment="Center"
+                        ToolTipService.ToolTip="Current 35mm equivalent focal length">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtReadOnlyFocalPrefix" Text="ƒ:" VerticalAlignment="Center"
+                                   FontSize="11" FontWeight="Bold" Margin="0,0,2,0" />
+                        <TextBlock x:Name="TxtReadOnlyFocalLength" Text="35" VerticalAlignment="Center"
+                                   FontSize="11" FontWeight="Bold" />
+                        <TextBlock x:Name="TxtReadOnlyFocalUnit" Text="mm" VerticalAlignment="Center"
+                                   FontSize="10" FontWeight="SemiBold" Margin="1,0,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="ReadOnlyFocalDivider" Width="1" Margin="4,2" Height="14" VerticalAlignment="Center" Visibility="Collapsed"/>
+
                 <!-- Quick FOV presets (hidden on very small compact view) -->
                 <StackPanel x:Name="QuickFovPanel" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="BtnFov15" Content="15" Click="BtnFov15_Click"

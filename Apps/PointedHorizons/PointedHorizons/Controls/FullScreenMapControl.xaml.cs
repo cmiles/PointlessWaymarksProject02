@@ -588,6 +588,7 @@ public partial class FullScreenMapControl
                 UpdatePmTilesLayers();
             }
 
+            SetBaseLayer(_currentBaseLayer);
             UpdateImportedTracksOnMap();
         }
         catch (Exception ex)
@@ -944,17 +945,27 @@ public partial class FullScreenMapControl
     {
         try
         {
-            var recovered = await TrackStorageService.CheckAndRecoverCrashedTrackAsync();
-            if (recovered != null)
+            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var recoveryTask = TrackStorageService.CheckAndRecoverCrashedTrackAsync();
+            var completed = await Task.WhenAny(recoveryTask, Task.Delay(3000, cts.Token));
+            if (completed == recoveryTask)
             {
-                if (CrashRecoveryNotice != null && TxtRecoveryMsg != null)
+                var recovered = await recoveryTask;
+                if (recovered != null)
                 {
-                    CrashRecoveryNotice.Visibility = Visibility.Visible;
-                    TxtRecoveryMsg.Text =
-                        $"⚠️ Restored '{recovered.Name}' ({recovered.Points.Count} pts) from previous session";
-                }
+                    if (CrashRecoveryNotice != null && TxtRecoveryMsg != null)
+                    {
+                        CrashRecoveryNotice.Visibility = Visibility.Visible;
+                        TxtRecoveryMsg.Text =
+                            $"⚠️ Restored '{recovered.Name}' ({recovered.Points.Count} pts) from previous session";
+                    }
 
-                TrackRecovered?.Invoke(this, recovered);
+                    TrackRecovered?.Invoke(this, recovered);
+                }
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine("[FullScreenMapControl] CheckCrashRecovery timed out after 3 seconds - skipping");
             }
         }
         catch (Exception ex)
@@ -962,7 +973,14 @@ public partial class FullScreenMapControl
             System.Diagnostics.Debug.WriteLine($"[FullScreenMapControl] CheckCrashRecovery error: {ex.Message}");
         }
 
-        await RefreshSavedTracksSummaryAsync();
+        try
+        {
+            await RefreshSavedTracksSummaryAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[FullScreenMapControl] RefreshSavedTracksSummary error: {ex.Message}");
+        }
     }
 
     private async Task RefreshSavedTracksSummaryAsync()
@@ -3022,9 +3040,14 @@ public partial class FullScreenMapControl
         {
             var payload = OfflineDataService.GetPmTilesConfigPayload();
             var json = System.Text.Json.JsonSerializer.Serialize(payload);
-            Interop.ExecuteJavaScriptVoid(
-                "if (window.fullScreenMap && window.fullScreenMap.setPmTilesLayers) { window.fullScreenMap.setPmTilesLayers(JSON.parse($0)); }",
-                json);
+            Interop.ExecuteJavaScriptVoid(@"
+                (function(config) {
+                    window._lastPmTilesConfig = config;
+                    if (window.fullScreenMap && window.fullScreenMap.setPmTilesLayers) {
+                        window.fullScreenMap.setPmTilesLayers(config);
+                    }
+                })(JSON.parse($0));
+            ", json);
         }
         catch (Exception ex)
         {
