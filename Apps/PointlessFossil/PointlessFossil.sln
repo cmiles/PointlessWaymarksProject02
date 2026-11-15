@@ -1,0 +1,43 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.9.34310.174
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointlessFossil.Browser", "PointlessFossil.Browser\PointlessFossil.Browser.csproj", "{CAD8B31A-9C15-40E5-98DB-8F8E6D7D2468}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointlessFossil", "PointlessFossil\PointlessFossil.csproj", "{3F9DD029-C2E7-4BDD-99AE-8BE13FFF6911}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointlessFossil.Simulator", "PointlessFossil.Simulator\PointlessFossil.Simulator.csproj", "{2EAAD848-4FC1-4589-8868-584EF4922FEC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointlessFossil.Photino", "PointlessFossil.Photino\PointlessFossil.Photino.csproj", "{92DCA91A-CAF2-4BE2-8F92-972EFA8F3013}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{CAD8B31A-9C15-40E5-98DB-8F8E6D7D2468}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CAD8B31A-9C15-40E5-98DB-8F8E6D7D2468}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CAD8B31A-9C15-40E5-98DB-8F8E6D7D2468}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CAD8B31A-9C15-40E5-98DB-8F8E6D7D2468}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3F9DD029-C2E7-4BDD-99AE-8BE13FFF6911}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3F9DD029-C2E7-4BDD-99AE-8BE13FFF6911}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3F9DD029-C2E7-4BDD-99AE-8BE13FFF6911}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3F9DD029-C2E7-4BDD-99AE-8BE13FFF6911}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2EAAD848-4FC1-4589-8868-584EF4922FEC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2EAAD848-4FC1-4589-8868-584EF4922FEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2EAAD848-4FC1-4589-8868-584EF4922FEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2EAAD848-4FC1-4589-8868-584EF4922FEC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{92DCA91A-CAF2-4BE2-8F92-972EFA8F3013}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92DCA91A-CAF2-4BE2-8F92-972EFA8F3013}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92DCA91A-CAF2-4BE2-8F92-972EFA8F3013}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92DCA91A-CAF2-4BE2-8F92-972EFA8F3013}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {F8D206E7-B581-43A7-B83D-06513140D4BE}
+	EndGlobalSection
+EndGlobal

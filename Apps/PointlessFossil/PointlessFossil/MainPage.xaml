@@ -1,0 +1,46 @@
+<Page x:Class="PointlessFossil.MainPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:controls="clr-namespace:PointlessFossil.Controls"
+      mc:Ignorable="d"
+      d:DesignHeight="700" d:DesignWidth="1100">
+
+    <Grid Background="#F6F8FA">
+        <Grid.RowDefinitions>
+            <!-- Top App Branding Bar -->
+            <RowDefinition Height="Auto" />
+            <!-- Main Content: Repositories Control -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Title Bar -->
+        <Border Grid.Row="0" Background="#24292F" Padding="14,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="🪨" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding InfoTitle}" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                    <TextBlock Text="— Fossil SCM Management" FontSize="12" Foreground="#8B949E" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="➕ Add Repository"
+                            Command="{Binding Repositories.AddTabCommand}"
+                            Padding="12,5" FontSize="11" FontWeight="SemiBold" Margin="0,0,8,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Repositories View -->
+        <controls:RepositoriesControl Grid.Row="1" DataContext="{Binding Repositories}" />
+
+        <!-- Global Status Control Layer -->
+        <controls:StatusControl Grid.Row="0" Grid.RowSpan="2" DataContext="{Binding StatusContext}" />
+    </Grid>
+</Page>
