@@ -5,7 +5,9 @@ using Microsoft.Maui.ApplicationModel;
 
 namespace PointedHorizons.MauiHybrid;
 
-[Activity(Label = "Pointed Horizons", Theme = "@style/Maui.SplashTheme", MainLauncher = true, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+[Activity(Label = "Pointed Horizons", Theme = "@style/Maui.SplashTheme", MainLauncher = true,
+    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode |
+                           ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
     private static bool _storagePermissionRequested;
@@ -24,7 +26,8 @@ public class MainActivity : MauiAppCompatActivity
             if (contentView != null)
             {
                 contentView.SetFitsSystemWindows(true);
-                AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(contentView, new StatusBarInsetsListener());
+                AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(contentView,
+                    new StatusBarInsetsListener());
             }
         }
 
@@ -35,6 +38,7 @@ public class MainActivity : MauiAppCompatActivity
             {
                 return Android.OS.Environment.IsExternalStorageManager;
             }
+
             return true;
         };
 
@@ -82,14 +86,15 @@ public class MainActivity : MauiAppCompatActivity
             // 1. Ensure public Documents: /storage/emulated/0/Documents/PointedHorizons
             try
             {
-                var docs = Android.OS.Environment.GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDocuments)?.AbsolutePath;
+                var docs = Android.OS.Environment
+                    .GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDocuments)?.AbsolutePath;
                 if (!string.IsNullOrEmpty(docs))
                 {
-                    string candidate = System.IO.Path.Combine(docs, "PointedHorizons");
+                    var candidate = System.IO.Path.Combine(docs, "PointedHorizons");
                     if (!System.IO.Directory.Exists(candidate)) System.IO.Directory.CreateDirectory(candidate);
-                    string pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
-                    string dem = System.IO.Path.Combine(candidate, "dem");
-                    string gpx = System.IO.Path.Combine(candidate, "gpx");
+                    var pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
+                    var dem = System.IO.Path.Combine(candidate, "dem");
+                    var gpx = System.IO.Path.Combine(candidate, "gpx");
                     if (!System.IO.Directory.Exists(pmtiles)) System.IO.Directory.CreateDirectory(pmtiles);
                     if (!System.IO.Directory.Exists(dem)) System.IO.Directory.CreateDirectory(dem);
                     if (!System.IO.Directory.Exists(gpx)) System.IO.Directory.CreateDirectory(gpx);
@@ -104,14 +109,15 @@ public class MainActivity : MauiAppCompatActivity
             // 2. Also ensure public Download: /storage/emulated/0/Download/PointedHorizons
             try
             {
-                var dl = Android.OS.Environment.GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDownloads)?.AbsolutePath;
+                var dl = Android.OS.Environment
+                    .GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDownloads)?.AbsolutePath;
                 if (!string.IsNullOrEmpty(dl))
                 {
-                    string candidate = System.IO.Path.Combine(dl, "PointedHorizons");
+                    var candidate = System.IO.Path.Combine(dl, "PointedHorizons");
                     if (!System.IO.Directory.Exists(candidate)) System.IO.Directory.CreateDirectory(candidate);
-                    string pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
-                    string dem = System.IO.Path.Combine(candidate, "dem");
-                    string gpx = System.IO.Path.Combine(candidate, "gpx");
+                    var pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
+                    var dem = System.IO.Path.Combine(candidate, "dem");
+                    var gpx = System.IO.Path.Combine(candidate, "gpx");
                     if (!System.IO.Directory.Exists(pmtiles)) System.IO.Directory.CreateDirectory(pmtiles);
                     if (!System.IO.Directory.Exists(dem)) System.IO.Directory.CreateDirectory(dem);
                     if (!System.IO.Directory.Exists(gpx)) System.IO.Directory.CreateDirectory(gpx);
@@ -131,11 +137,11 @@ public class MainActivity : MauiAppCompatActivity
                     var ext = Android.App.Application.Context.GetExternalFilesDir(null)?.AbsolutePath;
                     if (!string.IsNullOrEmpty(ext))
                     {
-                        string candidate = System.IO.Path.Combine(ext, "PointedHorizons");
+                        var candidate = System.IO.Path.Combine(ext, "PointedHorizons");
                         if (!System.IO.Directory.Exists(candidate)) System.IO.Directory.CreateDirectory(candidate);
-                        string pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
-                        string dem = System.IO.Path.Combine(candidate, "dem");
-                        string gpx = System.IO.Path.Combine(candidate, "gpx");
+                        var pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
+                        var dem = System.IO.Path.Combine(candidate, "dem");
+                        var gpx = System.IO.Path.Combine(candidate, "gpx");
                         if (!System.IO.Directory.Exists(pmtiles)) System.IO.Directory.CreateDirectory(pmtiles);
                         if (!System.IO.Directory.Exists(dem)) System.IO.Directory.CreateDirectory(dem);
                         if (!System.IO.Directory.Exists(gpx)) System.IO.Directory.CreateDirectory(gpx);
@@ -152,6 +158,7 @@ public class MainActivity : MauiAppCompatActivity
             {
                 PointedHorizons.Services.OfflineDataService.SetAndroidBaseDirectory(primaryTarget);
             }
+
             PointedHorizons.Services.OfflineDataService.Initialize();
             PointedHorizons.Services.LocalTileServer.StartServer();
         }
@@ -182,7 +189,7 @@ public class MainActivity : MauiAppCompatActivity
 
             if (OperatingSystem.IsAndroidVersionAtLeast(30))
             {
-                bool isManager = Android.OS.Environment.IsExternalStorageManager;
+                var isManager = Android.OS.Environment.IsExternalStorageManager;
                 Android.Util.Log.Info("MainActivity", $"ExternalStorageManager granted: {isManager}");
             }
         }
@@ -204,13 +211,17 @@ public class MainActivity : MauiAppCompatActivity
                     try
                     {
                         var uri = Android.Net.Uri.Parse($"package:{activity.PackageName}");
-                        var intent = new Android.Content.Intent(Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, uri);
+                        var intent =
+                            new Android.Content.Intent(
+                                Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, uri);
                         activity.StartActivity(intent);
                     }
                     catch (System.Exception exInner)
                     {
-                        Android.Util.Log.Warn("MainActivity", $"ActionManageAppAllFilesAccessPermission direct intent failed: {exInner.Message}");
-                        var fallbackIntent = new Android.Content.Intent(Android.Provider.Settings.ActionManageAllFilesAccessPermission);
+                        Android.Util.Log.Warn("MainActivity",
+                            $"ActionManageAppAllFilesAccessPermission direct intent failed: {exInner.Message}");
+                        var fallbackIntent =
+                            new Android.Content.Intent(Android.Provider.Settings.ActionManageAllFilesAccessPermission);
                         activity.StartActivity(fallbackIntent);
                     }
                 }
@@ -249,10 +260,16 @@ public class MainActivity : MauiAppCompatActivity
 
 internal class StatusBarInsetsListener : Java.Lang.Object, AndroidX.Core.View.IOnApplyWindowInsetsListener
 {
-    public AndroidX.Core.View.WindowInsetsCompat OnApplyWindowInsets(Android.Views.View v, AndroidX.Core.View.WindowInsetsCompat insets)
+    public AndroidX.Core.View.WindowInsetsCompat? OnApplyWindowInsets(Android.Views.View? v,
+        AndroidX.Core.View.WindowInsetsCompat? insets)
     {
-        var statusBars = insets.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.StatusBars() | AndroidX.Core.View.WindowInsetsCompat.Type.DisplayCutout());
-        v.SetPadding(0, statusBars.Top, 0, 0);
+        if (insets != null)
+        {
+            var statusBars = insets.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.StatusBars() |
+                                              AndroidX.Core.View.WindowInsetsCompat.Type.DisplayCutout());
+            v?.SetPadding(0, statusBars.Top, 0, 0);
+        }
+
         return insets;
     }
 }

@@ -56,22 +56,22 @@ public class TrackFileInfo
     /// <summary>
     /// Decimated [lon, lat] or [lon, lat, ele] coordinates for fast GeoJSON map streaming.
     /// </summary>
-    public List<double[]> SimplifiedCoordinates { get; set; } = new();
+    public List<double[]> SimplifiedCoordinates { get; set; } = [];
 
     /// <summary>
     /// Downsampled elevation profile points [distanceKm, elevationM, lat, lon] for interactive elevation graph.
     /// </summary>
-    public List<double[]> ElevationProfile { get; set; } = new();
+    public List<double[]> ElevationProfile { get; set; } = [];
 
     /// <summary>
     /// Waypoints extracted from this GPX file.
     /// </summary>
-    public List<WaypointInfo> Waypoints { get; set; } = new();
+    public List<WaypointInfo> Waypoints { get; set; } = [];
 
     /// <summary>
     /// Routes extracted from this GPX file.
     /// </summary>
-    public List<RouteInfo> Routes { get; set; } = new();
+    public List<RouteInfo> Routes { get; set; } = [];
 
     public TimeSpan Duration => (EndTimeUtc.HasValue && StartTimeUtc.HasValue)
         ? (EndTimeUtc.Value - StartTimeUtc.Value)
@@ -93,7 +93,7 @@ public class TrackFileInfo
     {
         if (isMetric)
             return $"{TotalDistanceKm:F1} km";
-        double miles = TotalDistanceKm * 0.621371;
+        var miles = TotalDistanceKm * 0.621371;
         return $"{miles:F1} mi";
     }
 
@@ -101,7 +101,7 @@ public class TrackFileInfo
     {
         if (isMetric)
             return $"↗ +{Math.Round(TotalClimbM):N0} m";
-        double feet = TotalClimbM * 3.28084;
+        var feet = TotalClimbM * 3.28084;
         return $"↗ +{Math.Round(feet):N0} ft";
     }
 
@@ -109,7 +109,7 @@ public class TrackFileInfo
     {
         if (isMetric)
             return $"↘ -{Math.Round(TotalDescentM):N0} m";
-        double feet = TotalDescentM * 3.28084;
+        var feet = TotalDescentM * 3.28084;
         return $"↘ -{Math.Round(feet):N0} ft";
     }
 
@@ -118,8 +118,8 @@ public class TrackFileInfo
         if (MinElevationM <= 0 && MaxElevationM <= 0) return "--";
         if (isMetric)
             return $"{Math.Round(MinElevationM):N0} m – {Math.Round(MaxElevationM):N0} m";
-        double minFt = MinElevationM * 3.28084;
-        double maxFt = MaxElevationM * 3.28084;
+        var minFt = MinElevationM * 3.28084;
+        var maxFt = MaxElevationM * 3.28084;
         return $"{Math.Round(minFt):N0} ft – {Math.Round(maxFt):N0} ft";
     }
 
@@ -127,19 +127,19 @@ public class TrackFileInfo
     {
         if (ElevationProfile.Count > 0 || SimplifiedCoordinates.Count < 2) return;
 
-        double cumDist = 0.0;
-        double minE = double.MaxValue;
-        double maxE = double.MinValue;
-        double climb = 0.0;
-        double descent = 0.0;
+        var cumDist = 0.0;
+        var minE = double.MaxValue;
+        var maxE = double.MinValue;
+        var climb = 0.0;
+        var descent = 0.0;
 
-        for (int i = 0; i < SimplifiedCoordinates.Count; i++)
+        for (var i = 0; i < SimplifiedCoordinates.Count; i++)
         {
             var pt = SimplifiedCoordinates[i];
             if (pt == null || pt.Length < 2) continue;
-            double lon = pt[0];
-            double lat = pt[1];
-            double ele = pt.Length > 2 ? pt[2] : 0.0;
+            var lon = pt[0];
+            var lat = pt[1];
+            var ele = pt.Length > 2 ? pt[2] : 0.0;
 
             if (i > 0)
             {
@@ -147,7 +147,7 @@ public class TrackFileInfo
                 cumDist += PointedHorizons.Services.TrackStorageService.DistanceKm(prev[1], prev[0], lat, lon);
                 if (ele > 0 && prev.Length > 2 && prev[2] > 0)
                 {
-                    double diff = ele - prev[2];
+                    var diff = ele - prev[2];
                     if (diff > 0.6) climb += diff;
                     else if (diff < -0.6) descent += Math.Abs(diff);
                 }
@@ -159,7 +159,7 @@ public class TrackFileInfo
                 if (ele > maxE) maxE = ele;
             }
 
-            ElevationProfile.Add(new[] { Math.Round(cumDist, 2), Math.Round(ele, 1), lat, lon });
+            ElevationProfile.Add([Math.Round(cumDist, 2), Math.Round(ele, 1), lat, lon]);
         }
 
         if (TotalClimbM <= 0 && climb > 0) TotalClimbM = climb;
@@ -215,7 +215,7 @@ public class RouteInfo
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public double TotalDistanceKm { get; set; }
-    public List<double[]> Coordinates { get; set; } = new();
+    public List<double[]> Coordinates { get; set; } = [];
 }
 
 /// <summary>
@@ -226,6 +226,6 @@ public class TrackIndexCache
     public int CacheVersion { get; set; } = 2;
     public string GpxDirectory { get; set; } = string.Empty;
     public DateTime LastScanTimeUtc { get; set; }
-    public List<TrackFileInfo> Entries { get; set; } = new();
+    public List<TrackFileInfo> Entries { get; set; } = [];
 }
 

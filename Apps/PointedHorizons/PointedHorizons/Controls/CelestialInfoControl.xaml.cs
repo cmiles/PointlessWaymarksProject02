@@ -11,7 +11,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons.Controls;
 
-public partial class CelestialInfoControl : UserControl
+public partial class CelestialInfoControl
 {
     public event EventHandler? CloseRequested;
 
@@ -58,7 +58,8 @@ public partial class CelestialInfoControl : UserControl
         AttachWheelTo(BtnBigGpsCard);
         AttachWheelTo(BtnBigMapCard);
 
-        Border?[] allCards = [
+        Border?[] allCards =
+        [
             CardSunrise, CardSunset, CardMoonrise, CardMoonset,
             CardDaylightNoon, CardMorningBlue, CardMorningGolden,
             CardEveningGolden, CardEveningBlue, CardMilkyWay,
@@ -113,72 +114,110 @@ public partial class CelestialInfoControl : UserControl
     public void SetCompactMode(bool isCompact)
     {
         _isCompact = isCompact;
-        if (ColumnsContainerGrid == null || ColLeftDef == null || ColRightDef == null || ColLeftStack == null || ColRightStack == null) return;
+        if (ColumnsContainerGrid == null || ColLeftDef == null || ColRightDef == null || ColLeftStack == null ||
+            ColRightStack == null) return;
 
         // Switch Twilight Trail Light title
         if (TxtTrailLightTitle != null)
         {
-            TxtTrailLightTitle.Text = isCompact ? "Trail Light: " : "Trail Light (No Headlamp): ";
+            TxtTrailLightTitle.Text = "Trail Light: ";
         }
 
         // Switch Twilight Progression Blocks
-        if (GridMorningProgressionDesktop != null) GridMorningProgressionDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMorningProgressionMobile != null) PanelMorningProgressionMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
-        if (GridEveningProgressionDesktop != null) GridEveningProgressionDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelEveningProgressionMobile != null) PanelEveningProgressionMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridMorningProgressionDesktop != null)
+            GridMorningProgressionDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMorningProgressionMobile != null)
+            PanelMorningProgressionMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridEveningProgressionDesktop != null)
+            GridEveningProgressionDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelEveningProgressionMobile != null)
+            PanelEveningProgressionMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
         // Switch Season Badge (desktop pill badge vs mobile inline countdown on 2nd line)
         if (BadgeSeason != null) BadgeSeason.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (TxtSeasonBadgeInline != null) TxtSeasonBadgeInline.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (TxtSeasonBadgeInline != null)
+            TxtSeasonBadgeInline.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
         // Switch Desktop vs Mobile panels in timeline cards
-        if (GridSunriseDesktop != null) GridSunriseDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelSunriseStandardDesktop != null) PanelSunriseStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelSunriseMobile != null) PanelSunriseMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridSunriseDesktop != null)
+            GridSunriseDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelSunriseStandardDesktop != null)
+            PanelSunriseStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelSunriseMobile != null)
+            PanelSunriseMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridSunsetDesktop != null) GridSunsetDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelSunsetStandardDesktop != null) PanelSunsetStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelSunsetMobile != null) PanelSunsetMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridSunsetDesktop != null)
+            GridSunsetDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelSunsetStandardDesktop != null)
+            PanelSunsetStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelSunsetMobile != null)
+            PanelSunsetMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridMoonriseDesktop != null) GridMoonriseDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMoonriseStandardDesktop != null) PanelMoonriseStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMoonriseMobile != null) PanelMoonriseMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridMoonriseDesktop != null)
+            GridMoonriseDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMoonriseStandardDesktop != null)
+            PanelMoonriseStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMoonriseMobile != null)
+            PanelMoonriseMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridMoonsetDesktop != null) GridMoonsetDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMoonsetStandardDesktop != null) PanelMoonsetStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMoonsetMobile != null) PanelMoonsetMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridMoonsetDesktop != null)
+            GridMoonsetDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMoonsetStandardDesktop != null)
+            PanelMoonsetStandardDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMoonsetMobile != null)
+            PanelMoonsetMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridDaylightDesktop != null) GridDaylightDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (DaylightCompareBox != null) DaylightCompareBox.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelDaylightMobile != null) PanelDaylightMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridDaylightDesktop != null)
+            GridDaylightDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (DaylightCompareBox != null)
+            DaylightCompareBox.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelDaylightMobile != null)
+            PanelDaylightMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridMorningBlueDesktop != null) GridMorningBlueDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (TxtMorningBlueDesc != null) TxtMorningBlueDesc.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMorningBlueMobile != null) PanelMorningBlueMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridMorningBlueDesktop != null)
+            GridMorningBlueDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (TxtMorningBlueDesc != null)
+            TxtMorningBlueDesc.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMorningBlueMobile != null)
+            PanelMorningBlueMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridMorningGoldenDesktop != null) GridMorningGoldenDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (TxtMorningGoldenDirect != null) TxtMorningGoldenDirect.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMorningGoldenMobile != null) PanelMorningGoldenMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridMorningGoldenDesktop != null)
+            GridMorningGoldenDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (TxtMorningGoldenDirect != null)
+            TxtMorningGoldenDirect.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMorningGoldenMobile != null)
+            PanelMorningGoldenMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridEveningGoldenDesktop != null) GridEveningGoldenDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (TxtEveningGoldenDirect != null) TxtEveningGoldenDirect.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelEveningGoldenMobile != null) PanelEveningGoldenMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridEveningGoldenDesktop != null)
+            GridEveningGoldenDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (TxtEveningGoldenDirect != null)
+            TxtEveningGoldenDirect.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelEveningGoldenMobile != null)
+            PanelEveningGoldenMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (GridEveningBlueDesktop != null) GridEveningBlueDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (TxtEveningBlueDesc != null) TxtEveningBlueDesc.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelEveningBlueMobile != null) PanelEveningBlueMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (GridEveningBlueDesktop != null)
+            GridEveningBlueDesktop.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (TxtEveningBlueDesc != null)
+            TxtEveningBlueDesc.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelEveningBlueMobile != null)
+            PanelEveningBlueMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
-        if (TxtMilkyWayWindow != null) TxtMilkyWayWindow.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (TxtMilkyWayStatus != null) TxtMilkyWayStatus.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (MilkyWayDetailsBox != null) MilkyWayDetailsBox.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-        if (PanelMilkyWayMobile != null) PanelMilkyWayMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
+        if (TxtMilkyWayWindow != null)
+            TxtMilkyWayWindow.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (TxtMilkyWayStatus != null)
+            TxtMilkyWayStatus.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (MilkyWayDetailsBox != null)
+            MilkyWayDetailsBox.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        if (PanelMilkyWayMobile != null)
+            PanelMilkyWayMobile.Visibility = isCompact ? Visibility.Visible : Visibility.Collapsed;
 
         // Card Line 1 Titles & Icons: largest text on mobile (FontSize 15.5 bold)
-        double titleSize = isCompact ? 15.5 : 11.0;
-        double iconSize = isCompact ? 15.5 : 13.0;
-        double badgeSize = isCompact ? 15.5 : 12.5;
+        var titleSize = isCompact ? 15.5 : 11.0;
+        var iconSize = isCompact ? 15.5 : 13.0;
+        var badgeSize = isCompact ? 15.5 : 12.5;
 
-        TextBlock?[] titles = [
+        TextBlock?[] titles =
+        [
             TxtSunriseTitle, TxtSunsetTitle, TxtMoonriseTitle, TxtMoonsetTitle,
             TxtDaylightTitle, TxtMorningBlueTitle, TxtMorningGoldenTitle,
             TxtEveningGoldenTitle, TxtEveningBlueTitle, TxtMilkyWayTitle
@@ -192,7 +231,8 @@ public partial class CelestialInfoControl : UserControl
             }
         }
 
-        TextBlock?[] icons = [
+        TextBlock?[] icons =
+        [
             IcoSunrise, IcoSunset, IcoMoonrise, IcoMoonset,
             IcoDaylight, IcoMorningBlue, IcoMorningGolden,
             IcoEveningGolden, IcoEveningBlue, IcoMilkyWay
@@ -202,7 +242,8 @@ public partial class CelestialInfoControl : UserControl
             if (ico != null) ico.FontSize = iconSize;
         }
 
-        TextBlock?[] badges = [
+        TextBlock?[] badges =
+        [
             TxtSunriseBadge, TxtSunsetBadge, TxtMoonriseBadge, TxtMoonsetBadge,
             TxtSolarNoonBadge, TxtMorningBlueBadge, TxtMorningGoldenBadge,
             TxtEveningGoldenBadge, TxtEveningBlueBadge, TxtMilkyWayBadge
@@ -219,7 +260,8 @@ public partial class CelestialInfoControl : UserControl
         if (isCompact)
         {
             // Position all 10 card badges on Row 1 (Line 2) on mobile
-            Border?[] allBadges = [
+            Border?[] allBadges =
+            [
                 BadgeSunrise, BadgeSunset, BadgeMoonrise, BadgeMoonset,
                 BadgeSolarNoon, BadgeMorningBlue, BadgeMorningGolden,
                 BadgeEveningGolden, BadgeEveningBlue, BadgeMilkyWay
@@ -250,6 +292,7 @@ public partial class CelestialInfoControl : UserControl
                 BtnOptionGps.Margin = new Thickness(0, 0, 3, 0);
                 BtnOptionGps.MinHeight = 44;
             }
+
             if (BtnOptionMap != null)
             {
                 Grid.SetRow(BtnOptionMap, 0);
@@ -258,6 +301,7 @@ public partial class CelestialInfoControl : UserControl
                 BtnOptionMap.Margin = new Thickness(3, 0, 0, 0);
                 BtnOptionMap.MinHeight = 44;
             }
+
             if (BtnTopRefresh != null)
             {
                 Grid.SetRow(BtnTopRefresh, 1);
@@ -267,6 +311,7 @@ public partial class CelestialInfoControl : UserControl
                 BtnTopRefresh.HorizontalAlignment = HorizontalAlignment.Stretch;
                 BtnTopRefresh.MinHeight = 42;
             }
+
             if (TxtTopRefresh != null) TxtTopRefresh.Text = "↺ Recalculate / Refresh";
 
             // Daylight comparison & Trail light
@@ -292,7 +337,8 @@ public partial class CelestialInfoControl : UserControl
         else
         {
             // Position all 10 card badges on Row 0, Column 1 on desktop
-            Border?[] allBadges = [
+            Border?[] allBadges =
+            [
                 BadgeSunrise, BadgeSunset, BadgeMoonrise, BadgeMoonset,
                 BadgeSolarNoon, BadgeMorningBlue, BadgeMorningGolden,
                 BadgeEveningGolden, BadgeEveningBlue, BadgeMilkyWay
@@ -322,6 +368,7 @@ public partial class CelestialInfoControl : UserControl
                 BtnOptionGps.Margin = new Thickness(0, 0, 3, 0);
                 BtnOptionGps.MinHeight = 0;
             }
+
             if (BtnOptionMap != null)
             {
                 Grid.SetRow(BtnOptionMap, 0);
@@ -330,6 +377,7 @@ public partial class CelestialInfoControl : UserControl
                 BtnOptionMap.Margin = new Thickness(3, 0, 3, 0);
                 BtnOptionMap.MinHeight = 0;
             }
+
             if (BtnTopRefresh != null)
             {
                 Grid.SetRow(BtnTopRefresh, 0);
@@ -339,6 +387,7 @@ public partial class CelestialInfoControl : UserControl
                 BtnTopRefresh.HorizontalAlignment = HorizontalAlignment.Stretch;
                 BtnTopRefresh.MinHeight = 0;
             }
+
             if (TxtTopRefresh != null) TxtTopRefresh.Text = "↺ Refresh";
 
             // Daylight comparison & Trail light
@@ -408,6 +457,7 @@ public partial class CelestialInfoControl : UserControl
             BtnOptionGps.BorderBrush = tm.ButtonInactiveBorder;
             BtnOptionGps.Foreground = tm.TextPrimary;
         }
+
         if (TxtOptionGps != null) TxtOptionGps.Foreground = tm.TextPrimary;
 
         if (BtnOptionMap != null)
@@ -416,6 +466,7 @@ public partial class CelestialInfoControl : UserControl
             BtnOptionMap.BorderBrush = tm.ButtonInactiveBorder;
             BtnOptionMap.Foreground = tm.TextPrimary;
         }
+
         if (TxtOptionMap != null) TxtOptionMap.Foreground = tm.TextPrimary;
     }
 
@@ -428,6 +479,7 @@ public partial class CelestialInfoControl : UserControl
             BtnOptionGps.BorderBrush = isGps ? tm.ButtonActiveBorder : tm.ButtonInactiveBorder;
             BtnOptionGps.Foreground = isGps ? tm.ButtonActiveForeground : tm.TextPrimary;
         }
+
         if (TxtOptionGps != null) TxtOptionGps.Foreground = isGps ? tm.ButtonActiveForeground : tm.TextPrimary;
 
         if (BtnOptionMap != null)
@@ -436,6 +488,7 @@ public partial class CelestialInfoControl : UserControl
             BtnOptionMap.BorderBrush = !isGps ? tm.ButtonActiveBorder : tm.ButtonInactiveBorder;
             BtnOptionMap.Foreground = !isGps ? tm.ButtonActiveForeground : tm.TextPrimary;
         }
+
         if (TxtOptionMap != null) TxtOptionMap.Foreground = !isGps ? tm.ButtonActiveForeground : tm.TextPrimary;
     }
 
@@ -535,25 +588,27 @@ public partial class CelestialInfoControl : UserControl
         try
         {
             // 1. Asynchronously retrieve elevation in meters
-            double? elev = await DemService.GetElevationAsync(lat, lon);
-            double elevM = elev ?? 0.0;
+            var elev = await DemService.GetElevationAsync(lat, lon);
+            var elevM = elev ?? 0.0;
 
             // 2. Obtain or trace 360° horizon profile
             List<HorizonProfilePoint>? profile = null;
             var vm = ViewModel;
-            if (vm?.CurrentSceneData?.ProfilePoints != null && vm.CurrentSceneData.ProfilePoints.Count > 0 &&
+            if (vm?.CurrentSceneData?.ProfilePoints is { Count: > 0 } &&
                 Math.Abs(lat - vm.Latitude) < 0.002 && Math.Abs(lon - vm.Longitude) < 0.002)
             {
                 profile = vm.CurrentSceneData.ProfilePoints;
             }
             else
             {
-                var scene = await Task.Run(() => HorizonRayTracer.TraceScene(lat, lon, elevM, 0, 360, maxDistanceKm: 120, rayCount: 720));
+                var scene = await Task.Run(() =>
+                    HorizonRayTracer.TraceScene(lat, lon, elevM, 0, 360, maxDistanceKm: 120, rayCount: 720));
                 profile = scene?.ProfilePoints;
             }
 
             // 3. Compute continuous window celestial data (±12 hours)
-            var report = await Task.Run(() => CelestialService.CalculateWindowCelestialData(lat, lon, elevM, DateTime.Now, profile));
+            var report = await Task.Run(() =>
+                CelestialService.CalculateWindowCelestialData(lat, lon, elevM, DateTime.Now, profile));
             _lastReport = report;
 
             // 4. Render results
@@ -581,7 +636,8 @@ public partial class CelestialInfoControl : UserControl
         TxtSummaryCoords.Text = report.CoordinatesDisplay;
         TxtSummaryElevation.Text = report.ElevationDisplay;
         TxtSummaryWindow.Text = report.WindowDisplay;
-        TxtSummaryMoonPhase.Text = $"Moon: {report.MoonPhaseName} ({Math.Round(report.MoonIllumination * 100)}% illuminated)";
+        TxtSummaryMoonPhase.Text =
+            $"Moon: {report.MoonPhaseName} ({Math.Round(report.MoonIllumination * 100)}% illuminated)";
 
         // 1. Sunrise
         BindEventCard(
@@ -652,11 +708,14 @@ public partial class CelestialInfoControl : UserControl
         {
             if (TxtSolarNoonTime != null) TxtSolarNoonTime.Text = report.SolarNoon.NoonTimeDisplay;
             if (TxtSolarNoonTimeMobile != null) TxtSolarNoonTimeMobile.Text = report.SolarNoon.NoonTimeDisplay;
-            if (TxtSolarNoonElevation != null) TxtSolarNoonElevation.Text = $"Max Elevation: {report.SolarNoon.MaxElevationDisplay}";
-            if (TxtSolarNoonElevationMobile != null) TxtSolarNoonElevationMobile.Text = $"Max Elevation: {report.SolarNoon.MaxElevationDisplay}";
-            string noonCountdown = report.SolarNoon.NoonCountdownDisplay ?? string.Empty;
+            if (TxtSolarNoonElevation != null)
+                TxtSolarNoonElevation.Text = $"Max Elevation: {report.SolarNoon.MaxElevationDisplay}";
+            if (TxtSolarNoonElevationMobile != null)
+                TxtSolarNoonElevationMobile.Text = $"Max Elevation: {report.SolarNoon.MaxElevationDisplay}";
+            var noonCountdown = report.SolarNoon.NoonCountdownDisplay ?? string.Empty;
             if (noonCountdown.StartsWith("⏳ ")) noonCountdown = noonCountdown.Substring(2).TrimStart();
-            if (noonCountdown.StartsWith("in ", StringComparison.OrdinalIgnoreCase)) noonCountdown = "+ " + noonCountdown.Substring(3);
+            if (noonCountdown.StartsWith("in ", StringComparison.OrdinalIgnoreCase))
+                noonCountdown = "+ " + noonCountdown.Substring(3);
             if (TxtSolarNoonBadge != null) TxtSolarNoonBadge.Text = noonCountdown;
 
             if (BadgeSolarNoon != null && TxtSolarNoonBadge != null)
@@ -707,10 +766,18 @@ public partial class CelestialInfoControl : UserControl
         // 6. Individual Photography Window Cards
         if (report.PhotographyHours != null)
         {
-            BindPhotoCard(report.PhotographyHours.MorningBlue, CardMorningBlue, TxtMorningBlueTime, TxtMorningBlueTimeMobile, TxtMorningBlueSub, TxtMorningBlueSubMobile, null, null, TxtMorningBlueDesc, BadgeMorningBlue, TxtMorningBlueBadge);
-            BindPhotoCard(report.PhotographyHours.MorningGolden, CardMorningGolden, TxtMorningGoldenTime, TxtMorningGoldenTimeMobile, TxtMorningGoldenSub, TxtMorningGoldenSubMobile, TxtMorningGoldenDirect, TxtMorningGoldenDirectMobile, null, BadgeMorningGolden, TxtMorningGoldenBadge);
-            BindPhotoCard(report.PhotographyHours.EveningGolden, CardEveningGolden, TxtEveningGoldenTime, TxtEveningGoldenTimeMobile, TxtEveningGoldenSub, TxtEveningGoldenSubMobile, TxtEveningGoldenDirect, TxtEveningGoldenDirectMobile, null, BadgeEveningGolden, TxtEveningGoldenBadge);
-            BindPhotoCard(report.PhotographyHours.EveningBlue, CardEveningBlue, TxtEveningBlueTime, TxtEveningBlueTimeMobile, TxtEveningBlueSub, TxtEveningBlueSubMobile, null, null, TxtEveningBlueDesc, BadgeEveningBlue, TxtEveningBlueBadge);
+            BindPhotoCard(report.PhotographyHours.MorningBlue, CardMorningBlue, TxtMorningBlueTime,
+                TxtMorningBlueTimeMobile, TxtMorningBlueSub, TxtMorningBlueSubMobile, null, null, TxtMorningBlueDesc,
+                BadgeMorningBlue, TxtMorningBlueBadge);
+            BindPhotoCard(report.PhotographyHours.MorningGolden, CardMorningGolden, TxtMorningGoldenTime,
+                TxtMorningGoldenTimeMobile, TxtMorningGoldenSub, TxtMorningGoldenSubMobile, TxtMorningGoldenDirect,
+                TxtMorningGoldenDirectMobile, null, BadgeMorningGolden, TxtMorningGoldenBadge);
+            BindPhotoCard(report.PhotographyHours.EveningGolden, CardEveningGolden, TxtEveningGoldenTime,
+                TxtEveningGoldenTimeMobile, TxtEveningGoldenSub, TxtEveningGoldenSubMobile, TxtEveningGoldenDirect,
+                TxtEveningGoldenDirectMobile, null, BadgeEveningGolden, TxtEveningGoldenBadge);
+            BindPhotoCard(report.PhotographyHours.EveningBlue, CardEveningBlue, TxtEveningBlueTime,
+                TxtEveningBlueTimeMobile, TxtEveningBlueSub, TxtEveningBlueSubMobile, null, null, TxtEveningBlueDesc,
+                BadgeEveningBlue, TxtEveningBlueBadge);
         }
 
         // 7. Milky Way & Galactic Center Card
@@ -719,11 +786,12 @@ public partial class CelestialInfoControl : UserControl
             if (TxtMilkyWayStatus != null) TxtMilkyWayStatus.Text = report.MilkyWay.StatusText;
             if (TxtMilkyWayStatusMobile != null) TxtMilkyWayStatusMobile.Text = report.MilkyWay.StatusText;
 
-            string mwCountdown = report.MilkyWay.CountdownDisplay ?? string.Empty;
+            var mwCountdown = report.MilkyWay.CountdownDisplay ?? string.Empty;
             if (mwCountdown.StartsWith("⏳ ")) mwCountdown = mwCountdown.Substring(2).TrimStart();
-            if (mwCountdown.StartsWith("in ", StringComparison.OrdinalIgnoreCase)) mwCountdown = "+ " + mwCountdown.Substring(3);
+            if (mwCountdown.StartsWith("in ", StringComparison.OrdinalIgnoreCase))
+                mwCountdown = "+ " + mwCountdown.Substring(3);
 
-            string mwBadge = _isCompact
+            var mwBadge = _isCompact
                 ? (string.IsNullOrEmpty(mwCountdown) ? report.MilkyWay.QualityBadge : mwCountdown)
                 : report.MilkyWay.QualityBadge;
             if (mwBadge.StartsWith("⏳ ")) mwBadge = mwBadge.Substring(2).TrimStart();
@@ -733,53 +801,62 @@ public partial class CelestialInfoControl : UserControl
             if (TxtMilkyWayWindow != null) TxtMilkyWayWindow.Text = report.MilkyWay.WindowDisplay;
             if (TxtMilkyWayWindowMobile != null) TxtMilkyWayWindowMobile.Text = report.MilkyWay.WindowDisplay;
 
-            string peak = report.MilkyWay.PeakDisplay ?? string.Empty;
+            var peak = report.MilkyWay.PeakDisplay ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(peak) && !peak.StartsWith("🧭"))
                 peak = $"🧭 {peak}";
             if (TxtMilkyWayPeak != null)
             {
                 TxtMilkyWayPeak.Text = peak;
-                TxtMilkyWayPeak.Visibility = string.IsNullOrWhiteSpace(peak) ? Visibility.Collapsed : Visibility.Visible;
+                TxtMilkyWayPeak.Visibility =
+                    string.IsNullOrWhiteSpace(peak) ? Visibility.Collapsed : Visibility.Visible;
             }
+
             if (TxtMilkyWayPeakMobile != null)
             {
                 TxtMilkyWayPeakMobile.Text = peak;
-                TxtMilkyWayPeakMobile.Visibility = string.IsNullOrWhiteSpace(peak) ? Visibility.Collapsed : Visibility.Visible;
+                TxtMilkyWayPeakMobile.Visibility =
+                    string.IsNullOrWhiteSpace(peak) ? Visibility.Collapsed : Visibility.Visible;
             }
 
-            string clr = report.MilkyWay.MountainClearanceDisplay ?? string.Empty;
+            var clr = report.MilkyWay.MountainClearanceDisplay ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(clr) && !clr.StartsWith("⛰️"))
                 clr = $"⛰️ {clr}";
             if (TxtMilkyWayClearance != null)
             {
                 TxtMilkyWayClearance.Text = clr;
-                TxtMilkyWayClearance.Visibility = string.IsNullOrWhiteSpace(clr) ? Visibility.Collapsed : Visibility.Visible;
+                TxtMilkyWayClearance.Visibility =
+                    string.IsNullOrWhiteSpace(clr) ? Visibility.Collapsed : Visibility.Visible;
             }
+
             if (TxtMilkyWayClearanceMobile != null)
             {
                 TxtMilkyWayClearanceMobile.Text = clr;
-                TxtMilkyWayClearanceMobile.Visibility = string.IsNullOrWhiteSpace(clr) ? Visibility.Collapsed : Visibility.Visible;
+                TxtMilkyWayClearanceMobile.Visibility =
+                    string.IsNullOrWhiteSpace(clr) ? Visibility.Collapsed : Visibility.Visible;
             }
 
-            string moon = report.MilkyWay.MoonInterferenceDisplay ?? string.Empty;
+            var moon = report.MilkyWay.MoonInterferenceDisplay ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(moon) && !moon.StartsWith("🌙"))
                 moon = $"🌙 {moon}";
             if (TxtMilkyWayMoon != null)
             {
                 TxtMilkyWayMoon.Text = moon;
-                TxtMilkyWayMoon.Visibility = string.IsNullOrWhiteSpace(moon) ? Visibility.Collapsed : Visibility.Visible;
+                TxtMilkyWayMoon.Visibility =
+                    string.IsNullOrWhiteSpace(moon) ? Visibility.Collapsed : Visibility.Visible;
             }
+
             if (TxtMilkyWayMoonMobile != null)
             {
                 TxtMilkyWayMoonMobile.Text = moon;
-                TxtMilkyWayMoonMobile.Visibility = string.IsNullOrWhiteSpace(moon) ? Visibility.Collapsed : Visibility.Visible;
+                TxtMilkyWayMoonMobile.Visibility =
+                    string.IsNullOrWhiteSpace(moon) ? Visibility.Collapsed : Visibility.Visible;
             }
 
             if (MilkyWayDetailsBox != null)
             {
-                bool hasDetails = (TxtMilkyWayPeak != null && TxtMilkyWayPeak.Visibility == Visibility.Visible) ||
-                                  (TxtMilkyWayClearance != null && TxtMilkyWayClearance.Visibility == Visibility.Visible) ||
-                                  (TxtMilkyWayMoon != null && TxtMilkyWayMoon.Visibility == Visibility.Visible);
+                var hasDetails = TxtMilkyWayPeak is { Visibility: Visibility.Visible } ||
+                                 TxtMilkyWayClearance is { Visibility: Visibility.Visible } ||
+                                 TxtMilkyWayMoon is { Visibility: Visibility.Visible };
                 MilkyWayDetailsBox.Visibility = (_isCompact || !hasDetails) ? Visibility.Collapsed : Visibility.Visible;
             }
 
@@ -832,24 +909,24 @@ public partial class CelestialInfoControl : UserControl
         if (EventsCardsContainer != null)
         {
             var cardsToOrder = new List<(DateTime? EventTime, Border? Card)>
-            {
-                (report.Sunrise?.EffectiveTime, CardSunrise),
-                (report.Sunset?.EffectiveTime, CardSunset),
-                (report.Moonrise?.EffectiveTime, CardMoonrise),
-                (report.Moonset?.EffectiveTime, CardMoonset),
-                (report.SolarNoon?.SolarNoonTime, CardDaylightNoon),
-                (report.PhotographyHours?.MorningBlue?.StartTime, CardMorningBlue),
-                (report.PhotographyHours?.MorningGolden?.StartTime, CardMorningGolden),
-                (report.PhotographyHours?.EveningGolden?.StartTime, CardEveningGolden),
-                (report.PhotographyHours?.EveningBlue?.StartTime, CardEveningBlue),
-                (report.MilkyWay?.WindowStartTime, CardMilkyWay)
-            }
-            .Where(item => item.Card != null && item.Card.Visibility == Visibility.Visible)
-            .OrderBy(item => item.EventTime ?? DateTime.MaxValue)
-            .ToList();
+                {
+                    (report.Sunrise?.EffectiveTime, CardSunrise),
+                    (report.Sunset?.EffectiveTime, CardSunset),
+                    (report.Moonrise?.EffectiveTime, CardMoonrise),
+                    (report.Moonset?.EffectiveTime, CardMoonset),
+                    (report.SolarNoon?.SolarNoonTime, CardDaylightNoon),
+                    (report.PhotographyHours?.MorningBlue?.StartTime, CardMorningBlue),
+                    (report.PhotographyHours?.MorningGolden?.StartTime, CardMorningGolden),
+                    (report.PhotographyHours?.EveningGolden?.StartTime, CardEveningGolden),
+                    (report.PhotographyHours?.EveningBlue?.StartTime, CardEveningBlue),
+                    (report.MilkyWay?.WindowStartTime, CardMilkyWay)
+                }
+                .Where(item => item.Card is { Visibility: Visibility.Visible })
+                .OrderBy(item => item.EventTime ?? DateTime.MaxValue)
+                .ToList();
 
             EventsCardsContainer.Children.Clear();
-            for (int i = 0; i < cardsToOrder.Count; i++)
+            for (var i = 0; i < cardsToOrder.Count; i++)
             {
                 var card = cardsToOrder[i].Card;
                 if (card == null) continue;
@@ -864,9 +941,11 @@ public partial class CelestialInfoControl : UserControl
         // 9. Season & Solstice / Equinox Card
         if (report.SeasonMarker != null)
         {
-            if (TxtSeasonTitle != null) TxtSeasonTitle.Text = $"{report.SeasonMarker.CurrentSeason}: {report.SeasonMarker.NextMarkerName}";
+            if (TxtSeasonTitle != null)
+                TxtSeasonTitle.Text = $"{report.SeasonMarker.CurrentSeason}: {report.SeasonMarker.NextMarkerName}";
             if (TxtSeasonBadge != null) TxtSeasonBadge.Text = report.SeasonMarker.CountdownDisplay;
-            if (TxtSeasonBadgeInline != null) TxtSeasonBadgeInline.Text = $"  •  {report.SeasonMarker.CountdownDisplay}";
+            if (TxtSeasonBadgeInline != null)
+                TxtSeasonBadgeInline.Text = $"  •  {report.SeasonMarker.CountdownDisplay}";
             if (TxtSeasonDate != null) TxtSeasonDate.Text = report.SeasonMarker.NextMarkerDateDisplay;
             if (TxtSeasonTrend != null) TxtSeasonTrend.Text = report.SeasonMarker.TrendDescription;
             if (TxtDesktopSeasonDesc != null) TxtDesktopSeasonDesc.Text = report.SeasonMarker.Description;
@@ -875,13 +954,15 @@ public partial class CelestialInfoControl : UserControl
         // 10. Twilight Phases & Trail Light
         if (report.Twilight != null)
         {
-            if (TxtTrailLightWindow != null) TxtTrailLightWindow.Text = $"{report.Twilight.TrailLightWindowDisplay} ({report.Twilight.TrailLightDurationDisplay})";
+            if (TxtTrailLightWindow != null)
+                TxtTrailLightWindow.Text =
+                    $"{report.Twilight.TrailLightWindowDisplay} ({report.Twilight.TrailLightDurationDisplay})";
             if (TxtDesktopTrailLightNote != null) TxtDesktopTrailLightNote.Text = report.Twilight.TrailLightNote;
 
-            string astroDawn = report.Twilight.AstroDawn?.TimeDisplay ?? "--";
-            string nauticalDawn = report.Twilight.NauticalDawn?.TimeDisplay ?? "--";
-            string civilDawn = report.Twilight.CivilDawn?.TimeDisplay ?? "--";
-            string mountainSunrise = report.Twilight.MountainSunrise?.TimeDisplay ?? "--";
+            var astroDawn = report.Twilight.AstroDawn?.TimeDisplay ?? "--";
+            var nauticalDawn = report.Twilight.NauticalDawn?.TimeDisplay ?? "--";
+            var civilDawn = report.Twilight.CivilDawn?.TimeDisplay ?? "--";
+            var mountainSunrise = report.Twilight.MountainSunrise?.TimeDisplay ?? "--";
 
             if (TxtAstroDawnTime != null) TxtAstroDawnTime.Text = astroDawn;
             if (TxtAstroDawnTimeMobile != null) TxtAstroDawnTimeMobile.Text = astroDawn;
@@ -892,10 +973,10 @@ public partial class CelestialInfoControl : UserControl
             if (TxtTopoSunriseMiniTime != null) TxtTopoSunriseMiniTime.Text = mountainSunrise;
             if (TxtTopoSunriseMiniTimeMobile != null) TxtTopoSunriseMiniTimeMobile.Text = mountainSunrise;
 
-            string mountainSunset = report.Twilight.MountainSunset?.TimeDisplay ?? "--";
-            string civilDusk = report.Twilight.CivilDusk?.TimeDisplay ?? "--";
-            string nauticalDusk = report.Twilight.NauticalDusk?.TimeDisplay ?? "--";
-            string astroDusk = report.Twilight.AstroDusk?.TimeDisplay ?? "--";
+            var mountainSunset = report.Twilight.MountainSunset?.TimeDisplay ?? "--";
+            var civilDusk = report.Twilight.CivilDusk?.TimeDisplay ?? "--";
+            var nauticalDusk = report.Twilight.NauticalDusk?.TimeDisplay ?? "--";
+            var astroDusk = report.Twilight.AstroDusk?.TimeDisplay ?? "--";
 
             if (TxtTopoSunsetMiniTime != null) TxtTopoSunsetMiniTime.Text = mountainSunset;
             if (TxtTopoSunsetMiniTimeMobile != null) TxtTopoSunsetMiniTimeMobile.Text = mountainSunset;
@@ -906,8 +987,10 @@ public partial class CelestialInfoControl : UserControl
             if (TxtAstroDuskTime != null) TxtAstroDuskTime.Text = astroDusk;
             if (TxtAstroDuskTimeMobile != null) TxtAstroDuskTimeMobile.Text = astroDusk;
 
-            if (TxtTwilightNoteSunrise != null) TxtTwilightNoteSunrise.Text = $"• Mountain Sunrise: {report.Twilight.MountainSunrise?.Note ?? "--"}";
-            if (TxtTwilightNoteSunset != null) TxtTwilightNoteSunset.Text = $"• Mountain Sunset: {report.Twilight.MountainSunset?.Note ?? "--"}";
+            if (TxtTwilightNoteSunrise != null)
+                TxtTwilightNoteSunrise.Text = $"• Mountain Sunrise: {report.Twilight.MountainSunrise?.Note ?? "--"}";
+            if (TxtTwilightNoteSunset != null)
+                TxtTwilightNoteSunset.Text = $"• Mountain Sunset: {report.Twilight.MountainSunset?.Note ?? "--"}";
         }
 
         UpdateTheme(ThemeManager.Current.IsDark);
@@ -951,12 +1034,12 @@ public partial class CelestialInfoControl : UserControl
         topoTimeText.Text = ev.TopoTimeDisplay;
         if (topoTimeTextMobile != null) topoTimeTextMobile.Text = ev.TopoTimeDisplay;
 
-        string azDisplay = $"{ev.TopoAzimuthDisplay}  •  {ev.TopoElevationDisplay}";
+        var azDisplay = $"{ev.TopoAzimuthDisplay}  •  {ev.TopoElevationDisplay}";
         topoAzText.Text = azDisplay;
         if (topoAzTextMobile != null) topoAzTextMobile.Text = azDisplay;
 
         // Standard comparison
-        string stdDisplay = $"Standard: {ev.AstroTimeDisplay}";
+        var stdDisplay = $"Standard: {ev.AstroTimeDisplay}";
         standardText.Text = stdDisplay;
         if (standardTextMobile != null) standardTextMobile.Text = stdDisplay;
 
@@ -965,7 +1048,7 @@ public partial class CelestialInfoControl : UserControl
 
         // Countdown / Past Badge
         badgeBorder.Visibility = Visibility.Visible;
-        string countdown = ev.TimeUntilDisplay ?? string.Empty;
+        var countdown = ev.TimeUntilDisplay ?? string.Empty;
         if (countdown.StartsWith("⏳ ")) countdown = countdown.Substring(2).TrimStart();
         if (countdown.StartsWith("in ", StringComparison.OrdinalIgnoreCase)) countdown = "+ " + countdown.Substring(3);
 
@@ -1043,15 +1126,17 @@ public partial class CelestialInfoControl : UserControl
 
         if (descText != null) descText.Text = item.Description;
 
-        string countdown = item.CountdownDisplay ?? string.Empty;
+        var countdown = item.CountdownDisplay ?? string.Empty;
         if (countdown.StartsWith("⏳ "))
         {
             countdown = countdown.Substring(2).TrimStart();
         }
+
         if (countdown.StartsWith("in ", StringComparison.OrdinalIgnoreCase))
         {
             countdown = "+ " + countdown.Substring(3);
         }
+
         badgeText.Text = countdown;
 
         if (_isCompact)
@@ -1126,11 +1211,13 @@ public partial class CelestialInfoControl : UserControl
             BtnBigGpsCard.Background = tm.ButtonInactiveBackground;
             BtnBigGpsCard.BorderBrush = tm.ButtonInactiveBorder;
         }
+
         if (BtnBigMapCard != null)
         {
             BtnBigMapCard.Background = tm.ButtonInactiveBackground;
             BtnBigMapCard.BorderBrush = tm.ButtonInactiveBorder;
         }
+
         if (TxtBigGpsTitle != null) TxtBigGpsTitle.Foreground = tm.TextPrimary;
         if (TxtBigGpsSub != null) TxtBigGpsSub.Foreground = tm.TextMuted;
         if (TxtBigMapTitle != null) TxtBigMapTitle.Foreground = tm.TextPrimary;
@@ -1152,13 +1239,15 @@ public partial class CelestialInfoControl : UserControl
             SummaryCardBorder.Background = tm.ButtonInactiveBackground;
             SummaryCardBorder.BorderBrush = tm.ButtonInactiveBorder;
         }
+
         if (TxtSummaryCoords != null) TxtSummaryCoords.Foreground = tm.TextPrimary;
         if (TxtSummaryElevation != null) TxtSummaryElevation.Foreground = tm.Accent;
         if (TxtSummaryWindow != null) TxtSummaryWindow.Foreground = tm.TextSecondary;
         if (TxtSummaryMoonPhase != null) TxtSummaryMoonPhase.Foreground = tm.TextMuted;
 
         // All Timeline and Section Cards
-        Border?[] allCards = [
+        Border?[] allCards =
+        [
             CardSunrise, CardSunset, CardMoonrise, CardMoonset,
             CardDaylightNoon, CardMorningBlue, CardMorningGolden,
             CardEveningGolden, CardEveningBlue, CardMilkyWay,
@@ -1181,7 +1270,8 @@ public partial class CelestialInfoControl : UserControl
         }
 
         // Card Titles
-        TextBlock?[] titles = [
+        TextBlock?[] titles =
+        [
             TxtSunriseTitle, TxtSunsetTitle, TxtMoonriseTitle, TxtMoonsetTitle,
             TxtDaylightTitle, TxtMorningBlueTitle, TxtMorningGoldenTitle,
             TxtEveningGoldenTitle, TxtEveningBlueTitle, TxtMilkyWayTitle,
@@ -1193,7 +1283,8 @@ public partial class CelestialInfoControl : UserControl
         }
 
         // Prominent Times / Windows
-        TextBlock?[] prominentTimes = [
+        TextBlock?[] prominentTimes =
+        [
             TxtSunriseTopoTime, TxtSunsetTopoTime, TxtMoonriseTopoTime, TxtMoonsetTopoTime,
             TxtSolarNoonTime, TxtMorningBlueTime, TxtMorningGoldenTime,
             TxtEveningGoldenTime, TxtEveningBlueTime, TxtMilkyWayWindow, TxtSeasonDate,
@@ -1207,7 +1298,8 @@ public partial class CelestialInfoControl : UserControl
         }
 
         // Topo Azimuth & Secondary Text
-        TextBlock?[] secondaryTexts = [
+        TextBlock?[] secondaryTexts =
+        [
             TxtSunriseTopoAz, TxtSunsetTopoAz, TxtMoonriseTopoAz, TxtMoonsetTopoAz,
             TxtSolarNoonElevation, TxtSeasonTrend, TxtTrailLightWindow,
             TxtMilkyWayPeak, TxtMilkyWayClearance, TxtMilkyWayMoon,
@@ -1226,7 +1318,8 @@ public partial class CelestialInfoControl : UserControl
         }
 
         // Standards & Shifts
-        TextBlock?[] standards = [
+        TextBlock?[] standards =
+        [
             TxtSunriseStandard, TxtSunsetStandard, TxtMoonriseStandard, TxtMoonsetStandard,
             TxtSunriseStandardMobile, TxtSunsetStandardMobile, TxtMoonriseStandardMobile, TxtMoonsetStandardMobile
         ];
@@ -1235,7 +1328,8 @@ public partial class CelestialInfoControl : UserControl
             if (s != null) s.Foreground = tm.TextMuted;
         }
 
-        TextBlock?[] shifts = [
+        TextBlock?[] shifts =
+        [
             TxtSunriseShift, TxtSunsetShift, TxtMoonriseShift, TxtMoonsetShift,
             TxtMorningGoldenDirect, TxtEveningGoldenDirect,
             TxtSunriseShiftMobile, TxtSunsetShiftMobile, TxtMoonriseShiftMobile, TxtMoonsetShiftMobile,
@@ -1270,7 +1364,8 @@ public partial class CelestialInfoControl : UserControl
         if (TxtTopoSunsetHeaderMobile != null) TxtTopoSunsetHeaderMobile.Foreground = tm.Accent;
 
         // Muted Descriptions
-        TextBlock?[] mutedTexts = [
+        TextBlock?[] mutedTexts =
+        [
             TxtFlatDaylight, TxtTopoLost, TxtDaylightTrend,
             TxtFlatDaylightMobile, TxtTopoLostMobile, TxtDaylightTrendMobile,
             TxtDesktopSeasonDesc, TxtDesktopTrailLightNote,
@@ -1283,7 +1378,8 @@ public partial class CelestialInfoControl : UserControl
         }
 
         // Progression Times
-        TextBlock?[] progTimes = [
+        TextBlock?[] progTimes =
+        [
             TxtAstroDawnTime, TxtNauticalDawnTime, TxtCivilDawnTime,
             TxtCivilDuskTime, TxtNauticalDuskTime, TxtAstroDuskTime,
             TxtAstroDawnTimeMobile, TxtNauticalDawnTimeMobile, TxtCivilDawnTimeMobile,
@@ -1295,12 +1391,14 @@ public partial class CelestialInfoControl : UserControl
         }
 
         // All Timeline Badges styling
-        Border?[] allBadges = [
+        Border?[] allBadges =
+        [
             BadgeSunrise, BadgeSunset, BadgeMoonrise, BadgeMoonset,
             BadgeSolarNoon, BadgeMorningBlue, BadgeMorningGolden,
             BadgeEveningGolden, BadgeEveningBlue, BadgeMilkyWay
         ];
-        TextBlock?[] allBadgeTexts = [
+        TextBlock?[] allBadgeTexts =
+        [
             TxtSunriseBadge, TxtSunsetBadge, TxtMoonriseBadge, TxtMoonsetBadge,
             TxtSolarNoonBadge, TxtMorningBlueBadge, TxtMorningGoldenBadge,
             TxtEveningGoldenBadge, TxtEveningBlueBadge, TxtMilkyWayBadge
@@ -1318,6 +1416,7 @@ public partial class CelestialInfoControl : UserControl
                     b.Padding = new Thickness(0);
                 }
             }
+
             foreach (var bt in allBadgeTexts)
             {
                 if (bt != null)
@@ -1365,7 +1464,7 @@ public partial class CelestialInfoControl : UserControl
         // Milky Way Status
         if (TxtMilkyWayStatus != null)
         {
-            bool isQualityPositive = _lastReport?.MilkyWay?.IsQualityPositive ?? true;
+            var isQualityPositive = _lastReport?.MilkyWay?.IsQualityPositive ?? true;
             var mwColor = !isQualityPositive
                 ? tm.TextMuted
                 : (isDark

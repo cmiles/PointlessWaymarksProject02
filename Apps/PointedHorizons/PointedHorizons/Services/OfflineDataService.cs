@@ -135,7 +135,7 @@ public static class OfflineDataService
     /// </summary>
     public static void SetSelectedStyleFile(string? fileName)
     {
-        string? normalized = string.IsNullOrWhiteSpace(fileName) ? "" : fileName.Trim();
+        var normalized = string.IsNullOrWhiteSpace(fileName) ? "" : fileName.Trim();
         if (normalized.StartsWith("(", StringComparison.Ordinal))
         {
             normalized = "";
@@ -176,7 +176,7 @@ public static class OfflineDataService
             EnsureSettingsLoaded();
             if (IsAndroid)
             {
-                string baseDir = GetAndroidBaseDirectory();
+                var baseDir = GetAndroidBaseDirectory();
                 return Path.Combine(baseDir, "pmtiles");
             }
 
@@ -199,7 +199,7 @@ public static class OfflineDataService
             EnsureSettingsLoaded();
             if (IsAndroid)
             {
-                string baseDir = GetAndroidBaseDirectory();
+                var baseDir = GetAndroidBaseDirectory();
                 return Path.Combine(baseDir, "dem");
             }
 
@@ -221,7 +221,7 @@ public static class OfflineDataService
         {
             try
             {
-                string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 if (!string.IsNullOrEmpty(docs))
                 {
                     return Path.Combine(docs, "PointedHorizons", "gpx");
@@ -244,7 +244,7 @@ public static class OfflineDataService
             EnsureSettingsLoaded();
             if (IsAndroid)
             {
-                string baseDir = GetAndroidBaseDirectory();
+                var baseDir = GetAndroidBaseDirectory();
                 return Path.Combine(baseDir, "gpx");
             }
 
@@ -275,7 +275,7 @@ public static class OfflineDataService
 
         try
         {
-            string pmtilesDir = PmTilesDirectory;
+            var pmtilesDir = PmTilesDirectory;
             if (!Directory.Exists(pmtilesDir))
             {
                 Directory.CreateDirectory(pmtilesDir);
@@ -288,7 +288,7 @@ public static class OfflineDataService
 
         try
         {
-            string demDir = DemDirectory;
+            var demDir = DemDirectory;
             if (!Directory.Exists(demDir))
             {
                 Directory.CreateDirectory(demDir);
@@ -301,7 +301,7 @@ public static class OfflineDataService
 
         try
         {
-            string gpxDir = GpxDirectory;
+            var gpxDir = GpxDirectory;
             if (!Directory.Exists(gpxDir))
             {
                 Directory.CreateDirectory(gpxDir);
@@ -379,14 +379,14 @@ public static class OfflineDataService
     public static List<string> GetPmTilesCandidateDirectories()
     {
         var dirs = new List<string>();
-        string primary = PmTilesDirectory;
+        var primary = PmTilesDirectory;
         if (!string.IsNullOrEmpty(primary)) dirs.Add(primary);
 
         if (IsAndroid)
         {
             try
             {
-                string baseDir = GetAndroidBaseDirectory();
+                var baseDir = GetAndroidBaseDirectory();
                 if (!string.IsNullOrEmpty(baseDir))
                 {
                     dirs.Add(baseDir);
@@ -401,10 +401,20 @@ public static class OfflineDataService
             catch { }
         }
 
-        return dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
-        {
-            try { return Directory.Exists(d); } catch { return false; }
-        }).ToList();
+        return
+        [
+            .. dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+            {
+                try
+                {
+                    return Directory.Exists(d);
+                }
+                catch
+                {
+                    return false;
+                }
+            })
+        ];
     }
 
     /// <summary>
@@ -413,14 +423,14 @@ public static class OfflineDataService
     public static List<string> GetDemCandidateDirectories()
     {
         var dirs = new List<string>();
-        string primary = DemDirectory;
+        var primary = DemDirectory;
         if (!string.IsNullOrEmpty(primary)) dirs.Add(primary);
 
         if (IsAndroid)
         {
             try
             {
-                string baseDir = GetAndroidBaseDirectory();
+                var baseDir = GetAndroidBaseDirectory();
                 if (!string.IsNullOrEmpty(baseDir))
                 {
                     dirs.Add(baseDir);
@@ -435,10 +445,20 @@ public static class OfflineDataService
             catch { }
         }
 
-        return dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
-        {
-            try { return Directory.Exists(d); } catch { return false; }
-        }).ToList();
+        return
+        [
+            .. dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+            {
+                try
+                {
+                    return Directory.Exists(d);
+                }
+                catch
+                {
+                    return false;
+                }
+            })
+        ];
     }
 
     /// <summary>
@@ -447,14 +467,14 @@ public static class OfflineDataService
     public static List<string> GetGpxCandidateDirectories()
     {
         var dirs = new List<string>();
-        string primary = GpxDirectory;
+        var primary = GpxDirectory;
         if (!string.IsNullOrEmpty(primary)) dirs.Add(primary);
 
         if (IsAndroid)
         {
             try
             {
-                string baseDir = GetAndroidBaseDirectory();
+                var baseDir = GetAndroidBaseDirectory();
                 if (!string.IsNullOrEmpty(baseDir))
                 {
                     dirs.Add(Path.Combine(baseDir, "gpx"));
@@ -477,10 +497,20 @@ public static class OfflineDataService
             catch { }
         }
 
-        return dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
-        {
-            try { return Directory.Exists(d); } catch { return false; }
-        }).ToList();
+        return
+        [
+            .. dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+            {
+                try
+                {
+                    return Directory.Exists(d);
+                }
+                catch
+                {
+                    return false;
+                }
+            })
+        ];
     }
 
     /// <summary>
@@ -492,7 +522,7 @@ public static class OfflineDataService
 
         foreach (var dir in GetPmTilesCandidateDirectories())
         {
-            string candidate = Path.Combine(dir, fileName);
+            var candidate = Path.Combine(dir, fileName);
             if (File.Exists(candidate)) return candidate;
 
             try
@@ -537,13 +567,13 @@ public static class OfflineDataService
                     {
                         if (!seenNames.Add(file.Name)) continue;
 
-                        bool isValidArchive = false;
+                        var isValidArchive = false;
                         string? formatError = null;
                         try
                         {
                             using var fs = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                            byte[] header = new byte[8];
-                            int bytesRead = fs.Read(header, 0, 8);
+                            var header = new byte[8];
+                            var bytesRead = fs.Read(header, 0, 8);
                             if (bytesRead >= 7 &&
                                 header[0] == 0x50 && header[1] == 0x4D && header[2] == 0x54 &&
                                 header[3] == 0x69 && header[4] == 0x6C && header[5] == 0x65 && header[6] == 0x73)
@@ -583,7 +613,7 @@ public static class OfflineDataService
             Debug.WriteLine($"[OfflineDataService] GetAvailablePmTileFiles error: {ex.Message}");
         }
 
-        return result.OrderBy(f => f.FileName, StringComparer.OrdinalIgnoreCase).ToList();
+        return [.. result.OrderBy(f => f.FileName, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
@@ -592,7 +622,7 @@ public static class OfflineDataService
     /// </summary>
     public static List<PmTileLayerConfig> GetConfiguredLayers()
     {
-        if (!IsPmTilesSupported) return new List<PmTileLayerConfig>();
+        if (!IsPmTilesSupported) return [];
         EnsureSettingsLoaded();
         if (_cachedLayers != null) return _cachedLayers;
 
@@ -602,7 +632,7 @@ public static class OfflineDataService
         // Load saved configuration from storage
         try
         {
-            string? json = GetLocalStorageItem(SettingsStorageKey + "_layers");
+            var json = GetLocalStorageItem(SettingsStorageKey + "_layers");
             if (!string.IsNullOrEmpty(json))
             {
                 var saved = JsonSerializer.Deserialize<List<PmTileLayerConfig>>(json);
@@ -618,7 +648,7 @@ public static class OfflineDataService
         layers.RemoveAll(l => !available.Any(a => string.Equals(a.FileName, l.FileName, StringComparison.OrdinalIgnoreCase)));
 
         // Add any newly discovered PMTiles files that weren't previously saved (disabled by default)
-        int orderIndex = layers.Count > 0 ? layers.Max(l => l.Order) + 1 : 0;
+        var orderIndex = layers.Count > 0 ? layers.Max(l => l.Order) + 1 : 0;
         foreach (var file in available)
         {
             if (!layers.Any(l => string.Equals(l.FileName, file.FileName, StringComparison.OrdinalIgnoreCase)))
@@ -633,7 +663,7 @@ public static class OfflineDataService
             }
         }
 
-        _cachedLayers = layers.OrderBy(l => l.Order).ToList();
+        _cachedLayers = [.. layers.OrderBy(l => l.Order)];
         return _cachedLayers;
     }
 
@@ -642,10 +672,10 @@ public static class OfflineDataService
     /// </summary>
     public static void SaveConfiguredLayers(List<PmTileLayerConfig> layers)
     {
-        _cachedLayers = layers.OrderBy(l => l.Order).ToList();
+        _cachedLayers = [.. layers.OrderBy(l => l.Order)];
         try
         {
-            string json = JsonSerializer.Serialize(_cachedLayers);
+            var json = JsonSerializer.Serialize(_cachedLayers);
             SetLocalStorageItem(SettingsStorageKey + "_layers", json);
         }
         catch { }
@@ -687,7 +717,7 @@ public static class OfflineDataService
             Debug.WriteLine($"[OfflineDataService] GetAvailableStyleFiles error: {ex.Message}");
         }
 
-        return result.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        return [.. result.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
@@ -696,19 +726,19 @@ public static class OfflineDataService
     public static string? GetSelectedStyleJson()
     {
         if (!IsPmTilesSupported) return null;
-        string? styleFile = SelectedStyleFile;
+        var styleFile = SelectedStyleFile;
         if (string.IsNullOrWhiteSpace(styleFile)) return null;
 
         try
         {
-            string? path = ResolvePmTileFilePath(styleFile);
+            var path = ResolvePmTileFilePath(styleFile);
             if (string.IsNullOrEmpty(path))
             {
                 path = Path.Combine(PmTilesDirectory, styleFile);
             }
             if (File.Exists(path))
             {
-                string text = File.ReadAllText(path);
+                var text = File.ReadAllText(path);
                 if (!string.IsNullOrWhiteSpace(text))
                 {
                     return text.Trim();
@@ -753,8 +783,8 @@ public static class OfflineDataService
             order = l.Order
         }).ToList();
 
-        string? styleFile = SelectedStyleFile;
-        string? styleJson = GetSelectedStyleJson();
+        var styleFile = SelectedStyleFile;
+        var styleJson = GetSelectedStyleJson();
 
         return new
         {
@@ -784,13 +814,13 @@ public static class OfflineDataService
                 {
                     foreach (var ext in candidateExtensions)
                     {
-                        string path = Path.Combine(dir, $"{tileKey}{ext}");
+                        var path = Path.Combine(dir, $"{tileKey}{ext}");
                         if (File.Exists(path)) return path;
 
-                        string lowerPath = Path.Combine(dir, $"{tileKey.ToLowerInvariant()}{ext}");
+                        var lowerPath = Path.Combine(dir, $"{tileKey.ToLowerInvariant()}{ext}");
                         if (File.Exists(lowerPath)) return lowerPath;
 
-                        string upperPath = Path.Combine(dir, $"{tileKey.ToUpperInvariant()}{ext}");
+                        var upperPath = Path.Combine(dir, $"{tileKey.ToUpperInvariant()}{ext}");
                         if (File.Exists(upperPath)) return upperPath;
                     }
 
@@ -828,13 +858,13 @@ public static class OfflineDataService
 
         try
         {
-            string dir = DemDirectory;
+            var dir = DemDirectory;
             if (!Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
             }
 
-            string savePath = Path.Combine(dir, $"{tileKey.ToUpperInvariant()}.hgt");
+            var savePath = Path.Combine(dir, $"{tileKey.ToUpperInvariant()}.hgt");
             if (!File.Exists(savePath))
             {
                 await File.WriteAllBytesAsync(savePath, hgtBytes);
@@ -857,7 +887,7 @@ public static class OfflineDataService
 
         try
         {
-            string clean = Path.GetFileNameWithoutExtension(tileKey).Trim();
+            var clean = Path.GetFileNameWithoutExtension(tileKey).Trim();
             string[] candidateNames =
             [
                 $"{clean}.peaks.json",
@@ -871,7 +901,7 @@ public static class OfflineDataService
                 {
                     foreach (var name in candidateNames)
                     {
-                        string path = Path.Combine(dir, name);
+                        var path = Path.Combine(dir, name);
                         if (File.Exists(path)) return path;
                     }
                 }
@@ -896,14 +926,14 @@ public static class OfflineDataService
 
         try
         {
-            string dir = DemDirectory;
+            var dir = DemDirectory;
             if (!Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
             }
 
-            string clean = Path.GetFileNameWithoutExtension(tileKey).Trim().ToUpperInvariant();
-            string savePath = Path.Combine(dir, $"{clean}.peaks.json");
+            var clean = Path.GetFileNameWithoutExtension(tileKey).Trim().ToUpperInvariant();
+            var savePath = Path.Combine(dir, $"{clean}.peaks.json");
             if (!File.Exists(savePath))
             {
                 await File.WriteAllTextAsync(savePath, jsonContent);
@@ -924,7 +954,7 @@ public static class OfflineDataService
         if (!IsPmTilesSupported) return 0;
         try
         {
-            int count = 0;
+            var count = 0;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var dir in GetDemCandidateDirectories())
             {
@@ -959,13 +989,26 @@ public static class OfflineDataService
     {
         if (!string.IsNullOrEmpty(_androidBaseDir)) return _androidBaseDir;
 
-        // Try standard user documents folder
+        // Try standard user documents / personal folder
         try
         {
-            string myDocs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+            if (!string.IsNullOrEmpty(personal))
+            {
+                var target = Path.Combine(personal, "PointedHorizons");
+                if (!Directory.Exists(target)) Directory.CreateDirectory(target);
+                _androidBaseDir = target;
+                return target;
+            }
+        }
+        catch { }
+
+        try
+        {
+            var myDocs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             if (!string.IsNullOrEmpty(myDocs))
             {
-                string target = Path.Combine(myDocs, "PointedHorizons");
+                var target = Path.Combine(myDocs, "PointedHorizons");
                 if (!Directory.Exists(target)) Directory.CreateDirectory(target);
                 _androidBaseDir = target;
                 return target;
@@ -974,9 +1017,57 @@ public static class OfflineDataService
         catch { }
 
         // Fallback to local app data
-        string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PointedHorizons");
-        _androidBaseDir = fallback;
-        return fallback;
+        try
+        {
+            var fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PointedHorizons");
+            if (!Directory.Exists(fallback)) Directory.CreateDirectory(fallback);
+            _androidBaseDir = fallback;
+            return fallback;
+        }
+        catch { }
+
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// Gets the persistent application data directory for storing application configuration,
+    /// track caches, and settings files on disk across Windows and Android.
+    /// Returns empty string in Browser/WASM environments where local disk I/O is unavailable.
+    /// </summary>
+    public static string GetSettingsDirectory()
+    {
+        if (OperatingSystem.IsBrowser()) return string.Empty;
+
+        if (IsAndroid)
+        {
+            return AndroidBaseDirectory;
+        }
+
+        try
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrEmpty(appData))
+            {
+                var target = Path.Combine(appData, "PointedHorizons");
+                if (!Directory.Exists(target)) Directory.CreateDirectory(target);
+                return target;
+            }
+        }
+        catch { }
+
+        try
+        {
+            var myDocs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (!string.IsNullOrEmpty(myDocs))
+            {
+                var target = Path.Combine(myDocs, "PointedHorizons");
+                if (!Directory.Exists(target)) Directory.CreateDirectory(target);
+                return target;
+            }
+        }
+        catch { }
+
+        return string.Empty;
     }
 
     private static void LoadSettings()
@@ -1000,7 +1091,7 @@ public static class OfflineDataService
         // Load style selection on all platforms (Photino, Browser, Android)
         try
         {
-            string? savedStyle = GetLocalStorageItem(SettingsStorageKey + "_style");
+            var savedStyle = GetLocalStorageItem(SettingsStorageKey + "_style");
             if (savedStyle != null)
             {
                 _selectedStyleFile = savedStyle.Trim();
@@ -1012,14 +1103,14 @@ public static class OfflineDataService
 
         try
         {
-            string? json = GetLocalStorageItem(SettingsStorageKey);
+            var json = GetLocalStorageItem(SettingsStorageKey);
             if (!string.IsNullOrEmpty(json))
             {
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 if (root.TryGetProperty("pmtilesDir", out var pProp) && pProp.ValueKind == JsonValueKind.String)
                 {
-                    string? dir = pProp.GetString();
+                    var dir = pProp.GetString();
                     if (!string.IsNullOrWhiteSpace(dir))
                     {
                         _customPmTilesDir = dir.Trim();
@@ -1027,7 +1118,7 @@ public static class OfflineDataService
                 }
                 if (root.TryGetProperty("demDir", out var dProp) && dProp.ValueKind == JsonValueKind.String)
                 {
-                    string? dir = dProp.GetString();
+                    var dir = dProp.GetString();
                     if (!string.IsNullOrWhiteSpace(dir))
                     {
                         _customDemDir = dir.Trim();
@@ -1035,7 +1126,7 @@ public static class OfflineDataService
                 }
                 if (root.TryGetProperty("gpxDir", out var gProp) && gProp.ValueKind == JsonValueKind.String)
                 {
-                    string? dir = gProp.GetString();
+                    var dir = gProp.GetString();
                     if (!string.IsNullOrWhiteSpace(dir))
                     {
                         _customGpxDir = dir.Trim();
@@ -1058,7 +1149,7 @@ public static class OfflineDataService
                 ["demDir"] = _customDemDir,
                 ["gpxDir"] = _customGpxDir
             };
-            string json = JsonSerializer.Serialize(data);
+            var json = JsonSerializer.Serialize(data);
             SetLocalStorageItem(SettingsStorageKey, json);
         }
         catch { }

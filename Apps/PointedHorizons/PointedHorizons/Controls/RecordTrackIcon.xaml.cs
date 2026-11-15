@@ -1,10 +1,9 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace PointedHorizons.Controls;
 
-public partial class RecordTrackIcon : UserControl
+public partial class RecordTrackIcon
 {
     private static readonly SolidColorBrush EmeraldBrush = new(Color.FromArgb(255, 16, 185, 129));
     private static readonly SolidColorBrush RedBrush = new(Color.FromArgb(255, 239, 68, 68));
@@ -33,7 +32,7 @@ public partial class RecordTrackIcon : UserControl
     public RecordTrackIcon()
     {
         InitializeComponent();
-        Loaded += (s, e) =>
+        Loaded += (_, _) =>
         {
             ApplySize(IconSize);
             ApplyRecordingState(IsRecording);
@@ -58,11 +57,9 @@ public partial class RecordTrackIcon : UserControl
 
     public void ApplySize(double s)
     {
-        if (IconViewbox != null)
-        {
-            IconViewbox.Width = s;
-            IconViewbox.Height = s;
-        }
+        if (IconViewbox == null) return;
+        IconViewbox.Width = s;
+        IconViewbox.Height = s;
     }
 
     public void ApplyRecordingState(bool isRecording)
@@ -77,4 +74,3 @@ public partial class RecordTrackIcon : UserControl
         RecordDot.Fill = isRecording ? RedBrush : brush;
     }
 }
-

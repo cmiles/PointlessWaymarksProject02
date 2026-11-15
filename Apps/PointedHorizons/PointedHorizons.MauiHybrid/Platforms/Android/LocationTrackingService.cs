@@ -52,8 +52,8 @@ public class LocationTrackingService : Service, ILocationListener
             // Strictly request satellite GPS fixes to avoid cell tower and Wi-Fi fixes.
             // Power saver interval governs receiver cycle; 0m distance filter ensures continuous
             // fixes are captured even when stationary for photo geotagging.
-            long intervalMs = GeolocationService.PowerSaverIntervalSeconds * 1000L;
-            float minDistanceM = 0f;
+            var intervalMs = GeolocationService.PowerSaverIntervalSeconds * 1000L;
+            const float minDistanceM = 0f;
 
             if (_locationManager.IsProviderEnabled(LocationManager.GpsProvider))
             {
@@ -61,7 +61,8 @@ public class LocationTrackingService : Service, ILocationListener
             }
             else
             {
-                Android.Util.Log.Warn("LocationTrackingService", "GPS hardware provider is not enabled on this device.");
+                Android.Util.Log.Warn("LocationTrackingService",
+                    "GPS hardware provider is not enabled on this device.");
             }
         }
         catch (Exception ex)
@@ -72,16 +73,15 @@ public class LocationTrackingService : Service, ILocationListener
 
     public void OnLocationChanged(Android.Locations.Location location)
     {
-        if (location == null) return;
-
         // Discard any non-GPS fixes (e.g. coarse cell/network fixes)
-        if (location.Provider != null && !location.Provider.Equals(LocationManager.GpsProvider, StringComparison.OrdinalIgnoreCase))
+        if (location.Provider != null &&
+            !location.Provider.Equals(LocationManager.GpsProvider, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
         // Discard inaccurate or degraded fixes (> 65m) to avoid cell/wifi jumps
-        if (location.HasAccuracy && location.Accuracy > 65f)
+        if (location is { HasAccuracy: true, Accuracy: > 65f })
         {
             return;
         }
@@ -98,9 +98,17 @@ public class LocationTrackingService : Service, ILocationListener
         BackgroundLocationBridge.NativePositionReceived?.Invoke(pos);
     }
 
-    public void OnProviderDisabled(string provider) { }
-    public void OnProviderEnabled(string provider) { }
-    public void OnStatusChanged(string? provider, Availability status, Bundle? extras) { }
+    public void OnProviderDisabled(string _)
+    {
+    }
+
+    public void OnProviderEnabled(string _)
+    {
+    }
+
+    public void OnStatusChanged(string? _1, Availability _2, Bundle? _3)
+    {
+    }
 
     private void AcquireWakeLock()
     {
@@ -110,23 +118,27 @@ public class LocationTrackingService : Service, ILocationListener
             if (pm != null && _wakeLock == null)
             {
                 _wakeLock = pm.NewWakeLock(WakeLockFlags.Partial, "PointedHorizons:LocationWakeLock");
-                _wakeLock.Acquire();
+                _wakeLock?.Acquire();
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void ReleaseWakeLock()
     {
         try
         {
-            if (_wakeLock != null && _wakeLock.IsHeld)
+            if (_wakeLock is { IsHeld: true })
             {
                 _wakeLock.Release();
                 _wakeLock = null;
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private Notification BuildNotification(string title, string text)
@@ -139,7 +151,7 @@ public class LocationTrackingService : Service, ILocationListener
             .SetPriority(NotificationCompat.PriorityLow)
             .SetCategory(NotificationCompat.CategoryService);
 
-        return builder.Build();
+        return builder.Build() ?? new Notification();
     }
 
     private void CreateNotificationChannel()
@@ -163,7 +175,9 @@ public class LocationTrackingService : Service, ILocationListener
             ReleaseWakeLock();
             StopForeground(StopForegroundFlags.Remove);
         }
-        catch { }
+        catch
+        {
+        }
 
         base.OnDestroy();
     }
@@ -171,4 +185,3 @@ public class LocationTrackingService : Service, ILocationListener
     public override IBinder? OnBind(Intent? intent) => null;
 }
 #endif
-

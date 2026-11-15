@@ -1,9 +1,8 @@
 using System.Windows;
-using System.Windows.Controls;
 
 namespace PointedHorizons.Controls;
 
-public partial class GpsIcon : UserControl
+public partial class GpsIcon
 {
     public static readonly DependencyProperty IconSizeProperty =
         DependencyProperty.Register(nameof(IconSize), typeof(double), typeof(GpsIcon),
@@ -18,7 +17,7 @@ public partial class GpsIcon : UserControl
     public GpsIcon()
     {
         InitializeComponent();
-        Loaded += (s, e) => ApplySize(IconSize);
+        Loaded += (_, _) => ApplySize(IconSize);
     }
 
     private static void OnIconSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -31,11 +30,8 @@ public partial class GpsIcon : UserControl
 
     public void ApplySize(double s)
     {
-        if (IconViewbox != null)
-        {
-            IconViewbox.Width = s;
-            IconViewbox.Height = s;
-        }
+        if (IconViewbox == null) return;
+        IconViewbox.Width = s;
+        IconViewbox.Height = s;
     }
 }
-

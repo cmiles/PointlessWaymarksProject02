@@ -19,32 +19,30 @@ public class WrapPanel : Panel
         set => SetValue(OrientationProperty, value);
     }
 
-    private static void OnOrientationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnOrientationChanged(DependencyObject d, DependencyPropertyChangedEventArgs _)
     {
-        if (d is WrapPanel panel)
-        {
-            panel.InvalidateMeasure();
-            panel.InvalidateArrange();
-        }
+        if (d is not WrapPanel panel) return;
+        panel.InvalidateMeasure();
+        panel.InvalidateArrange();
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         var curLineSize = new Size();
         var panelSize = new Size();
-        bool isHorizontal = Orientation == Orientation.Horizontal;
+        var isHorizontal = Orientation == Orientation.Horizontal;
 
-        Size childAvailableSize = new Size(
+        var childAvailableSize = new Size(
             availableSize.Width,
             availableSize.Height);
 
-        foreach (UIElement child in Children)
+        foreach (var child in Children)
         {
             if (child == null || child.Visibility == Visibility.Collapsed)
                 continue;
 
             child.Measure(childAvailableSize);
-            Size sz = child.DesiredSize;
+            var sz = child.DesiredSize;
 
             if (isHorizontal)
             {
@@ -92,18 +90,18 @@ public class WrapPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        int firstInLine = 0;
+        var firstInLine = 0;
         var curLineSize = new Size();
-        double accumulatedV = 0.0;
-        bool isHorizontal = Orientation == Orientation.Horizontal;
+        var accumulatedV = 0.0;
+        var isHorizontal = Orientation == Orientation.Horizontal;
 
-        for (int i = 0; i < Children.Count; i++)
+        for (var i = 0; i < Children.Count; i++)
         {
-            UIElement child = Children[i];
+            var child = Children[i];
             if (child == null || child.Visibility == Visibility.Collapsed)
                 continue;
 
-            Size sz = child.DesiredSize;
+            var sz = child.DesiredSize;
 
             if (isHorizontal)
             {
@@ -139,7 +137,8 @@ public class WrapPanel : Panel
 
         if (firstInLine < Children.Count)
         {
-            ArrangeLine(accumulatedV, isHorizontal ? curLineSize.Height : curLineSize.Width, firstInLine, Children.Count, isHorizontal);
+            ArrangeLine(accumulatedV, isHorizontal ? curLineSize.Height : curLineSize.Width, firstInLine,
+                Children.Count, isHorizontal);
         }
 
         return finalSize;
@@ -147,18 +146,18 @@ public class WrapPanel : Panel
 
     private void ArrangeLine(double v, double lineV, int start, int end, bool isHorizontal)
     {
-        double u = 0.0;
-        for (int i = start; i < end; i++)
+        var u = 0.0;
+        for (var i = start; i < end; i++)
         {
-            UIElement child = Children[i];
+            var child = Children[i];
             if (child == null || child.Visibility == Visibility.Collapsed)
                 continue;
 
-            Size sz = child.DesiredSize;
+            var sz = child.DesiredSize;
             if (isHorizontal)
             {
-                double y = v;
-                double h = sz.Height;
+                var y = v;
+                var h = sz.Height;
                 if (child is FrameworkElement fe)
                 {
                     switch (fe.VerticalAlignment)
@@ -172,17 +171,16 @@ public class WrapPanel : Panel
                         case VerticalAlignment.Stretch:
                             h = Math.Max(sz.Height, lineV);
                             break;
-                        default: // Top
-                            break;
                     }
                 }
+
                 child.Arrange(new Rect(u, y, sz.Width, h));
                 u += sz.Width;
             }
             else
             {
-                double x = v;
-                double w = sz.Width;
+                var x = v;
+                var w = sz.Width;
                 if (child is FrameworkElement fe)
                 {
                     switch (fe.HorizontalAlignment)
@@ -196,10 +194,9 @@ public class WrapPanel : Panel
                         case HorizontalAlignment.Stretch:
                             w = Math.Max(sz.Width, lineV);
                             break;
-                        default: // Left
-                            break;
                     }
                 }
+
                 child.Arrange(new Rect(x, u, w, sz.Height));
                 u += sz.Height;
             }

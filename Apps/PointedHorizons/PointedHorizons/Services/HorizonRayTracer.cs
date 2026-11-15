@@ -18,7 +18,6 @@ public static class HorizonRayTracer
     private static readonly double EffectiveEarthRadiusM = EarthRadiusM / (1.0 - RefractionK);
 
 
-
     /// <summary>
     /// Renders a horizon scene from observer coordinates and viewing direction.
     /// </summary>
@@ -34,52 +33,52 @@ public static class HorizonRayTracer
     {
         var sw = Stopwatch.StartNew();
 
-        double eyeElevationM = observerElevationM + 2.0; // 2m above ground
+        var eyeElevationM = observerElevationM + 2.0; // 2m above ground
 
         var profilePoints = new List<HorizonProfilePoint>(rayCount);
 
         // 14 depth layers for multi-ridge perspective shading (rich topography aesthetic)
         const int numLayers = 14;
         var layers = new List<HorizonProfilePoint>[numLayers];
-        for (int l = 0; l < numLayers; l++)
+        for (var l = 0; l < numLayers; l++)
         {
             layers[l] = new List<HorizonProfilePoint>(rayCount);
         }
 
-        double minAlt = double.MaxValue;
-        double maxAlt = double.MinValue;
+        var minAlt = double.MaxValue;
+        var maxAlt = double.MinValue;
         var usedTiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        double cosLat = Math.Max(0.01, Math.Cos(observerLat * Math.PI / 180.0));
+        var cosLat = Math.Max(0.01, Math.Cos(observerLat * Math.PI / 180.0));
         const double metersPerDegreeLat = 111_320.0;
-        double metersPerDegreeLon = metersPerDegreeLat * cosLat;
+        var metersPerDegreeLon = metersPerDegreeLat * cosLat;
 
         // Trace the complete 360° cylindrical panorama around the observer location
-        for (int i = 0; i < rayCount; i++)
+        for (var i = 0; i < rayCount; i++)
         {
-            double rayAzimuth = (i / (double)rayCount) * 360.0;
+            var rayAzimuth = (i / (double)rayCount) * 360.0;
 
-            double azRad = rayAzimuth * Math.PI / 180.0;
-            double sinAz = Math.Sin(azRad);
-            double cosAz = Math.Cos(azRad);
+            var azRad = rayAzimuth * Math.PI / 180.0;
+            var sinAz = Math.Sin(azRad);
+            var cosAz = Math.Cos(azRad);
 
-            double maxAngleAll = -90.0;
+            var maxAngleAll = -90.0;
             double bestDistAll = 0;
             double bestElevAll = 0;
-            double bestLatAll = observerLat;
-            double bestLonAll = observerLon;
+            var bestLatAll = observerLat;
+            var bestLonAll = observerLon;
 
-            double[] maxAngleBands = new double[numLayers];
-            double[] distBands = new double[numLayers];
-            double[] elevBands = new double[numLayers];
-            for (int l = 0; l < numLayers; l++)
+            var maxAngleBands = new double[numLayers];
+            var distBands = new double[numLayers];
+            var elevBands = new double[numLayers];
+            for (var l = 0; l < numLayers; l++)
             {
                 maxAngleBands[l] = -90.0;
             }
 
             // Step through distances: close (high detail), medium, and far
-            double d = 40.0; // Start at 40 meters
-            double maxDistM = maxDistanceKm * 1000.0;
+            var d = 40.0; // Start at 40 meters
+            var maxDistM = maxDistanceKm * 1000.0;
 
             while (d <= maxDistM)
             {
@@ -90,20 +89,20 @@ public static class HorizonRayTracer
                 else if (d < 50000) step = 220.0;
                 else step = 320.0;
 
-                double dy = d * cosAz;
-                double dx = d * sinAz;
+                var dy = d * cosAz;
+                var dx = d * sinAz;
 
-                double lat = observerLat + (dy / metersPerDegreeLat);
-                double lon = observerLon + (dx / metersPerDegreeLon);
+                var lat = observerLat + (dy / metersPerDegreeLat);
+                var lon = observerLon + (dx / metersPerDegreeLon);
 
-                string tileKey = HgtTile.GetTileKey(lat, lon);
+                var tileKey = HgtTile.GetTileKey(lat, lon);
                 usedTiles.Add(tileKey);
 
-                double? elev = DemService.GetElevation(lat, lon);
+                var elev = DemService.GetElevation(lat, lon);
                 if (elev.HasValue)
                 {
-                    double curDrop = (d * d) / (2.0 * EffectiveEarthRadiusM);
-                    double altAngle = Math.Atan2(elev.Value - eyeElevationM - curDrop, d) * (180.0 / Math.PI);
+                    var curDrop = (d * d) / (2.0 * EffectiveEarthRadiusM);
+                    var altAngle = Math.Atan2(elev.Value - eyeElevationM - curDrop, d) * (180.0 / Math.PI);
 
                     if (altAngle > maxAngleAll)
                     {
@@ -114,22 +113,22 @@ public static class HorizonRayTracer
                         bestLonAll = lon;
                     }
 
-                    int band = d switch
+                    var band = d switch
                     {
-                        <= 1500 => 0,   // Immediate Foreground (<1.5 km)
-                        <= 3000 => 1,   // Near Foreground (1.5-3 km)
-                        <= 5000 => 2,   // Close Ridges (3-5 km)
-                        <= 8000 => 3,   // Near Midground (5-8 km)
-                        <= 12000 => 4,  // Inner Midground (8-12 km)
-                        <= 17000 => 5,  // Midground (12-17 km)
-                        <= 23000 => 6,  // Outer Midground (17-23 km)
-                        <= 30000 => 7,  // Near Far Range (23-30 km)
-                        <= 39000 => 8,  // Far Range (30-39 km)
-                        <= 50000 => 9,  // Distant Range (39-50 km)
+                        <= 1500 => 0, // Immediate Foreground (<1.5 km)
+                        <= 3000 => 1, // Near Foreground (1.5-3 km)
+                        <= 5000 => 2, // Close Ridges (3-5 km)
+                        <= 8000 => 3, // Near Midground (5-8 km)
+                        <= 12000 => 4, // Inner Midground (8-12 km)
+                        <= 17000 => 5, // Midground (12-17 km)
+                        <= 23000 => 6, // Outer Midground (17-23 km)
+                        <= 30000 => 7, // Near Far Range (23-30 km)
+                        <= 39000 => 8, // Far Range (30-39 km)
+                        <= 50000 => 9, // Distant Range (39-50 km)
                         <= 64000 => 10, // Distant Mountains (50-64 km)
                         <= 80000 => 11, // Far Skyline (64-80 km)
-                        <= 100000 => 12,// Outer Skyline (80-100 km)
-                        _ => 13         // Deep Skyline (>100 km)
+                        <= 100000 => 12, // Outer Skyline (80-100 km)
+                        _ => 13 // Deep Skyline (>100 km)
                     };
 
                     if (altAngle > maxAngleBands[band])
@@ -154,7 +153,7 @@ public static class HorizonRayTracer
             minAlt = Math.Min(minAlt, maxAngleAll);
             maxAlt = Math.Max(maxAlt, maxAngleAll);
 
-            int distBand = bestDistAll <= 6000 ? 0 : (bestDistAll <= 18000 ? 1 : (bestDistAll <= 42000 ? 2 : 3));
+            var distBand = bestDistAll <= 6000 ? 0 : (bestDistAll <= 18000 ? 1 : (bestDistAll <= 42000 ? 2 : 3));
 
             var point = new HorizonProfilePoint
             {
@@ -169,7 +168,7 @@ public static class HorizonRayTracer
 
             profilePoints.Add(point);
 
-            for (int l = 0; l < numLayers; l++)
+            for (var l = 0; l < numLayers; l++)
             {
                 layers[l].Add(new HorizonProfilePoint
                 {
@@ -200,7 +199,7 @@ public static class HorizonRayTracer
         ];
 
         var ridgeLayersList = new List<HorizonRidgeLayer>(numLayers);
-        for (int l = 0; l < numLayers; l++)
+        for (var l = 0; l < numLayers; l++)
         {
             ridgeLayersList.Add(new HorizonRidgeLayer
             {
@@ -212,7 +211,8 @@ public static class HorizonRayTracer
 
         // Peak and High Point Detection using DEM companion .peaks.json files & intermediate ridge maxima
         var activeCandidatePeaks = candidatePeaks ?? DemService.GetLoadedPeaksForTiles(usedTiles);
-        var peaks = DetectPeaks(profilePoints, observerLat, observerLon, eyeElevationM, maxDistanceKm, activeCandidatePeaks, ridgeLayersList);
+        var peaks = DetectPeaks(profilePoints, observerLat, observerLon, eyeElevationM, maxDistanceKm,
+            activeCandidatePeaks, ridgeLayersList);
 
         sw.Stop();
 
@@ -228,7 +228,7 @@ public static class HorizonRayTracer
             ProfilePoints = profilePoints,
             Peaks = peaks,
             RidgeLayers = ridgeLayersList,
-            TileKeysUsed = usedTiles.OrderBy(t => t).ToList(),
+            TileKeysUsed = [.. usedTiles.OrderBy(t => t)],
             CalculationTimeMs = sw.Elapsed.TotalMilliseconds
         };
     }
@@ -253,16 +253,16 @@ public static class HorizonRayTracer
         var allCandidates = new List<DemPeakRecord>();
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (candidatePeaks != null && candidatePeaks.Count > 0)
+        if (candidatePeaks is { Count: > 0 })
         {
-            for (int i = 0; i < candidatePeaks.Count; i++)
+            for (var i = 0; i < candidatePeaks.Count; i++)
             {
                 var p = candidatePeaks[i];
                 if (string.IsNullOrWhiteSpace(p.Name)) continue;
                 if (p.Name.StartsWith("Ridge ", StringComparison.OrdinalIgnoreCase) ||
                     p.Name.StartsWith("Summit ", StringComparison.OrdinalIgnoreCase)) continue;
 
-                string key = $"{p.Name.Trim()}_{Math.Round(p.Lat, 4)}_{Math.Round(p.Lon, 4)}";
+                var key = $"{p.Name.Trim()}_{Math.Round(p.Lat, 4)}_{Math.Round(p.Lon, 4)}";
                 if (seenKeys.Add(key))
                 {
                     allCandidates.Add(p);
@@ -272,37 +272,38 @@ public static class HorizonRayTracer
 
         if (allCandidates.Count == 0) return visiblePeaks;
 
-        double cosObsLat = Math.Cos(observerLat * Math.PI / 180.0);
+        var cosObsLat = Math.Cos(observerLat * Math.PI / 180.0);
 
         // Evaluate visibility for every point in the peak/point file
-        for (int c = 0; c < allCandidates.Count; c++)
+        for (var c = 0; c < allCandidates.Count; c++)
         {
             var cand = allCandidates[c];
 
-            double dLat = (cand.Lat - observerLat) * 111.32;
-            double dLon = (cand.Lon - observerLon) * 111.32 * cosObsLat;
-            double distKm = Math.Sqrt(dLat * dLat + dLon * dLon);
+            var dLat = (cand.Lat - observerLat) * 111.32;
+            var dLon = (cand.Lon - observerLon) * 111.32 * cosObsLat;
+            var distKm = Math.Sqrt(dLat * dLat + dLon * dLon);
 
             // Skip if observer is right on the feature (< 100m) or beyond horizon max distance
             if (distKm < 0.1 || distKm > maxDistanceKm) continue;
 
-            double az = CalculateBearing(observerLat, observerLon, cand.Lat, cand.Lon);
-            double skylineAlt = InterpolateSkylineAltitude(points, az);
+            var az = CalculateBearing(observerLat, observerLon, cand.Lat, cand.Lon);
+            var skylineAlt = InterpolateSkylineAltitude(points, az);
 
             // Determine elevation of the feature
-            double targetElev = cand.Ele > 0 ? cand.Ele : (DemService.GetElevation(cand.Lat, cand.Lon) ?? 0);
+            var targetElev = cand.Ele > 0 ? cand.Ele : (DemService.GetElevation(cand.Lat, cand.Lon) ?? 0);
             if (targetElev <= 0) continue;
 
             // Calculate visual altitude angle accounting for Earth curvature and refraction
-            double dM = distKm * 1000.0;
-            double curDrop = (dM * dM) / (2.0 * EffectiveEarthRadiusM);
-            double candAltAngle = Math.Atan2(targetElev - eyeElevationM - curDrop, dM) * (180.0 / Math.PI);
+            var dM = distKm * 1000.0;
+            var curDrop = (dM * dM) / (2.0 * EffectiveEarthRadiusM);
+            var candAltAngle = Math.Atan2(targetElev - eyeElevationM - curDrop, dM) * (180.0 / Math.PI);
 
             // 1. Skyline visibility: point sits at or above the skyline silhouette
-            bool isSkyline = candAltAngle >= skylineAlt - 0.25;
+            var isSkyline = candAltAngle >= skylineAlt - 0.25;
 
             // 2. Line of sight visibility: if below the skyline, verify no closer terrain blocks the view
-            bool isVisible = isSkyline || IsPeakLineOfSightClear(observerLat, observerLon, eyeElevationM, cand.Lat, cand.Lon, targetElev, candAltAngle, dM);
+            var isVisible = isSkyline || IsPeakLineOfSightClear(observerLat, observerLon, eyeElevationM, cand.Lat,
+                cand.Lon, targetElev, candAltAngle, dM);
 
             if (isVisible)
             {
@@ -322,7 +323,8 @@ public static class HorizonRayTracer
                             ElevationM = Math.Round(targetElev, 0),
                             DistanceKm = Math.Round(distKm, 1),
                             Azimuth = Math.Round(az, 1),
-                            AltitudeAngle = Math.Round(isSkyline ? Math.Max(candAltAngle, skylineAlt) : candAltAngle, 2),
+                            AltitudeAngle =
+                                Math.Round(isSkyline ? Math.Max(candAltAngle, skylineAlt) : candAltAngle, 2),
                             ProminenceM = 0,
                             Lat = cand.Lat,
                             Lon = cand.Lon,
@@ -349,7 +351,7 @@ public static class HorizonRayTracer
         }
 
         // Return all visible points from the peak/point files sorted around the 360° horizon
-        return visiblePeaks.OrderBy(p => p.Azimuth).ToList();
+        return [.. visiblePeaks.OrderBy(p => p.Azimuth)];
     }
 
     /// <summary>
@@ -367,22 +369,22 @@ public static class HorizonRayTracer
         double targetDistM)
     {
         // Step along line from observer to peak at ~140m intervals
-        int steps = (int)Math.Max(5, targetDistM / 140.0);
-        double dLat = (peakLat - observerLat);
-        double dLon = (peakLon - observerLon);
+        var steps = (int)Math.Max(5, targetDistM / 140.0);
+        var dLat = (peakLat - observerLat);
+        var dLon = (peakLon - observerLon);
 
-        for (int s = 1; s < steps - 1; s++) // Stop before reaching the peak summit itself
+        for (var s = 1; s < steps - 1; s++) // Stop before reaching the peak summit itself
         {
-            double frac = (double)s / steps;
-            double curDistM = frac * targetDistM;
-            double curLat = observerLat + frac * dLat;
-            double curLon = observerLon + frac * dLon;
+            var frac = (double)s / steps;
+            var curDistM = frac * targetDistM;
+            var curLat = observerLat + frac * dLat;
+            var curLon = observerLon + frac * dLon;
 
-            double? elev = DemService.GetElevation(curLat, curLon);
+            var elev = DemService.GetElevation(curLat, curLon);
             if (elev.HasValue)
             {
-                double drop = (curDistM * curDistM) / (2.0 * EffectiveEarthRadiusM);
-                double terrainAlt = Math.Atan2(elev.Value - eyeElevationM - drop, curDistM) * (180.0 / Math.PI);
+                var drop = (curDistM * curDistM) / (2.0 * EffectiveEarthRadiusM);
+                var terrainAlt = Math.Atan2(elev.Value - eyeElevationM - drop, curDistM) * (180.0 / Math.PI);
 
                 if (terrainAlt > targetAltAngle + 0.05)
                 {
@@ -396,15 +398,15 @@ public static class HorizonRayTracer
 
     private static double CalculateBearing(double lat1, double lon1, double lat2, double lon2)
     {
-        double lat1Rad = lat1 * Math.PI / 180.0;
-        double lat2Rad = lat2 * Math.PI / 180.0;
-        double dLonRad = (lon2 - lon1) * Math.PI / 180.0;
+        var lat1Rad = lat1 * Math.PI / 180.0;
+        var lat2Rad = lat2 * Math.PI / 180.0;
+        var dLonRad = (lon2 - lon1) * Math.PI / 180.0;
 
-        double y = Math.Sin(dLonRad) * Math.Cos(lat2Rad);
-        double x = Math.Cos(lat1Rad) * Math.Sin(lat2Rad) -
-                   Math.Sin(lat1Rad) * Math.Cos(lat2Rad) * Math.Cos(dLonRad);
+        var y = Math.Sin(dLonRad) * Math.Cos(lat2Rad);
+        var x = Math.Cos(lat1Rad) * Math.Sin(lat2Rad) -
+                Math.Sin(lat1Rad) * Math.Cos(lat2Rad) * Math.Cos(dLonRad);
 
-        double brg = Math.Atan2(y, x) * (180.0 / Math.PI);
+        var brg = Math.Atan2(y, x) * (180.0 / Math.PI);
         return NormalizeAngle(brg);
     }
 
@@ -412,20 +414,20 @@ public static class HorizonRayTracer
     {
         if (points.Count == 0) return -90.0;
 
-        double step = 360.0 / points.Count;
-        int idx = (int)Math.Floor(NormalizeAngle(az) / step);
+        var step = 360.0 / points.Count;
+        var idx = (int)Math.Floor(NormalizeAngle(az) / step);
         if (idx < 0) idx = 0;
         if (idx >= points.Count) idx = points.Count - 1;
 
-        int nextIdx = (idx + 1) % points.Count;
-        double fraction = (NormalizeAngle(az) - (idx * step)) / step;
+        var nextIdx = (idx + 1) % points.Count;
+        var fraction = (NormalizeAngle(az) - (idx * step)) / step;
 
         return points[idx].AltitudeAngle + fraction * (points[nextIdx].AltitudeAngle - points[idx].AltitudeAngle);
     }
 
     private static double AngularDistance(double a, double b)
     {
-        double diff = Math.Abs(a - b) % 360.0;
+        var diff = Math.Abs(a - b) % 360.0;
         return diff > 180.0 ? 360.0 - diff : diff;
     }
 
@@ -451,16 +453,16 @@ public static class HorizonRayTracer
         double maxDistanceKm = 300.0)
     {
         const double R = 6371.0;
-        double bRad = bearingDeg * Math.PI / 180.0;
-        double latRad = observerLat * Math.PI / 180.0;
-        double lonRad = observerLon * Math.PI / 180.0;
-        double sinLat = Math.Sin(latRad);
-        double cosLat = Math.Cos(latRad);
-        double sinB = Math.Sin(bRad);
-        double cosB = Math.Cos(bRad);
+        var bRad = bearingDeg * Math.PI / 180.0;
+        var latRad = observerLat * Math.PI / 180.0;
+        var lonRad = observerLon * Math.PI / 180.0;
+        var sinLat = Math.Sin(latRad);
+        var cosLat = Math.Cos(latRad);
+        var sinB = Math.Sin(bRad);
+        var cosB = Math.Cos(bRad);
 
-        double maxDistM = maxDistanceKm * 1000.0;
-        double maxAngle = -90.0;
+        var maxDistM = maxDistanceKm * 1000.0;
+        var maxAngle = -90.0;
 
         double bestDistM = 0;
         double bestLat = 0;
@@ -470,7 +472,7 @@ public static class HorizonRayTracer
         // Minimum distance to count as a distinct land feature (1.5 km)
         const double minFeatureDistM = 1500.0;
 
-        double d = 60.0; // Start at 60 meters
+        var d = 60.0; // Start at 60 meters
         while (d <= maxDistM)
         {
             double step;
@@ -481,21 +483,21 @@ public static class HorizonRayTracer
             else if (d < 150000) step = 300.0;
             else step = 450.0;
 
-            double dByR = (d / 1000.0) / R;
-            double sinD = Math.Sin(dByR);
-            double cosD = Math.Cos(dByR);
+            var dByR = (d / 1000.0) / R;
+            var sinD = Math.Sin(dByR);
+            var cosD = Math.Cos(dByR);
 
-            double ptLatRad = Math.Asin(sinLat * cosD + cosLat * sinD * cosB);
-            double ptLonRad = lonRad + Math.Atan2(sinB * sinD * cosLat, cosD - sinLat * Math.Sin(ptLatRad));
+            var ptLatRad = Math.Asin(sinLat * cosD + cosLat * sinD * cosB);
+            var ptLonRad = lonRad + Math.Atan2(sinB * sinD * cosLat, cosD - sinLat * Math.Sin(ptLatRad));
 
-            double ptLat = ptLatRad * 180.0 / Math.PI;
-            double ptLon = ptLonRad * 180.0 / Math.PI;
+            var ptLat = ptLatRad * 180.0 / Math.PI;
+            var ptLon = ptLonRad * 180.0 / Math.PI;
 
-            double? elev = DemService.GetElevation(ptLat, ptLon);
+            var elev = DemService.GetElevation(ptLat, ptLon);
             if (elev.HasValue)
             {
-                double curDrop = (d * d) / (2.0 * EffectiveEarthRadiusM);
-                double altAngle = Math.Atan2(elev.Value - eyeElevationM - curDrop, d) * (180.0 / Math.PI);
+                var curDrop = (d * d) / (2.0 * EffectiveEarthRadiusM);
+                var altAngle = Math.Atan2(elev.Value - eyeElevationM - curDrop, d) * (180.0 / Math.PI);
 
                 if (altAngle > maxAngle)
                 {
@@ -516,7 +518,8 @@ public static class HorizonRayTracer
 
         if (bestDistM >= minFeatureDistM)
         {
-            return new FarthestVisiblePoint(bestLat, bestLon, Math.Round(bestDistM / 1000.0, 2), Math.Round(bestElev, 1));
+            return new FarthestVisiblePoint(bestLat, bestLon, Math.Round(bestDistM / 1000.0, 2),
+                Math.Round(bestElev, 1));
         }
 
         return null;

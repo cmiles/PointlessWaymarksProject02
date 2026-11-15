@@ -1,5 +1,3 @@
-#nullable enable
-using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,30 +5,28 @@ using PointedHorizons.Services;
 
 namespace PointedHorizons.Controls;
 
-public partial class AboutControl : UserControl
+public partial class AboutControl
 {
     public AboutControl()
     {
         InitializeComponent();
-        Loaded += (s, e) => UpdateTheme(ThemeManager.Current.IsDark);
+        Loaded += (_, _) => UpdateTheme();
     }
 
-    private void Hyperlink_Click(object sender, RoutedEventArgs e)
+    private void Hyperlink_Click(object sender, RoutedEventArgs _)
     {
-        if (sender is HyperlinkButton btn && btn.NavigateUri != null)
+        if (sender is not HyperlinkButton { NavigateUri: not null } btn) return;
+        try
         {
-            try
-            {
-                OpenSilver.Interop.ExecuteJavaScriptVoid($"window.open('{btn.NavigateUri.AbsoluteUri}', '_blank');");
-            }
-            catch
-            {
-                // OpenSilver default navigation
-            }
+            OpenSilver.Interop.ExecuteJavaScriptVoid($"window.open('{btn.NavigateUri.AbsoluteUri}', '_blank');");
+        }
+        catch
+        {
+            // OpenSilver default navigation
         }
     }
 
-    public void UpdateTheme(bool isDark)
+    public void UpdateTheme(bool _ = false)
     {
         var tm = ThemeManager.Current;
 
@@ -49,7 +45,8 @@ public partial class AboutControl : UserControl
 
         if (TxtAboutTitle != null) TxtAboutTitle.Foreground = tm.TextPrimary;
 
-        Border?[] cards = [
+        Border?[] cards =
+        [
             CardTopInfo,
             CardPackageOpenSilver,
             CardPackageMapLibre,
@@ -68,7 +65,8 @@ public partial class AboutControl : UserControl
             c.BorderBrush = tm.ButtonInactiveBorder;
         }
 
-        TextBlock?[] headings = [
+        TextBlock?[] headings =
+        [
             TxtHeadingPackages,
             TxtHeadingMapLayers,
             TxtPkg1Title,
@@ -87,7 +85,8 @@ public partial class AboutControl : UserControl
             h.Foreground = tm.TextPrimary;
         }
 
-        TextBlock?[] bodies = [
+        TextBlock?[] bodies =
+        [
             TxtBioText1,
             TxtBioText2,
             TxtPkg1Desc,
@@ -107,4 +106,3 @@ public partial class AboutControl : UserControl
         }
     }
 }
-

@@ -1,10 +1,9 @@
 using System;
 using System.Windows;
-using System.Windows.Controls;
 
 namespace PointedHorizons.Controls;
 
-public partial class CurrentLocationIcon : UserControl
+public partial class CurrentLocationIcon
 {
     public static readonly DependencyProperty IconSizeProperty =
         DependencyProperty.Register(nameof(IconSize), typeof(double), typeof(CurrentLocationIcon),
@@ -19,7 +18,7 @@ public partial class CurrentLocationIcon : UserControl
     public CurrentLocationIcon()
     {
         InitializeComponent();
-        Loaded += (s, e) => ApplySize(IconSize);
+        Loaded += (_, _) => ApplySize(IconSize);
     }
 
     private static void OnIconSizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -41,23 +40,20 @@ public partial class CurrentLocationIcon : UserControl
         PulseRing.Height = s;
         PulseRing.CornerRadius = new CornerRadius(s / 2.0);
 
-        double mid = Math.Max(4.0, s * (12.0 / 18.0));
+        var mid = Math.Max(4.0, s * (12.0 / 18.0));
         MidRing.Width = mid;
         MidRing.Height = mid;
         MidRing.CornerRadius = new CornerRadius(mid / 2.0);
 
-        double center = Math.Max(3.0, s * (8.0 / 18.0));
+        var center = Math.Max(3.0, s * (8.0 / 18.0));
         CenterDot.Width = center;
         CenterDot.Height = center;
         CenterDot.CornerRadius = new CornerRadius(center / 2.0);
 
-        if (CoreDot != null)
-        {
-            double core = Math.Max(1.0, s * (2.0 / 18.0));
-            CoreDot.Width = core;
-            CoreDot.Height = core;
-            CoreDot.CornerRadius = new CornerRadius(core / 2.0);
-        }
+        if (CoreDot == null) return;
+        var core = Math.Max(1.0, s * (2.0 / 18.0));
+        CoreDot.Width = core;
+        CoreDot.Height = core;
+        CoreDot.CornerRadius = new CornerRadius(core / 2.0);
     }
 }
-

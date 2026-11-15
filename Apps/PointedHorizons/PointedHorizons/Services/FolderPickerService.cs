@@ -43,7 +43,7 @@ public static class FolderPickerService
                 prompt('Enter local or server GPX folder path:', $0) || ''
             ", initialPath ?? string.Empty);
 
-            string? str = jsPromptResult?.ToString();
+            var str = jsPromptResult?.ToString();
             if (!string.IsNullOrWhiteSpace(str))
             {
                 return str.Trim();

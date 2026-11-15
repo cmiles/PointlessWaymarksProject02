@@ -8,7 +8,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons.Controls;
 
-public partial class HorizonViewControl : UserControl
+public partial class HorizonViewControl
 {
     private bool _isInitialized;
     private bool _isEditingFocalLength;
@@ -25,10 +25,7 @@ public partial class HorizonViewControl : UserControl
 
         ThemeManager.Current.ThemeChanged += (s, e) =>
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                UpdateTheme(ThemeManager.Current.IsDark);
-            });
+            Dispatcher.BeginInvoke(() => { UpdateTheme(ThemeManager.Current.IsDark); });
         };
 
         LeafletScrollIsolationHelper.ProtectControl(this, CanvasContainer);
@@ -39,16 +36,19 @@ public partial class HorizonViewControl : UserControl
             {
                 if (HorizonMenuScrollViewer != null)
                 {
-                    HorizonMenuScrollViewer.ScrollToVerticalOffset(HorizonMenuScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                    HorizonMenuScrollViewer.ScrollToVerticalOffset(HorizonMenuScrollViewer.VerticalOffset -
+                                                                   (e.Delta / 2.0));
                     e.Handled = true;
                 }
             };
         }
+
         if (HorizonMenuScrollViewer != null)
         {
             HorizonMenuScrollViewer.MouseWheel += (s, e) =>
             {
-                HorizonMenuScrollViewer.ScrollToVerticalOffset(HorizonMenuScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                HorizonMenuScrollViewer.ScrollToVerticalOffset(HorizonMenuScrollViewer.VerticalOffset -
+                                                               (e.Delta / 2.0));
                 e.Handled = true;
             };
         }
@@ -59,7 +59,7 @@ public partial class HorizonViewControl : UserControl
         if (element == null) return;
         try
         {
-            object div = Interop.GetDiv(element);
+            var div = Interop.GetDiv(element);
             if (div != null)
             {
                 Interop.ExecuteJavaScriptVoid(@"
@@ -73,7 +73,9 @@ public partial class HorizonViewControl : UserControl
                 ", div);
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void HorizonViewControl_Loaded(object sender, RoutedEventArgs e)
@@ -123,7 +125,7 @@ public partial class HorizonViewControl : UserControl
 
     private void Vm_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.IsBusy) || e.PropertyName == nameof(MainViewModel.StatusMessage))
+        if (e.PropertyName is nameof(MainViewModel.IsBusy) or nameof(MainViewModel.StatusMessage))
         {
             Dispatcher.BeginInvoke(UpdateBusyState);
         }
@@ -153,13 +155,14 @@ public partial class HorizonViewControl : UserControl
             if (TxtHorizonBusySub != null) TxtHorizonBusySub.Text = "Re-rendering terrain canvas...";
             HorizonBusyIndicator.Visibility = Visibility.Visible;
         }
-        else if (ViewModel != null && ViewModel.IsBusy)
+        else if (ViewModel is { IsBusy: true })
         {
             if (TxtHorizonBusyIcon != null) TxtHorizonBusyIcon.Text = "🌄";
             if (TxtHorizonBusyTitle != null) TxtHorizonBusyTitle.Text = "Calculating Horizon...";
-            if (TxtHorizonBusySub != null) TxtHorizonBusySub.Text = !string.IsNullOrWhiteSpace(ViewModel.StatusMessage)
-                ? ViewModel.StatusMessage
-                : "Ray tracing 360° terrain panorama and peaks...";
+            if (TxtHorizonBusySub != null)
+                TxtHorizonBusySub.Text = !string.IsNullOrWhiteSpace(ViewModel.StatusMessage)
+                    ? ViewModel.StatusMessage
+                    : "Ray tracing 360° terrain panorama and peaks...";
             HorizonBusyIndicator.Visibility = Visibility.Visible;
         }
         else
@@ -298,14 +301,17 @@ public partial class HorizonViewControl : UserControl
         {
             QuickFovPanel.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
         }
+
         if (FocalLengthBoxBorder != null)
         {
             FocalLengthBoxBorder.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
         }
+
         if (ToolbarDivider != null)
         {
             ToolbarDivider.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
         }
+
         if (QuickToolbarBorder != null)
         {
             QuickToolbarBorder.Visibility = Visibility.Visible;
@@ -319,6 +325,7 @@ public partial class HorizonViewControl : UserControl
                 BtnCompass.Padding = new Thickness(12, 8, 12, 8);
                 BtnCompass.FontSize = 13.5;
             }
+
             if (TxtCompassIcon != null) TxtCompassIcon.FontSize = 14;
             if (TxtCompassHeading != null) TxtCompassHeading.FontSize = 13.5;
 
@@ -328,6 +335,7 @@ public partial class HorizonViewControl : UserControl
                 BtnToolbarCurrentLocation.MinWidth = 44;
                 BtnToolbarCurrentLocation.Padding = new Thickness(10, 8, 10, 8);
             }
+
             if (IconToolbarCurrentLocation != null)
             {
                 IconToolbarCurrentLocation.ApplySize(20);
@@ -364,22 +372,82 @@ public partial class HorizonViewControl : UserControl
                 HorizonMenuPanel.Margin = new Thickness(10, 10, 10, 10);
                 HorizonMenuPanel.MaxHeight = double.PositiveInfinity;
             }
+
             if (HorizonMenuScrollViewer != null)
             {
                 HorizonMenuScrollViewer.VerticalAlignment = VerticalAlignment.Stretch;
                 HorizonMenuScrollViewer.MaxHeight = double.PositiveInfinity;
             }
 
-            if (BtnCloseHorizonMenu != null) { BtnCloseHorizonMenu.MinHeight = 38; BtnCloseHorizonMenu.MinWidth = 38; BtnCloseHorizonMenu.FontSize = 14; }
-            if (BtnHorizonCurrentLocation != null) { BtnHorizonCurrentLocation.MinHeight = 44; BtnHorizonCurrentLocation.Padding = new Thickness(10, 10, 10, 10); BtnHorizonCurrentLocation.FontSize = 12.5; }
-            if (BtnHorizonLocationFromMainMap != null) { BtnHorizonLocationFromMainMap.MinHeight = 44; BtnHorizonLocationFromMainMap.Padding = new Thickness(10, 10, 10, 10); BtnHorizonLocationFromMainMap.FontSize = 12.5; }
-            if (BtnMenuFov15 != null) { BtnMenuFov15.MinHeight = 40; BtnMenuFov15.Padding = new Thickness(12, 8, 12, 8); BtnMenuFov15.FontSize = 12; }
-            if (BtnMenuFov35 != null) { BtnMenuFov35.MinHeight = 40; BtnMenuFov35.Padding = new Thickness(12, 8, 12, 8); BtnMenuFov35.FontSize = 12; }
-            if (BtnMenuFov50 != null) { BtnMenuFov50.MinHeight = 40; BtnMenuFov50.Padding = new Thickness(12, 8, 12, 8); BtnMenuFov50.FontSize = 12; }
-            if (BtnMenuFov90 != null) { BtnMenuFov90.MinHeight = 40; BtnMenuFov90.Padding = new Thickness(12, 8, 12, 8); BtnMenuFov90.FontSize = 12; }
-            if (BtnMenuRefreshHorizon != null) { BtnMenuRefreshHorizon.MinHeight = 44; BtnMenuRefreshHorizon.Padding = new Thickness(10, 10, 10, 10); BtnMenuRefreshHorizon.FontSize = 12.5; }
-            if (BtnMenuSnapNorth != null) { BtnMenuSnapNorth.MinHeight = 44; BtnMenuSnapNorth.Padding = new Thickness(10, 10, 10, 10); BtnMenuSnapNorth.FontSize = 12.5; }
-            if (BtnMenuToggleTheme != null) { BtnMenuToggleTheme.MinHeight = 44; BtnMenuToggleTheme.Padding = new Thickness(10, 10, 10, 10); BtnMenuToggleTheme.FontSize = 12.5; }
+            if (BtnCloseHorizonMenu != null)
+            {
+                BtnCloseHorizonMenu.MinHeight = 38;
+                BtnCloseHorizonMenu.MinWidth = 38;
+                BtnCloseHorizonMenu.FontSize = 14;
+            }
+
+            if (BtnHorizonCurrentLocation != null)
+            {
+                BtnHorizonCurrentLocation.MinHeight = 44;
+                BtnHorizonCurrentLocation.Padding = new Thickness(10, 10, 10, 10);
+                BtnHorizonCurrentLocation.FontSize = 12.5;
+            }
+
+            if (BtnHorizonLocationFromMainMap != null)
+            {
+                BtnHorizonLocationFromMainMap.MinHeight = 44;
+                BtnHorizonLocationFromMainMap.Padding = new Thickness(10, 10, 10, 10);
+                BtnHorizonLocationFromMainMap.FontSize = 12.5;
+            }
+
+            if (BtnMenuFov15 != null)
+            {
+                BtnMenuFov15.MinHeight = 40;
+                BtnMenuFov15.Padding = new Thickness(12, 8, 12, 8);
+                BtnMenuFov15.FontSize = 12;
+            }
+
+            if (BtnMenuFov35 != null)
+            {
+                BtnMenuFov35.MinHeight = 40;
+                BtnMenuFov35.Padding = new Thickness(12, 8, 12, 8);
+                BtnMenuFov35.FontSize = 12;
+            }
+
+            if (BtnMenuFov50 != null)
+            {
+                BtnMenuFov50.MinHeight = 40;
+                BtnMenuFov50.Padding = new Thickness(12, 8, 12, 8);
+                BtnMenuFov50.FontSize = 12;
+            }
+
+            if (BtnMenuFov90 != null)
+            {
+                BtnMenuFov90.MinHeight = 40;
+                BtnMenuFov90.Padding = new Thickness(12, 8, 12, 8);
+                BtnMenuFov90.FontSize = 12;
+            }
+
+            if (BtnMenuRefreshHorizon != null)
+            {
+                BtnMenuRefreshHorizon.MinHeight = 44;
+                BtnMenuRefreshHorizon.Padding = new Thickness(10, 10, 10, 10);
+                BtnMenuRefreshHorizon.FontSize = 12.5;
+            }
+
+            if (BtnMenuSnapNorth != null)
+            {
+                BtnMenuSnapNorth.MinHeight = 44;
+                BtnMenuSnapNorth.Padding = new Thickness(10, 10, 10, 10);
+                BtnMenuSnapNorth.FontSize = 12.5;
+            }
+
+            if (BtnMenuToggleTheme != null)
+            {
+                BtnMenuToggleTheme.MinHeight = 44;
+                BtnMenuToggleTheme.Padding = new Thickness(10, 10, 10, 10);
+                BtnMenuToggleTheme.FontSize = 12.5;
+            }
         }
         else
         {
@@ -389,6 +457,7 @@ public partial class HorizonViewControl : UserControl
                 BtnCompass.Padding = new Thickness(8, 3, 8, 3);
                 BtnCompass.FontSize = 11;
             }
+
             if (TxtCompassIcon != null) TxtCompassIcon.FontSize = 11;
             if (TxtCompassHeading != null) TxtCompassHeading.FontSize = 11;
 
@@ -398,6 +467,7 @@ public partial class HorizonViewControl : UserControl
                 BtnToolbarCurrentLocation.MinWidth = 0;
                 BtnToolbarCurrentLocation.Padding = new Thickness(7, 4, 7, 4);
             }
+
             if (IconToolbarCurrentLocation != null)
             {
                 IconToolbarCurrentLocation.ApplySize(16);
@@ -434,22 +504,82 @@ public partial class HorizonViewControl : UserControl
                 HorizonMenuPanel.Margin = new Thickness(0, 0, 12, 54);
                 HorizonMenuPanel.MaxHeight = 520;
             }
+
             if (HorizonMenuScrollViewer != null)
             {
                 HorizonMenuScrollViewer.VerticalAlignment = VerticalAlignment.Stretch;
                 HorizonMenuScrollViewer.MaxHeight = 440;
             }
 
-            if (BtnCloseHorizonMenu != null) { BtnCloseHorizonMenu.MinHeight = 0; BtnCloseHorizonMenu.MinWidth = 0; BtnCloseHorizonMenu.FontSize = 11; }
-            if (BtnHorizonCurrentLocation != null) { BtnHorizonCurrentLocation.MinHeight = 0; BtnHorizonCurrentLocation.Padding = new Thickness(8, 5, 8, 5); BtnHorizonCurrentLocation.FontSize = 10.5; }
-            if (BtnHorizonLocationFromMainMap != null) { BtnHorizonLocationFromMainMap.MinHeight = 0; BtnHorizonLocationFromMainMap.Padding = new Thickness(8, 5, 8, 5); BtnHorizonLocationFromMainMap.FontSize = 10.5; }
-            if (BtnMenuFov15 != null) { BtnMenuFov15.MinHeight = 0; BtnMenuFov15.Padding = new Thickness(9, 4, 9, 4); BtnMenuFov15.FontSize = 10; }
-            if (BtnMenuFov35 != null) { BtnMenuFov35.MinHeight = 0; BtnMenuFov35.Padding = new Thickness(9, 4, 9, 4); BtnMenuFov35.FontSize = 10; }
-            if (BtnMenuFov50 != null) { BtnMenuFov50.MinHeight = 0; BtnMenuFov50.Padding = new Thickness(9, 4, 9, 4); BtnMenuFov50.FontSize = 10; }
-            if (BtnMenuFov90 != null) { BtnMenuFov90.MinHeight = 0; BtnMenuFov90.Padding = new Thickness(9, 4, 9, 4); BtnMenuFov90.FontSize = 10; }
-            if (BtnMenuRefreshHorizon != null) { BtnMenuRefreshHorizon.MinHeight = 0; BtnMenuRefreshHorizon.Padding = new Thickness(8, 5, 8, 5); BtnMenuRefreshHorizon.FontSize = 10.5; }
-            if (BtnMenuSnapNorth != null) { BtnMenuSnapNorth.MinHeight = 0; BtnMenuSnapNorth.Padding = new Thickness(8, 5, 8, 5); BtnMenuSnapNorth.FontSize = 10.5; }
-            if (BtnMenuToggleTheme != null) { BtnMenuToggleTheme.MinHeight = 0; BtnMenuToggleTheme.Padding = new Thickness(8, 5, 8, 5); BtnMenuToggleTheme.FontSize = 10.5; }
+            if (BtnCloseHorizonMenu != null)
+            {
+                BtnCloseHorizonMenu.MinHeight = 0;
+                BtnCloseHorizonMenu.MinWidth = 0;
+                BtnCloseHorizonMenu.FontSize = 11;
+            }
+
+            if (BtnHorizonCurrentLocation != null)
+            {
+                BtnHorizonCurrentLocation.MinHeight = 0;
+                BtnHorizonCurrentLocation.Padding = new Thickness(8, 5, 8, 5);
+                BtnHorizonCurrentLocation.FontSize = 10.5;
+            }
+
+            if (BtnHorizonLocationFromMainMap != null)
+            {
+                BtnHorizonLocationFromMainMap.MinHeight = 0;
+                BtnHorizonLocationFromMainMap.Padding = new Thickness(8, 5, 8, 5);
+                BtnHorizonLocationFromMainMap.FontSize = 10.5;
+            }
+
+            if (BtnMenuFov15 != null)
+            {
+                BtnMenuFov15.MinHeight = 0;
+                BtnMenuFov15.Padding = new Thickness(9, 4, 9, 4);
+                BtnMenuFov15.FontSize = 10;
+            }
+
+            if (BtnMenuFov35 != null)
+            {
+                BtnMenuFov35.MinHeight = 0;
+                BtnMenuFov35.Padding = new Thickness(9, 4, 9, 4);
+                BtnMenuFov35.FontSize = 10;
+            }
+
+            if (BtnMenuFov50 != null)
+            {
+                BtnMenuFov50.MinHeight = 0;
+                BtnMenuFov50.Padding = new Thickness(9, 4, 9, 4);
+                BtnMenuFov50.FontSize = 10;
+            }
+
+            if (BtnMenuFov90 != null)
+            {
+                BtnMenuFov90.MinHeight = 0;
+                BtnMenuFov90.Padding = new Thickness(9, 4, 9, 4);
+                BtnMenuFov90.FontSize = 10;
+            }
+
+            if (BtnMenuRefreshHorizon != null)
+            {
+                BtnMenuRefreshHorizon.MinHeight = 0;
+                BtnMenuRefreshHorizon.Padding = new Thickness(8, 5, 8, 5);
+                BtnMenuRefreshHorizon.FontSize = 10.5;
+            }
+
+            if (BtnMenuSnapNorth != null)
+            {
+                BtnMenuSnapNorth.MinHeight = 0;
+                BtnMenuSnapNorth.Padding = new Thickness(8, 5, 8, 5);
+                BtnMenuSnapNorth.FontSize = 10.5;
+            }
+
+            if (BtnMenuToggleTheme != null)
+            {
+                BtnMenuToggleTheme.MinHeight = 0;
+                BtnMenuToggleTheme.Padding = new Thickness(8, 5, 8, 5);
+                BtnMenuToggleTheme.FontSize = 10.5;
+            }
         }
     }
 
@@ -482,12 +612,13 @@ public partial class HorizonViewControl : UserControl
             {
                 UpdateFovButtons(fov.Value);
             }
+
             if (azimuth.HasValue && TxtCompassHeading != null)
             {
                 TxtCompassHeading.Text = $"{Math.Round(azimuth.Value)}°";
             }
 
-            object div = Interop.GetDiv(CanvasContainer);
+            var div = Interop.GetDiv(CanvasContainer);
             if (div == null) return;
 
             try
@@ -516,6 +647,7 @@ public partial class HorizonViewControl : UserControl
                     TxtCompassHeading.Text = ViewModel.AzimuthDisplay;
                 }
             }
+
             RenderScene();
         });
     }
@@ -526,6 +658,7 @@ public partial class HorizonViewControl : UserControl
         {
             ViewModel.Azimuth = 0.0;
         }
+
         ResetPitch();
     }
 
@@ -541,7 +674,8 @@ public partial class HorizonViewControl : UserControl
             if (pos != null)
             {
                 ViewModel.SetLocation(pos.Latitude, pos.Longitude, "Current Location", panMap: true);
-                ViewModel.StatusMessage = $"Aim Map & Horizon moved to GPS: {pos.Latitude:F4}°, {pos.Longitude:F4}° (±{pos.AccuracyM:F0}m)";
+                ViewModel.StatusMessage =
+                    $"Aim Map & Horizon moved to GPS: {pos.Latitude:F4}°, {pos.Longitude:F4}° (±{pos.AccuracyM:F0}m)";
             }
             else
             {
@@ -559,7 +693,7 @@ public partial class HorizonViewControl : UserControl
     {
         if (_isInitialized) return;
 
-        object div = Interop.GetDiv(CanvasContainer);
+        var div = Interop.GetDiv(CanvasContainer);
         if (div == null)
         {
             Dispatcher.BeginInvoke(InitializeCanvas);
@@ -578,7 +712,9 @@ public partial class HorizonViewControl : UserControl
                 })($0);
             ", div);
         }
-        catch { }
+        catch
+        {
+        }
 
         _isInitialized = true;
         RenderScene();
@@ -588,18 +724,15 @@ public partial class HorizonViewControl : UserControl
     {
         if (!_isInitialized || ViewModel == null) return;
 
-        object div = Interop.GetDiv(CanvasContainer);
+        var div = Interop.GetDiv(CanvasContainer);
         if (div == null) return;
 
-        string sceneJson = ViewModel.CurrentSceneJson;
+        var sceneJson = ViewModel.CurrentSceneJson;
         if (string.IsNullOrEmpty(sceneJson)) return;
 
         Action<double> onPan = (newAzimuth) =>
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                ViewModel?.SetAzimuthFromView(newAzimuth);
-            });
+            Dispatcher.BeginInvoke(() => { ViewModel?.SetAzimuthFromView(newAzimuth); });
         };
 
         Action<double> onFov = (newFov) =>
@@ -659,7 +792,7 @@ public partial class HorizonViewControl : UserControl
             btn.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
         }
 
-        double fl = MainViewModel.FieldOfViewToFocalLength(fov);
+        var fl = MainViewModel.FieldOfViewToFocalLength(fov);
 
         StyleBtn(BtnFov15, Math.Abs(fl - 15.0) < 2.0);
         StyleBtn(BtnFov35, Math.Abs(fl - 35.0) < 3.0);
@@ -671,7 +804,7 @@ public partial class HorizonViewControl : UserControl
         StyleBtn(BtnMenuFov50, Math.Abs(fl - 50.0) < 4.0);
         StyleBtn(BtnMenuFov90, Math.Abs(fl - 90.0) < 6.0);
 
-        string flFormatted = (Math.Abs(fl - Math.Round(fl)) < 0.05)
+        var flFormatted = (Math.Abs(fl - Math.Round(fl)) < 0.05)
             ? Math.Round(fl).ToString()
             : fl.ToString("0.#");
 
@@ -695,7 +828,7 @@ public partial class HorizonViewControl : UserControl
     {
         if (ViewModel != null)
         {
-            double fov = MainViewModel.FocalLengthToFieldOfView(focalLengthMm);
+            var fov = MainViewModel.FocalLengthToFieldOfView(focalLengthMm);
             ViewModel.FieldOfView = fov;
             UpdateFovButtons(fov);
         }
@@ -717,6 +850,7 @@ public partial class HorizonViewControl : UserControl
         {
             FocalLengthBoxBorder.BorderBrush = ThemeManager.Current.ButtonActiveBorder;
         }
+
         TxtFocalLength?.SelectAll();
     }
 
@@ -726,6 +860,7 @@ public partial class HorizonViewControl : UserControl
         {
             FocalLengthBoxBorder.BorderBrush = ThemeManager.Current.InputBoxBorder;
         }
+
         CommitFocalLengthInput();
     }
 
@@ -743,14 +878,15 @@ public partial class HorizonViewControl : UserControl
         _isEditingFocalLength = false;
         if (TxtFocalLength == null || ViewModel == null) return;
 
-        string text = TxtFocalLength.Text?.Trim() ?? string.Empty;
-        if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double fl)
+        var text = TxtFocalLength.Text?.Trim() ?? string.Empty;
+        if (double.TryParse(text, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var fl)
             || double.TryParse(text, out fl))
         {
             if (fl > 0)
             {
                 fl = Math.Clamp(fl, 5.0, 600.0);
-                double fov = MainViewModel.FocalLengthToFieldOfView(fl);
+                var fov = MainViewModel.FocalLengthToFieldOfView(fl);
                 ViewModel.FieldOfView = fov;
                 UpdateFovButtons(fov);
                 return;
@@ -778,14 +914,15 @@ public partial class HorizonViewControl : UserControl
     {
         if (TxtMenuFocalLength == null || ViewModel == null) return;
 
-        string text = TxtMenuFocalLength.Text?.Trim() ?? string.Empty;
-        if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double fl)
+        var text = TxtMenuFocalLength.Text?.Trim() ?? string.Empty;
+        if (double.TryParse(text, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var fl)
             || double.TryParse(text, out fl))
         {
             if (fl > 0)
             {
                 fl = Math.Clamp(fl, 5.0, 600.0);
-                double fov = MainViewModel.FocalLengthToFieldOfView(fl);
+                var fov = MainViewModel.FocalLengthToFieldOfView(fl);
                 ViewModel.FieldOfView = fov;
                 UpdateFovButtons(fov);
                 return;
@@ -833,6 +970,7 @@ public partial class HorizonViewControl : UserControl
         {
             ViewModel.Azimuth = 0.0;
         }
+
         ResetPitch();
         BtnCloseHorizonMenu_Click(sender, e);
     }
@@ -858,7 +996,8 @@ public partial class HorizonViewControl : UserControl
             if (pos != null)
             {
                 ViewModel.SetLocation(pos.Latitude, pos.Longitude, "Current Location", panMap: true);
-                ViewModel.StatusMessage = $"Aim Map & Horizon moved to GPS: {pos.Latitude:F4}°, {pos.Longitude:F4}° (±{pos.AccuracyM:F0}m)";
+                ViewModel.StatusMessage =
+                    $"Aim Map & Horizon moved to GPS: {pos.Latitude:F4}°, {pos.Longitude:F4}° (±{pos.AccuracyM:F0}m)";
             }
             else
             {
@@ -879,7 +1018,8 @@ public partial class HorizonViewControl : UserControl
         {
             var loc = FullScreenMapControl.Current.GetCurrentTargetLocation();
             ViewModel.SetLocation(loc.Latitude, loc.Longitude, $"Main Map ({loc.Source})", panMap: true);
-            ViewModel.StatusMessage = $"Aim Map & Horizon updated from Main Map ({loc.Source}): {loc.Latitude:F4}°, {loc.Longitude:F4}°";
+            ViewModel.StatusMessage =
+                $"Aim Map & Horizon updated from Main Map ({loc.Source}): {loc.Latitude:F4}°, {loc.Longitude:F4}°";
         }
     }
 }

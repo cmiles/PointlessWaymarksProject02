@@ -25,8 +25,8 @@ public static class TrackParserService
 {
     private const double SemicirclesToDegrees = 180.0 / 2147483648.0;
 
-    private static readonly string[] TrackColors = new[]
-    {
+    private static readonly string[] TrackColors =
+    [
         "#F97316", // Vibrant Orange
         "#0284C7", // Sky Blue
         "#10B981", // Emerald Green
@@ -34,8 +34,8 @@ public static class TrackParserService
         "#EF4444", // Red
         "#F59E0B", // Amber
         "#EC4899", // Pink
-        "#06B6D4"  // Cyan
-    };
+        "#06B6D4" // Cyan
+    ];
 
     public static async Task<TrackFileInfo?> ParseTrackFileAsync(string filePath)
     {
@@ -46,14 +46,14 @@ public static class TrackParserService
             try
             {
                 var fileInfo = new FileInfo(filePath);
-                string ext = fileInfo.Extension.ToLowerInvariant();
-                string id = ComputeFileId(filePath);
-                string color = TrackColors[Math.Abs(id.GetHashCode()) % TrackColors.Length];
+                var ext = fileInfo.Extension.ToLowerInvariant();
+                var id = ComputeFileId(filePath);
+                var color = TrackColors[Math.Abs(id.GetHashCode()) % TrackColors.Length];
 
                 var rawPoints = new List<(double Lat, double Lon, double? Ele, DateTime? Time)>();
                 var waypoints = new List<WaypointInfo>();
                 var routes = new List<RouteInfo>();
-                string trackName = Path.GetFileNameWithoutExtension(filePath);
+                var trackName = Path.GetFileNameWithoutExtension(filePath);
 
                 using (var stream = File.OpenRead(filePath))
                 {
@@ -77,19 +77,19 @@ public static class TrackParserService
 
                 double minLat = double.MaxValue, maxLat = double.MinValue;
                 double minLon = double.MaxValue, maxLon = double.MinValue;
-                double totalDistKm = 0.0;
-                double totalClimbM = 0.0;
-                double totalDescentM = 0.0;
-                double minEleM = double.MaxValue;
-                double maxEleM = double.MinValue;
-                bool hasEle = false;
+                var totalDistKm = 0.0;
+                var totalClimbM = 0.0;
+                var totalDescentM = 0.0;
+                var minEleM = double.MaxValue;
+                var maxEleM = double.MinValue;
+                var hasEle = false;
                 DateTime? startTime = null;
                 DateTime? endTime = null;
 
                 var cumulativeDistances = new double[rawPoints.Count];
-                double runDist = 0.0;
+                var runDist = 0.0;
 
-                for (int i = 0; i < rawPoints.Count; i++)
+                for (var i = 0; i < rawPoints.Count; i++)
                 {
                     var pt = rawPoints[i];
                     if (pt.Lat < minLat) minLat = pt.Lat;
@@ -100,7 +100,7 @@ public static class TrackParserService
                     if (pt.Ele.HasValue)
                     {
                         hasEle = true;
-                        double e = pt.Ele.Value;
+                        var e = pt.Ele.Value;
                         if (e < minEleM) minEleM = e;
                         if (e > maxEleM) maxEleM = e;
                     }
@@ -116,18 +116,20 @@ public static class TrackParserService
                     if (i > 0)
                     {
                         var prev = rawPoints[i - 1];
-                        double d = TrackStorageService.DistanceKm(prev.Lat, prev.Lon, pt.Lat, pt.Lon);
+                        var d = TrackStorageService.DistanceKm(prev.Lat, prev.Lon, pt.Lat, pt.Lon);
                         runDist += d;
 
                         if (pt.Ele.HasValue && prev.Ele.HasValue)
                         {
-                            double dEle = pt.Ele.Value - prev.Ele.Value;
+                            var dEle = pt.Ele.Value - prev.Ele.Value;
                             if (dEle > 0.6) totalClimbM += dEle;
                             else if (dEle < -0.6) totalDescentM += Math.Abs(dEle);
                         }
                     }
+
                     cumulativeDistances[i] = runDist;
                 }
+
                 totalDistKm = runDist;
 
                 // Expand bounds and stats with routes
@@ -137,10 +139,11 @@ public static class TrackParserService
                     {
                         totalDistKm += rte.TotalDistanceKm;
                     }
+
                     foreach (var c in rte.Coordinates)
                     {
-                        double lon = c[0];
-                        double lat = c[1];
+                        var lon = c[0];
+                        var lat = c[1];
                         if (lat < minLat) minLat = lat;
                         if (lat > maxLat) maxLat = lat;
                         if (lon < minLon) minLon = lon;
@@ -165,6 +168,7 @@ public static class TrackParserService
                         if (wpt.ElevationM.Value < minEleM) minEleM = wpt.ElevationM.Value;
                         if (wpt.ElevationM.Value > maxEleM) maxEleM = wpt.ElevationM.Value;
                     }
+
                     if (wpt.TimeUtc.HasValue)
                     {
                         if (!startTime.HasValue || wpt.TimeUtc.Value < startTime.Value)
@@ -176,27 +180,28 @@ public static class TrackParserService
 
                 // Build downsampled elevation profile points [distKm, eleM, lat, lon]
                 var elevationProfile = new List<double[]>();
-                int profileSampleCount = Math.Min(rawPoints.Count, 250);
+                var profileSampleCount = Math.Min(rawPoints.Count, 250);
                 if (profileSampleCount > 1)
                 {
-                    double pStep = (double)(rawPoints.Count - 1) / (profileSampleCount - 1);
-                    for (int k = 0; k < profileSampleCount; k++)
+                    var pStep = (double)(rawPoints.Count - 1) / (profileSampleCount - 1);
+                    for (var k = 0; k < profileSampleCount; k++)
                     {
-                        int pIdx = (int)Math.Round(k * pStep);
+                        var pIdx = (int)Math.Round(k * pStep);
                         if (pIdx >= rawPoints.Count) pIdx = rawPoints.Count - 1;
                         var p = rawPoints[pIdx];
-                        double eleVal = p.Ele ?? 0.0;
+                        var eleVal = p.Ele ?? 0.0;
                         if (!p.Ele.HasValue && !hasEle)
                         {
-                            double? demE = DemService.GetElevation(p.Lat, p.Lon);
+                            var demE = DemService.GetElevation(p.Lat, p.Lon);
                             if (demE.HasValue) eleVal = demE.Value;
                         }
-                        elevationProfile.Add(new[] {
+
+                        elevationProfile.Add([
                             Math.Round(cumulativeDistances[pIdx], 2),
                             Math.Round(eleVal, 1),
                             Math.Round(p.Lat, 6),
                             Math.Round(p.Lon, 6)
-                        });
+                        ]);
                     }
                 }
 
@@ -204,35 +209,44 @@ public static class TrackParserService
                 if (!hasEle && elevationProfile.Count > 1)
                 {
                     double dMin = double.MaxValue, dMax = double.MinValue;
-                    for (int k = 0; k < elevationProfile.Count; k++)
+                    for (var k = 0; k < elevationProfile.Count; k++)
                     {
-                        double e = elevationProfile[k][1];
+                        var e = elevationProfile[k][1];
                         if (e > 0)
                         {
                             if (e < dMin) dMin = e;
                             if (e > dMax) dMax = e;
                             if (k > 0)
                             {
-                                double diff = e - elevationProfile[k - 1][1];
+                                var diff = e - elevationProfile[k - 1][1];
                                 if (diff > 0.6) totalClimbM += diff;
                                 else if (diff < -0.6) totalDescentM += Math.Abs(diff);
                             }
                         }
                     }
+
                     if (dMin < double.MaxValue) minEleM = dMin;
                     if (dMax > double.MinValue) maxEleM = dMax;
                 }
 
                 if (minLat == double.MaxValue)
                 {
-                    minLat = 0; maxLat = 0; minLon = 0; maxLon = 0;
+                    minLat = 0;
+                    maxLat = 0;
+                    minLon = 0;
+                    maxLon = 0;
                 }
-                if (minEleM == double.MaxValue) { minEleM = 0; maxEleM = 0; }
+
+                if (minEleM == double.MaxValue)
+                {
+                    minEleM = 0;
+                    maxEleM = 0;
+                }
 
                 // Decimate coordinates for fast MapLibre streaming (max 500 points per track)
-                var simplified = rawPoints.Count > 0 ? DecimatePoints(rawPoints, maxPoints: 500) : new List<double[]>();
+                List<double[]> simplified = rawPoints.Count > 0 ? DecimatePoints(rawPoints, maxPoints: 500) : [];
 
-                int pointCount = rawPoints.Count;
+                var pointCount = rawPoints.Count;
                 if (pointCount == 0)
                 {
                     pointCount = routes.Sum(r => r.Coordinates.Count) + waypoints.Count;
@@ -296,7 +310,8 @@ public static class TrackParserService
         {
             foreach (var trk in gpxFile.Tracks)
             {
-                if (!string.IsNullOrWhiteSpace(trk.Name) && string.Equals(trackName, Path.GetFileNameWithoutExtension(trackName)))
+                if (!string.IsNullOrWhiteSpace(trk.Name) &&
+                    string.Equals(trackName, Path.GetFileNameWithoutExtension(trackName)))
                 {
                     trackName = trk.Name.Trim();
                 }
@@ -321,38 +336,41 @@ public static class TrackParserService
         // 2. Routes (<rte>)
         if (gpxFile.Routes != null)
         {
-            int routeIdx = 1;
+            var routeIdx = 1;
             foreach (var rte in gpxFile.Routes)
             {
                 if (rte.Waypoints == null || rte.Waypoints.Count == 0) continue;
 
-                string rName = !string.IsNullOrWhiteSpace(rte.Name) ? rte.Name.Trim() : $"Route {routeIdx}";
-                string rDesc = !string.IsNullOrWhiteSpace(rte.Description) ? rte.Description.Trim() : (rte.Comment?.Trim() ?? string.Empty);
-                string rId = $"rte_{routeIdx}_{Guid.NewGuid():N}";
+                var rName = !string.IsNullOrWhiteSpace(rte.Name) ? rte.Name.Trim() : $"Route {routeIdx}";
+                var rDesc = !string.IsNullOrWhiteSpace(rte.Description)
+                    ? rte.Description.Trim()
+                    : (rte.Comment?.Trim() ?? string.Empty);
+                var rId = $"rte_{routeIdx}_{Guid.NewGuid():N}";
 
                 var routeCoords = new List<double[]>();
-                double rDistKm = 0.0;
+                var rDistKm = 0.0;
                 double? prevLat = null;
                 double? prevLon = null;
 
                 foreach (var wpt in rte.Waypoints)
                 {
-                    double lat = wpt.Latitude.Value;
-                    double lon = wpt.Longitude.Value;
-                    double ele = wpt.ElevationInMeters ?? 0.0;
+                    var lat = wpt.Latitude.Value;
+                    var lon = wpt.Longitude.Value;
+                    var ele = wpt.ElevationInMeters ?? 0.0;
 
                     if (prevLat.HasValue && prevLon.HasValue)
                     {
                         rDistKm += TrackStorageService.DistanceKm(prevLat.Value, prevLon.Value, lat, lon);
                     }
+
                     prevLat = lat;
                     prevLon = lon;
 
-                    routeCoords.Add(new[] {
+                    routeCoords.Add([
                         Math.Round(lon, 6),
                         Math.Round(lat, 6),
                         Math.Round(ele, 1)
-                    });
+                    ]);
                 }
 
                 routes.Add(new RouteInfo
@@ -371,13 +389,13 @@ public static class TrackParserService
         // 3. Top-level Waypoints (<wpt>)
         if (gpxFile.Waypoints != null)
         {
-            int wptIdx = 1;
+            var wptIdx = 1;
             foreach (var wpt in gpxFile.Waypoints)
             {
-                string wName = !string.IsNullOrWhiteSpace(wpt.Name) ? wpt.Name.Trim() : $"Waypoint {wptIdx}";
-                string wDesc = !string.IsNullOrWhiteSpace(wpt.Description) ? wpt.Description.Trim() : string.Empty;
-                string wCmt = !string.IsNullOrWhiteSpace(wpt.Comment) ? wpt.Comment.Trim() : string.Empty;
-                string wSym = !string.IsNullOrWhiteSpace(wpt.SymbolText) ? wpt.SymbolText.Trim() : string.Empty;
+                var wName = !string.IsNullOrWhiteSpace(wpt.Name) ? wpt.Name.Trim() : $"Waypoint {wptIdx}";
+                var wDesc = !string.IsNullOrWhiteSpace(wpt.Description) ? wpt.Description.Trim() : string.Empty;
+                var wCmt = !string.IsNullOrWhiteSpace(wpt.Comment) ? wpt.Comment.Trim() : string.Empty;
+                var wSym = !string.IsNullOrWhiteSpace(wpt.SymbolText) ? wpt.SymbolText.Trim() : string.Empty;
 
                 waypoints.Add(new WaypointInfo
                 {
@@ -397,7 +415,8 @@ public static class TrackParserService
         }
     }
 
-    private static void ParseTcx(Stream stream, ref string trackName, List<(double Lat, double Lon, double? Ele, DateTime? Time)> points)
+    private static void ParseTcx(Stream stream, ref string trackName,
+        List<(double Lat, double Lon, double? Ele, DateTime? Time)> points)
     {
         var xdoc = XDocument.Load(stream);
         var trackpoints = xdoc.Descendants().Where(e => e.Name.LocalName == "Trackpoint");
@@ -411,22 +430,24 @@ public static class TrackParserService
             var lonEl = pos.Elements().FirstOrDefault(e => e.Name.LocalName == "LongitudeDegrees");
             if (latEl == null || lonEl == null) continue;
 
-            if (!double.TryParse(latEl.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lat) ||
-                !double.TryParse(lonEl.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double lon))
+            if (!double.TryParse(latEl.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) ||
+                !double.TryParse(lonEl.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon))
             {
                 continue;
             }
 
             double? ele = null;
             var altEl = tp.Elements().FirstOrDefault(e => e.Name.LocalName == "AltitudeMeters");
-            if (altEl != null && double.TryParse(altEl.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double a))
+            if (altEl != null &&
+                double.TryParse(altEl.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var a))
             {
                 ele = a;
             }
 
             DateTime? time = null;
             var timeEl = tp.Elements().FirstOrDefault(e => e.Name.LocalName == "Time");
-            if (timeEl != null && DateTime.TryParse(timeEl.Value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out DateTime t))
+            if (timeEl != null && DateTime.TryParse(timeEl.Value, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal, out var t))
             {
                 time = t;
             }
@@ -441,7 +462,8 @@ public static class TrackParserService
         }
     }
 
-    private static void ParseFit(Stream stream, ref string trackName, List<(double Lat, double Lon, double? Ele, DateTime? Time)> points)
+    private static void ParseFit(Stream stream, ref string trackName,
+        List<(double Lat, double Lon, double? Ele, DateTime? Time)> points)
     {
         var decode = new Decode();
         var broadcaster = new MesgBroadcaster();
@@ -462,8 +484,8 @@ public static class TrackParserService
         broadcaster.RecordMesgEvent += (sender, e) =>
         {
             var rec = new RecordMesg(new Mesg(e.mesg));
-            int? latSemi = rec.GetPositionLat();
-            int? lonSemi = rec.GetPositionLong();
+            var latSemi = rec.GetPositionLat();
+            var lonSemi = rec.GetPositionLong();
 
             if (!latSemi.HasValue || !lonSemi.HasValue ||
                 latSemi.Value == 0x7FFFFFFF || lonSemi.Value == 0x7FFFFFFF)
@@ -471,13 +493,13 @@ public static class TrackParserService
                 return;
             }
 
-            double lat = latSemi.Value * SemicirclesToDegrees;
-            double lon = lonSemi.Value * SemicirclesToDegrees;
+            var lat = latSemi.Value * SemicirclesToDegrees;
+            var lon = lonSemi.Value * SemicirclesToDegrees;
 
             if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
 
-            DateTime? time = rec.GetTimestamp()?.GetDateTime();
-            float? alt = rec.GetAltitude();
+            var time = rec.GetTimestamp()?.GetDateTime();
+            var alt = rec.GetAltitude();
 
             points.Add((lat, lon, alt.HasValue ? (double)alt.Value : null, time));
         };
@@ -490,42 +512,45 @@ public static class TrackParserService
         }
     }
 
-    private static List<double[]> DecimatePoints(List<(double Lat, double Lon, double? Ele, DateTime? Time)> raw, int maxPoints)
+    private static List<double[]> DecimatePoints(List<(double Lat, double Lon, double? Ele, DateTime? Time)> raw,
+        int maxPoints)
     {
         var result = new List<double[]>();
         if (raw.Count <= maxPoints)
         {
             foreach (var p in raw)
             {
-                result.Add(new[] {
+                result.Add([
                     Math.Round(p.Lon, 6),
                     Math.Round(p.Lat, 6),
                     p.Ele.HasValue ? Math.Round(p.Ele.Value, 1) : 0.0
-                });
+                ]);
             }
+
             return result;
         }
 
         // Decimate keeping first and last points
-        double step = (double)(raw.Count - 1) / (maxPoints - 1);
-        for (int i = 0; i < maxPoints; i++)
+        var step = (double)(raw.Count - 1) / (maxPoints - 1);
+        for (var i = 0; i < maxPoints; i++)
         {
-            int idx = (int)Math.Round(i * step);
+            var idx = (int)Math.Round(i * step);
             if (idx >= raw.Count) idx = raw.Count - 1;
             var p = raw[idx];
-            result.Add(new[] {
+            result.Add([
                 Math.Round(p.Lon, 6),
                 Math.Round(p.Lat, 6),
                 p.Ele.HasValue ? Math.Round(p.Ele.Value, 1) : 0.0
-            });
+            ]);
         }
+
         return result;
     }
 
     public static string ComputeFileId(string filePath)
     {
         using var md5 = MD5.Create();
-        byte[] hash = md5.ComputeHash(Encoding.UTF8.GetBytes(filePath.ToLowerInvariant()));
+        var hash = md5.ComputeHash(Encoding.UTF8.GetBytes(filePath.ToLowerInvariant()));
         return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant().Substring(0, 16);
     }
 
@@ -535,18 +560,15 @@ public static class TrackParserService
     }
 
     /// <summary>
-    /// Exports a recorded track into standard GPX 1.1 format XML in the designated folder.
-    /// </summary>
-    /// <summary>
     /// Sanitizes a string for use as a cross-platform filename across Windows, Android FAT/exFAT, and Linux.
     /// Replaces colons, slashes, wildcards, and invalid filesystem characters.
     /// </summary>
     public static string SanitizeFilename(string? name, string fallback = "Track")
     {
         if (string.IsNullOrWhiteSpace(name)) return fallback;
-        char[] invalidChars = new[] { ':', '*', '?', '"', '<', '>', '|', '/', '\\' };
+        var invalidChars = new[] { ':', '*', '?', '"', '<', '>', '|', '/', '\\' };
         var sb = new StringBuilder();
-        foreach (char c in name.Trim())
+        foreach (var c in name.Trim())
         {
             if (invalidChars.Contains(c) || char.IsControl(c) || Path.GetInvalidFileNameChars().Contains(c))
             {
@@ -557,7 +579,8 @@ public static class TrackParserService
                 sb.Append(c);
             }
         }
-        string result = sb.ToString().Trim(' ', '.', '_');
+
+        var result = sb.ToString().Trim(' ', '.', '_');
         return string.IsNullOrWhiteSpace(result) ? fallback : result;
     }
 
@@ -570,13 +593,14 @@ public static class TrackParserService
                 Directory.CreateDirectory(destinationFolder);
             }
 
-            string cleanName = SanitizeFilename(track.Name, "Track");
-            string fileName = $"{cleanName}_{track.StartTime:yyyyMMdd_HHmmss}.gpx";
-            string fullPath = Path.Combine(destinationFolder, fileName);
+            var cleanName = SanitizeFilename(track.Name, "Track");
+            var fileName = $"{cleanName}_{track.StartTime:yyyyMMdd_HHmmss}.gpx";
+            var fullPath = Path.Combine(destinationFolder, fileName);
 
             var sb = new StringBuilder();
             sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-            sb.AppendLine("<gpx version=\"1.1\" creator=\"PointedHorizons\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd\">");
+            sb.AppendLine(
+                "<gpx version=\"1.1\" creator=\"PointedHorizons\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd\">");
             sb.AppendLine("  <metadata>");
             sb.AppendLine($"    <name>{System.Security.SecurityElement.Escape(track.Name)}</name>");
             sb.AppendLine($"    <time>{track.StartTime:yyyy-MM-ddTHH:mm:ssZ}</time>");
@@ -587,11 +611,13 @@ public static class TrackParserService
 
             foreach (var pt in track.Points)
             {
-                sb.Append($"      <trkpt lat=\"{pt.Lat.ToString("F6", CultureInfo.InvariantCulture)}\" lon=\"{pt.Lon.ToString("F6", CultureInfo.InvariantCulture)}\">");
+                sb.Append(
+                    $"      <trkpt lat=\"{pt.Lat.ToString("F6", CultureInfo.InvariantCulture)}\" lon=\"{pt.Lon.ToString("F6", CultureInfo.InvariantCulture)}\">");
                 if (pt.Ele.HasValue)
                 {
                     sb.Append($"<ele>{pt.Ele.Value.ToString("F1", CultureInfo.InvariantCulture)}</ele>");
                 }
+
                 sb.Append($"<time>{pt.Time:yyyy-MM-ddTHH:mm:ssZ}</time>");
                 sb.AppendLine("</trkpt>");
             }
@@ -606,10 +632,109 @@ public static class TrackParserService
     }
 
     /// <summary>
+    /// Creates a TrackFileInfo representation directly from an in-memory RecordedTrack.
+    /// Used for immediate map display and in browser environments where file export is unsupported.
+    /// </summary>
+    public static TrackFileInfo CreateTrackFileInfoFromRecordedTrack(RecordedTrack track)
+    {
+        var rawPoints = track.Points.Select(p => (p.Lat, p.Lon, p.Ele, (DateTime?)p.Time)).ToList();
+        var simplified = rawPoints.Count > 0 ? DecimatePoints(rawPoints, maxPoints: 500) : [];
+        var cumulativeDistances = new double[rawPoints.Count];
+        var runDist = 0.0;
+        var totalClimbM = 0.0;
+        var totalDescentM = 0.0;
+        var minLat = double.MaxValue;
+        var maxLat = double.MinValue;
+        var minLon = double.MaxValue;
+        var maxLon = double.MinValue;
+        var minEleM = double.MaxValue;
+        var maxEleM = double.MinValue;
+
+        for (var i = 0; i < rawPoints.Count; i++)
+        {
+            var pt = rawPoints[i];
+            if (pt.Lat < minLat) minLat = pt.Lat;
+            if (pt.Lat > maxLat) maxLat = pt.Lat;
+            if (pt.Lon < minLon) minLon = pt.Lon;
+            if (pt.Lon > maxLon) maxLon = pt.Lon;
+
+            if (pt.Ele.HasValue)
+            {
+                var ele = pt.Ele.Value;
+                if (ele < minEleM) minEleM = ele;
+                if (ele > maxEleM) maxEleM = ele;
+            }
+
+            if (i > 0)
+            {
+                var prev = rawPoints[i - 1];
+                var d = TrackStorageService.DistanceKm(prev.Lat, prev.Lon, pt.Lat, pt.Lon);
+                runDist += d;
+
+                if (pt.Ele.HasValue && prev.Ele.HasValue)
+                {
+                    var dEle = pt.Ele.Value - prev.Ele.Value;
+                    if (dEle > 0.6) totalClimbM += dEle;
+                    else if (dEle < -0.6) totalDescentM += Math.Abs(dEle);
+                }
+            }
+
+            cumulativeDistances[i] = runDist;
+        }
+
+        var elevationProfile = new List<double[]>();
+        var profileSampleCount = Math.Min(rawPoints.Count, 250);
+        if (profileSampleCount > 1)
+        {
+            var pStep = (double)(rawPoints.Count - 1) / (profileSampleCount - 1);
+            for (var k = 0; k < profileSampleCount; k++)
+            {
+                var pIdx = (int)Math.Round(k * pStep);
+                if (pIdx >= rawPoints.Count) pIdx = rawPoints.Count - 1;
+                var p = rawPoints[pIdx];
+                elevationProfile.Add([
+                    Math.Round(cumulativeDistances[pIdx], 2),
+                    p.Ele.HasValue ? Math.Round(p.Ele.Value, 1) : 0.0,
+                    Math.Round(p.Lat, 6),
+                    Math.Round(p.Lon, 6)
+                ]);
+            }
+        }
+
+        var cleanName = SanitizeFilename(track.Name, "Track");
+        var fileName = $"{cleanName}_{track.StartTime:yyyyMMdd_HHmmss}.gpx";
+
+        return new TrackFileInfo
+        {
+            Id = track.Id,
+            FileName = fileName,
+            TrackName = string.IsNullOrWhiteSpace(track.Name) ? fileName : track.Name,
+            FileFormat = "GPX",
+            PointCount = rawPoints.Count,
+            TotalDistanceKm = runDist,
+            TotalClimbM = totalClimbM,
+            TotalDescentM = totalDescentM,
+            MinElevationM = minEleM < double.MaxValue ? minEleM : 0,
+            MaxElevationM = maxEleM > double.MinValue ? maxEleM : 0,
+            MinLat = minLat < double.MaxValue ? minLat : 0,
+            MaxLat = maxLat > double.MinValue ? maxLat : 0,
+            MinLon = minLon < double.MaxValue ? minLon : 0,
+            MaxLon = maxLon > double.MinValue ? maxLon : 0,
+            StartTimeUtc = track.StartTime,
+            EndTimeUtc = track.EndTime,
+            DisplayColor = "#3B82F6",
+            IsVisibleOnMap = true,
+            SimplifiedCoordinates = simplified,
+            ElevationProfile = elevationProfile
+        };
+    }
+
+    /// <summary>
     /// Exports a drawn route of [lon, lat] coordinates into standard GPX 1.1 format XML in the designated folder.
     /// Embeds local DEM elevation for each point if available in memory.
     /// </summary>
-    public static async Task<string> ExportDrawnRouteToGpxAsync(string routeName, List<double[]> coordinates, string destinationFolder)
+    public static async Task<string> ExportDrawnRouteToGpxAsync(string routeName, List<double[]> coordinates,
+        string destinationFolder)
     {
         return await Task.Run(() =>
         {
@@ -618,35 +743,39 @@ public static class TrackParserService
                 Directory.CreateDirectory(destinationFolder);
             }
 
-            string cleanName = SanitizeFilename(routeName, "Route");
-            DateTime now = DateTime.UtcNow;
-            string fileName = $"{cleanName}_{now:yyyyMMdd_HHmmss}.gpx";
-            string fullPath = Path.Combine(destinationFolder, fileName);
+            var cleanName = SanitizeFilename(routeName, "Route");
+            var displayName = string.IsNullOrWhiteSpace(routeName) ? cleanName : routeName;
+            var now = DateTime.UtcNow;
+            var fileName = $"{cleanName}_{now:yyyyMMdd_HHmmss}.gpx";
+            var fullPath = Path.Combine(destinationFolder, fileName);
 
             var sb = new StringBuilder();
             sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-            sb.AppendLine("<gpx version=\"1.1\" creator=\"PointedHorizons\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd\">");
+            sb.AppendLine(
+                "<gpx version=\"1.1\" creator=\"PointedHorizons\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd\">");
             sb.AppendLine("  <metadata>");
-            sb.AppendLine($"    <name>{System.Security.SecurityElement.Escape(routeName ?? cleanName)}</name>");
+            sb.AppendLine($"    <name>{System.Security.SecurityElement.Escape(displayName)}</name>");
             sb.AppendLine($"    <time>{now:yyyy-MM-ddTHH:mm:ssZ}</time>");
             sb.AppendLine("  </metadata>");
             sb.AppendLine("  <trk>");
-            sb.AppendLine($"    <name>{System.Security.SecurityElement.Escape(routeName ?? cleanName)}</name>");
+            sb.AppendLine($"    <name>{System.Security.SecurityElement.Escape(displayName)}</name>");
             sb.AppendLine("    <trkseg>");
 
             foreach (var pt in coordinates)
             {
                 if (pt == null || pt.Length < 2) continue;
-                double lon = pt[0];
-                double lat = pt[1];
-                sb.Append($"      <trkpt lat=\"{lat.ToString("F6", CultureInfo.InvariantCulture)}\" lon=\"{lon.ToString("F6", CultureInfo.InvariantCulture)}\">");
+                var lon = pt[0];
+                var lat = pt[1];
+                sb.Append(
+                    $"      <trkpt lat=\"{lat.ToString("F6", CultureInfo.InvariantCulture)}\" lon=\"{lon.ToString("F6", CultureInfo.InvariantCulture)}\">");
 
                 // Embed route elevation: prefer point coordinate elevation (from BRouter), fallback to DEM
-                double? elev = (pt.Length > 2 && pt[2] > 0) ? pt[2] : DemService.GetElevation(lat, lon);
+                var elev = (pt.Length > 2 && pt[2] > 0) ? pt[2] : DemService.GetElevation(lat, lon);
                 if (elev.HasValue)
                 {
                     sb.Append($"<ele>{elev.Value.ToString("F1", CultureInfo.InvariantCulture)}</ele>");
                 }
+
                 sb.AppendLine("</trkpt>");
             }
 
@@ -664,7 +793,8 @@ public static class TrackParserService
     /// If the file does not exist, a new standard GPX 1.1 file is created.
     /// If it already exists, the waypoint is added and all existing waypoints are preserved.
     /// </summary>
-    public static async Task<string> AppendWaypointToGpxAsync(string waypointName, double lat, double lon, double? ele, string destinationFolder, string? description = null)
+    public static async Task<string> AppendWaypointToGpxAsync(string waypointName, double lat, double lon, double? ele,
+        string destinationFolder, string? description = null)
     {
         return await Task.Run(() =>
         {
@@ -673,12 +803,12 @@ public static class TrackParserService
                 Directory.CreateDirectory(destinationFolder);
             }
 
-            string fullPath = Path.Combine(destinationFolder, "waypoints.gpx");
-            DateTime now = DateTime.UtcNow;
+            var fullPath = Path.Combine(destinationFolder, "waypoints.gpx");
+            var now = DateTime.UtcNow;
 
             XNamespace ns = "http://www.topografix.com/GPX/1/1";
 
-            XElement newWpt = new XElement(ns + "wpt",
+            var newWpt = new XElement(ns + "wpt",
                 new XAttribute("lat", lat.ToString("F6", CultureInfo.InvariantCulture)),
                 new XAttribute("lon", lon.ToString("F6", CultureInfo.InvariantCulture))
             );
@@ -694,6 +824,7 @@ public static class TrackParserService
             {
                 newWpt.Add(new XElement(ns + "desc", description.Trim()));
             }
+
             newWpt.Add(new XElement(ns + "sym", "Waypoint"));
 
             if (File.Exists(fullPath))
@@ -704,7 +835,7 @@ public static class TrackParserService
                     var root = doc.Root;
                     if (root != null)
                     {
-                        XNamespace rootNs = root.Name.Namespace;
+                        var rootNs = root.Name.Namespace;
                         if (rootNs != ns && !string.IsNullOrEmpty(rootNs.NamespaceName))
                         {
                             ns = rootNs;
@@ -732,7 +863,8 @@ public static class TrackParserService
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[TrackParserService] Append to existing waypoints.gpx failed: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[TrackParserService] Append to existing waypoints.gpx failed: {ex.Message}");
                 }
             }
 
@@ -743,7 +875,8 @@ public static class TrackParserService
                     new XAttribute("version", "1.1"),
                     new XAttribute("creator", "PointedHorizons"),
                     new XAttribute(XNamespace.Xmlns + "xsi", "http://www.w3.org/2001/XMLSchema-instance"),
-                    new XAttribute(XNamespace.Get("http://www.w3.org/2001/XMLSchema-instance") + "schemaLocation", "http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd"),
+                    new XAttribute(XNamespace.Get("http://www.w3.org/2001/XMLSchema-instance") + "schemaLocation",
+                        "http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd"),
                     new XElement(ns + "metadata",
                         new XElement(ns + "name", "PointedHorizons Waypoints"),
                         new XElement(ns + "time", now.ToString("yyyy-MM-ddTHH:mm:ssZ"))
@@ -766,7 +899,7 @@ public static class TrackParserService
         {
             try
             {
-                string fullPath = Path.Combine(destinationFolder, "waypoints.gpx");
+                var fullPath = Path.Combine(destinationFolder, "waypoints.gpx");
                 if (!File.Exists(fullPath)) return 0;
 
                 var doc = XDocument.Load(fullPath);
@@ -805,21 +938,24 @@ public static class TrackParserService
                 var root = doc.Root;
                 if (root == null) return false;
 
-                XNamespace ns = root.Name.Namespace;
+                var ns = root.Name.Namespace;
                 var wptList = doc.Descendants().Where(e => e.Name.LocalName == "wpt").ToList();
                 if (wptList.Count == 0) return false;
 
                 // 1. Match by original coordinates if available
-                XElement? target = wptList.FirstOrDefault(w =>
+                var target = wptList.FirstOrDefault(w =>
                 {
                     var latAttr = w.Attribute("lat");
                     var lonAttr = w.Attribute("lon");
                     if (latAttr == null || lonAttr == null) return false;
-                    if (double.TryParse(latAttr.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double wLat) &&
-                        double.TryParse(lonAttr.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double wLon))
+                    if (double.TryParse(latAttr.Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                            out var wLat) &&
+                        double.TryParse(lonAttr.Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                            out var wLon))
                     {
                         return Math.Abs(wLat - origLat) < 0.0001 && Math.Abs(wLon - origLon) < 0.0001;
                     }
+
                     return false;
                 });
 
@@ -827,9 +963,9 @@ public static class TrackParserService
                 if (target == null && waypointId.StartsWith("wpt_"))
                 {
                     var parts = waypointId.Split('_');
-                    if (parts.Length >= 2 && int.TryParse(parts[1], out int idx1Based))
+                    if (parts.Length >= 2 && int.TryParse(parts[1], out var idx1Based))
                     {
-                        int idx0 = idx1Based - 1;
+                        var idx0 = idx1Based - 1;
                         if (idx0 >= 0 && idx0 < wptList.Count)
                         {
                             target = wptList[idx0];
@@ -899,7 +1035,8 @@ public static class TrackParserService
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[TrackParserService] UpdateWaypointInGpxAsync error: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine(
+                    $"[TrackParserService] UpdateWaypointInGpxAsync error: {ex.Message}");
                 return false;
             }
         });
@@ -918,36 +1055,45 @@ public static class TrackParserService
         lon = 0;
         if (string.IsNullOrWhiteSpace(input)) return false;
 
-        string s = input.Trim();
+        var s = input.Trim();
 
         // 1. Check for cardinal directions N/S/E/W
-        bool hasCardinal = Regex.IsMatch(s, @"[NSEWnsew]");
+        var hasCardinal = Regex.IsMatch(s, @"[NSEWnsew]");
         if (hasCardinal)
         {
-            var match = Regex.Match(s, @"(?i)^\s*([NS])?\s*(\d+(?:\.\d+)?)\s*(?:[°\s]|deg)?\s*(?:(\d+(?:\.\d+)?)\s*['′\s]?)?\s*(?:(\d+(?:\.\d+)?)\s*[""″\s]?)?\s*([NS])?[\s,;/–—\-]+([EW])?\s*(\d+(?:\.\d+)?)\s*(?:[°\s]|deg)?\s*(?:(\d+(?:\.\d+)?)\s*['′\s]?)?\s*(?:(\d+(?:\.\d+)?)\s*[""″\s]?)?\s*([EW])?\s*$");
+            var match = Regex.Match(s,
+                @"(?i)^\s*([NS])?\s*(\d+(?:\.\d+)?)\s*(?:[°\s]|deg)?\s*(?:(\d+(?:\.\d+)?)\s*['′\s]?)?\s*(?:(\d+(?:\.\d+)?)\s*[""″\s]?)?\s*([NS])?[\s,;/–—\-]+([EW])?\s*(\d+(?:\.\d+)?)\s*(?:[°\s]|deg)?\s*(?:(\d+(?:\.\d+)?)\s*['′\s]?)?\s*(?:(\d+(?:\.\d+)?)\s*[""″\s]?)?\s*([EW])?\s*$");
             if (match.Success)
             {
-                string ns1 = match.Groups[1].Value.ToUpperInvariant();
-                double latDeg = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
-                double latMin = match.Groups[3].Success && !string.IsNullOrWhiteSpace(match.Groups[3].Value) ? double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : 0;
-                double latSec = match.Groups[4].Success && !string.IsNullOrWhiteSpace(match.Groups[4].Value) ? double.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) : 0;
-                string ns2 = match.Groups[5].Value.ToUpperInvariant();
+                var ns1 = match.Groups[1].Value.ToUpperInvariant();
+                var latDeg = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+                var latMin = match.Groups[3].Success && !string.IsNullOrWhiteSpace(match.Groups[3].Value)
+                    ? double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture)
+                    : 0;
+                var latSec = match.Groups[4].Success && !string.IsNullOrWhiteSpace(match.Groups[4].Value)
+                    ? double.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture)
+                    : 0;
+                var ns2 = match.Groups[5].Value.ToUpperInvariant();
 
-                string ew1 = match.Groups[6].Value.ToUpperInvariant();
-                double lonDeg = double.Parse(match.Groups[7].Value, CultureInfo.InvariantCulture);
-                double lonMin = match.Groups[8].Success && !string.IsNullOrWhiteSpace(match.Groups[8].Value) ? double.Parse(match.Groups[8].Value, CultureInfo.InvariantCulture) : 0;
-                double lonSec = match.Groups[9].Success && !string.IsNullOrWhiteSpace(match.Groups[9].Value) ? double.Parse(match.Groups[9].Value, CultureInfo.InvariantCulture) : 0;
-                string ew2 = match.Groups[10].Value.ToUpperInvariant();
+                var ew1 = match.Groups[6].Value.ToUpperInvariant();
+                var lonDeg = double.Parse(match.Groups[7].Value, CultureInfo.InvariantCulture);
+                var lonMin = match.Groups[8].Success && !string.IsNullOrWhiteSpace(match.Groups[8].Value)
+                    ? double.Parse(match.Groups[8].Value, CultureInfo.InvariantCulture)
+                    : 0;
+                var lonSec = match.Groups[9].Success && !string.IsNullOrWhiteSpace(match.Groups[9].Value)
+                    ? double.Parse(match.Groups[9].Value, CultureInfo.InvariantCulture)
+                    : 0;
+                var ew2 = match.Groups[10].Value.ToUpperInvariant();
 
                 lat = latDeg + (latMin / 60.0) + (latSec / 3600.0);
-                string ns = !string.IsNullOrEmpty(ns1) ? ns1 : ns2;
+                var ns = !string.IsNullOrEmpty(ns1) ? ns1 : ns2;
                 if (ns == "S") lat = -lat;
 
                 lon = lonDeg + (lonMin / 60.0) + (lonSec / 3600.0);
-                string ew = !string.IsNullOrEmpty(ew1) ? ew1 : ew2;
+                var ew = !string.IsNullOrEmpty(ew1) ? ew1 : ew2;
                 if (ew == "W") lon = -lon;
 
-                if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)
+                if (lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
                 {
                     return true;
                 }
@@ -956,16 +1102,18 @@ public static class TrackParserService
 
         // 2. Decimal degrees parsing
         // Replace degree symbols and brackets
-        string cleaned = Regex.Replace(s, @"[°\(\)\[\]]", " ").Trim();
+        var cleaned = Regex.Replace(s, @"[°\(\)\[\]]", " ").Trim();
 
         // Extract numbers with optional sign
         var matches = Regex.Matches(cleaned, @"[+-]?\d+(?:\.\d+)?");
         if (matches.Count == 2)
         {
-            if (double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedLat) &&
-                double.TryParse(matches[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedLon))
+            if (double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out var parsedLat) &&
+                double.TryParse(matches[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out var parsedLon))
             {
-                if (parsedLat >= -90 && parsedLat <= 90 && parsedLon >= -180 && parsedLon <= 180)
+                if (parsedLat is >= -90 and <= 90 && parsedLon is >= -180 and <= 180)
                 {
                     lat = parsedLat;
                     lon = parsedLon;
@@ -976,14 +1124,14 @@ public static class TrackParserService
         else if (matches.Count == 4)
         {
             // Degrees & decimal minutes: D1 M1 D2 M2
-            if (double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d1) &&
-                double.TryParse(matches[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double m1) &&
-                double.TryParse(matches[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d2) &&
-                double.TryParse(matches[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double m2))
+            if (double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d1) &&
+                double.TryParse(matches[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var m1) &&
+                double.TryParse(matches[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d2) &&
+                double.TryParse(matches[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var m2))
             {
                 lat = d1 >= 0 ? d1 + (m1 / 60.0) : d1 - (m1 / 60.0);
                 lon = d2 >= 0 ? d2 + (m2 / 60.0) : d2 - (m2 / 60.0);
-                if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)
+                if (lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
                 {
                     return true;
                 }
@@ -992,16 +1140,16 @@ public static class TrackParserService
         else if (matches.Count == 6)
         {
             // DMS: D1 M1 S1 D2 M2 S2
-            if (double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d1) &&
-                double.TryParse(matches[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double m1) &&
-                double.TryParse(matches[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double s1) &&
-                double.TryParse(matches[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d2) &&
-                double.TryParse(matches[4].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double m2) &&
-                double.TryParse(matches[5].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double s2))
+            if (double.TryParse(matches[0].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d1) &&
+                double.TryParse(matches[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var m1) &&
+                double.TryParse(matches[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var s1) &&
+                double.TryParse(matches[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d2) &&
+                double.TryParse(matches[4].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var m2) &&
+                double.TryParse(matches[5].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var s2))
             {
                 lat = d1 >= 0 ? d1 + (m1 / 60.0) + (s1 / 3600.0) : d1 - (m1 / 60.0) - (s1 / 3600.0);
                 lon = d2 >= 0 ? d2 + (m2 / 60.0) + (s2 / 3600.0) : d2 - (m2 / 60.0) - (s2 / 3600.0);
-                if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)
+                if (lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
                 {
                     return true;
                 }

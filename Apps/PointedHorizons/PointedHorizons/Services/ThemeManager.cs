@@ -35,7 +35,7 @@ public sealed class ThemeManager : INotifyPropertyChanged
         {
             object? savedObj = OpenSilver.Interop.ExecuteJavaScript(
                 "localStorage.getItem('pointedhorizons_theme_mode') || 'System'");
-            string saved = savedObj?.ToString() ?? "System";
+            var saved = savedObj?.ToString() ?? "System";
             if (Enum.TryParse<AppThemeMode>(saved, out var savedMode))
             {
                 _mode = savedMode;
@@ -81,7 +81,7 @@ public sealed class ThemeManager : INotifyPropertyChanged
         {
             Action<object> callback = (res) =>
             {
-                bool isDark = res is bool rb ? rb : (bool.TryParse(res?.ToString(), out var p) && p);
+                var isDark = res is bool rb ? rb : (bool.TryParse(res?.ToString(), out var p) && p);
                 if (!isDark && int.TryParse(res?.ToString(), out var ri)) isDark = (ri != 0);
 
                 Deployment.Current?.Dispatcher?.BeginInvoke(() =>
@@ -263,8 +263,8 @@ public sealed class ThemeManager : INotifyPropertyChanged
 
         try
         {
-            string hostBg = IsDark ? "#070A10" : "#F1F5F9";
-            string themeClass = IsDark ? "dark-theme" : "light-theme";
+            var hostBg = IsDark ? "#070A10" : "#F1F5F9";
+            var themeClass = IsDark ? "dark-theme" : "light-theme";
             OpenSilver.Interop.ExecuteJavaScriptVoid($@"
                 if (document && document.body) {{
                     document.body.style.backgroundColor = '{hostBg}';

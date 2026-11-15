@@ -48,11 +48,11 @@ public static class LocalTileServer
             if (OperatingSystem.IsBrowser()) return;
 
             int[] portsToTry = [18234, 18235, 18236, 18237, 0];
-            foreach (int port in portsToTry)
+            foreach (var port in portsToTry)
             {
                 try
                 {
-                    int chosenPort = port == 0 ? GetAvailablePort() : port;
+                    var chosenPort = port == 0 ? GetAvailablePort() : port;
                     var listener = new HttpListener();
                     listener.Prefixes.Add($"http://127.0.0.1:{chosenPort}/");
                     listener.Prefixes.Add($"http://localhost:{chosenPort}/");
@@ -104,7 +104,7 @@ public static class LocalTileServer
         {
             using var tcp = new TcpListener(IPAddress.Loopback, 0);
             tcp.Start();
-            int port = ((IPEndPoint)tcp.LocalEndpoint).Port;
+            var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
             tcp.Stop();
             return port;
         }
@@ -159,15 +159,15 @@ public static class LocalTileServer
                 return;
             }
 
-            string path = req.Url?.AbsolutePath ?? "";
+            var path = req.Url?.AbsolutePath ?? "";
 
             // Handle PMTiles and Style JSON requests: /pmtiles/{fileName} or /styles/{fileName}
             if (path.StartsWith("/pmtiles/", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("/styles/", StringComparison.OrdinalIgnoreCase))
             {
-                string prefix = path.StartsWith("/pmtiles/", StringComparison.OrdinalIgnoreCase) ? "/pmtiles/" : "/styles/";
-                string rawFile = path.Substring(prefix.Length);
-                string fileName = Uri.UnescapeDataString(rawFile);
+                var prefix = path.StartsWith("/pmtiles/", StringComparison.OrdinalIgnoreCase) ? "/pmtiles/" : "/styles/";
+                var rawFile = path.Substring(prefix.Length);
+                var fileName = Uri.UnescapeDataString(rawFile);
 
                 // Reject traversal attempts
                 if (fileName.Contains("..") || fileName.Contains('/') || fileName.Contains('\\'))
@@ -177,7 +177,7 @@ public static class LocalTileServer
                     return;
                 }
 
-                string? filePath = OfflineDataService.ResolvePmTileFilePath(fileName);
+                var filePath = OfflineDataService.ResolvePmTileFilePath(fileName);
                 if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
                 {
                     resp.StatusCode = (int)HttpStatusCode.NotFound;
@@ -185,28 +185,28 @@ public static class LocalTileServer
                     return;
                 }
 
-                string contentType = fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                var contentType = fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
                     ? "application/json; charset=utf-8"
                     : "application/octet-stream";
 
                 var fileInfo = new FileInfo(filePath);
-                long fileLength = fileInfo.Length;
-                string rangeHeader = req.Headers["Range"] ?? "";
+                var fileLength = fileInfo.Length;
+                var rangeHeader = req.Headers["Range"] ?? "";
 
                 if (!string.IsNullOrEmpty(rangeHeader) && rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
                 {
                     // Parse byte range
-                    string rangeStr = rangeHeader.Substring("bytes=".Length).Trim();
-                    string[] parts = rangeStr.Split('-');
+                    var rangeStr = rangeHeader.Substring("bytes=".Length).Trim();
+                    var parts = rangeStr.Split('-');
 
                     long start = 0;
-                    long end = fileLength - 1;
+                    var end = fileLength - 1;
 
-                    if (!string.IsNullOrEmpty(parts[0]) && long.TryParse(parts[0], out long parsedStart))
+                    if (!string.IsNullOrEmpty(parts[0]) && long.TryParse(parts[0], out var parsedStart))
                     {
                         start = parsedStart;
                     }
-                    if (parts.Length > 1 && !string.IsNullOrEmpty(parts[1]) && long.TryParse(parts[1], out long parsedEnd))
+                    if (parts.Length > 1 && !string.IsNullOrEmpty(parts[1]) && long.TryParse(parts[1], out var parsedEnd))
                     {
                         end = parsedEnd;
                     }
@@ -220,7 +220,7 @@ public static class LocalTileServer
                     }
 
                     if (end >= fileLength) end = fileLength - 1;
-                    long count = end - start + 1;
+                    var count = end - start + 1;
 
                     resp.StatusCode = (int)HttpStatusCode.PartialContent;
                     resp.ContentType = contentType;
@@ -229,14 +229,14 @@ public static class LocalTileServer
 
                     if (req.HttpMethod != "HEAD")
                     {
-                        using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 64 * 1024, true);
+                        await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 64 * 1024, true);
                         fs.Seek(start, SeekOrigin.Begin);
-                        byte[] buffer = new byte[Math.Min(64 * 1024, count)];
-                        long remaining = count;
+                        var buffer = new byte[Math.Min(64 * 1024, count)];
+                        var remaining = count;
                         while (remaining > 0)
                         {
-                            int toRead = (int)Math.Min(buffer.Length, remaining);
-                            int read = await fs.ReadAsync(buffer, 0, toRead);
+                            var toRead = (int)Math.Min(buffer.Length, remaining);
+                            var read = await fs.ReadAsync(buffer, 0, toRead);
                             if (read <= 0) break;
                             await resp.OutputStream.WriteAsync(buffer, 0, read);
                             remaining -= read;
@@ -251,7 +251,7 @@ public static class LocalTileServer
 
                     if (req.HttpMethod != "HEAD")
                     {
-                        using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 64 * 1024, true);
+                        await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 64 * 1024, true);
                         await fs.CopyToAsync(resp.OutputStream);
                     }
                 }

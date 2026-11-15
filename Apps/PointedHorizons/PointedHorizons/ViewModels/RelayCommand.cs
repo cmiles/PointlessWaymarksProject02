@@ -59,4 +59,3 @@ public class RelayCommand<T> : ICommand
 
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
-

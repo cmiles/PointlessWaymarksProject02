@@ -1,12 +1,11 @@
 using System.Windows;
 
-namespace PointedHorizons.Themes
+namespace PointedHorizons.Themes;
+
+public partial class DarkTheme
 {
-    public partial class DarkTheme : ResourceDictionary
+    public DarkTheme()
     {
-        public DarkTheme()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
     }
 }

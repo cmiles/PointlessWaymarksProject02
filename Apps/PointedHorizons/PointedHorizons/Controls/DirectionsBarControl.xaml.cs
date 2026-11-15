@@ -7,7 +7,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons.Controls;
 
-public partial class DirectionsBarControl : UserControl
+public partial class DirectionsBarControl
 {
     private bool _isInitialized;
     private MainViewModel? ViewModel => DataContext as MainViewModel;
@@ -19,10 +19,7 @@ public partial class DirectionsBarControl : UserControl
         SizeChanged += DirectionsBarControl_SizeChanged;
         DataContextChanged += DirectionsBarControl_DataContextChanged;
 
-        ThemeManager.Current.ThemeChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(UpdateParams);
-        };
+        ThemeManager.Current.ThemeChanged += (s, e) => { Dispatcher.BeginInvoke(UpdateParams); };
 
         LeafletScrollIsolationHelper.ProtectControl(this, CanvasContainer);
     }
@@ -89,7 +86,7 @@ public partial class DirectionsBarControl : UserControl
     {
         if (_isInitialized) return;
 
-        object div = Interop.GetDiv(CanvasContainer);
+        var div = Interop.GetDiv(CanvasContainer);
         if (div == null)
         {
             Dispatcher.BeginInvoke(InitializeCanvas);
@@ -108,21 +105,20 @@ public partial class DirectionsBarControl : UserControl
                 })($0);
             ", div);
         }
-        catch { }
+        catch
+        {
+        }
 
         _isInitialized = true;
 
         Action<double> onPan = (newAzimuth) =>
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                ViewModel?.SetAzimuthFromView(newAzimuth);
-            });
+            Dispatcher.BeginInvoke(() => { ViewModel?.SetAzimuthFromView(newAzimuth); });
         };
 
-        double initAz = ViewModel?.Azimuth ?? 270.0;
-        double initFov = ViewModel?.FieldOfView ?? 90.0;
-        bool isDark = ThemeManager.Current.IsDark;
+        var initAz = ViewModel?.Azimuth ?? 270.0;
+        var initFov = ViewModel?.FieldOfView ?? 90.0;
+        var isDark = ThemeManager.Current.IsDark;
 
         try
         {

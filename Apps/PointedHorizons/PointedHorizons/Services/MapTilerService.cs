@@ -9,7 +9,6 @@ namespace PointedHorizons.Services;
 /// </summary>
 public static class MapTilerService
 {
-    private const string ApiKeyStorageKey = "pointedhorizons_maptiler_apikey";
     private static string? _apiKey;
     private static bool _loaded;
 
@@ -27,11 +26,11 @@ public static class MapTilerService
         }
         set
         {
-            string? trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
             if (_apiKey != trimmed)
             {
                 _apiKey = trimmed;
-                SaveApiKey(trimmed);
+                AppSettingsService.SaveMapTilerApiKey(trimmed);
                 TurnOffAllOverlays();
                 ApiKeyChanged?.Invoke(null, EventArgs.Empty);
             }
@@ -53,25 +52,32 @@ public static class MapTilerService
     public static void EnsureLoaded()
     {
         if (_loaded) return;
-        _loaded = true;
 
-        try
+        var loaded = AppSettingsService.LoadMapTilerApiKey();
+        if (loaded != null)
         {
-            object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", ApiKeyStorageKey);
-            if (val is string s && !string.IsNullOrWhiteSpace(s))
-            {
-                _apiKey = s.Trim();
-            }
-            else
-            {
-                _apiKey = null;
-                // If API key is blank when the program starts, turn off all weather layers
-                TurnOffAllOverlays();
-            }
+            _apiKey = loaded;
+            _loaded = true;
         }
-        catch (Exception ex)
+        else if (OperatingSystem.IsBrowser())
         {
-            Debug.WriteLine($"[MapTilerService] Error loading API key from localStorage: {ex.Message}");
+            try
+            {
+                object? test = Interop.ExecuteJavaScript("typeof localStorage !== 'undefined' ? 'ok' : 'no'");
+                if (test?.ToString() == "ok")
+                {
+                    _loaded = true;
+                    // If API key is blank when the program starts, turn off all weather layers
+                    TurnOffAllOverlays();
+                }
+            }
+            catch { }
+        }
+        else
+        {
+            _loaded = true;
+            // If API key is blank when the program starts, turn off all weather layers
+            TurnOffAllOverlays();
         }
     }
 
@@ -87,47 +93,13 @@ public static class MapTilerService
         }
     }
 
-    private static void SaveApiKey(string? apiKey)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", ApiKeyStorageKey);
-            }
-            else
-            {
-                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", ApiKeyStorageKey, apiKey);
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[MapTilerService] Error saving API key to localStorage: {ex.Message}");
-        }
-    }
-
     public static bool GetOverlayVisible(string overlayType)
     {
-        try
-        {
-            object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", $"pointedhorizons_weather_{overlayType.ToLowerInvariant()}");
-            return val is string s && string.Equals(s, "true", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
+        return AppSettingsService.LoadWeatherOverlayVisible(overlayType);
     }
 
     public static void SetOverlayVisible(string overlayType, bool visible)
     {
-        try
-        {
-            Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", $"pointedhorizons_weather_{overlayType.ToLowerInvariant()}", visible ? "true" : "false");
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[MapTilerService] Error saving overlay visibility: {ex.Message}");
-        }
+        AppSettingsService.SaveWeatherOverlayVisible(overlayType, visible);
     }
 }

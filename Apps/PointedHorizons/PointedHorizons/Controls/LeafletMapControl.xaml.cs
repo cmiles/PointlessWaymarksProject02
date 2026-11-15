@@ -10,7 +10,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons.Controls;
 
-public partial class LeafletMapControl : UserControl
+public partial class LeafletMapControl
 {
     private bool _isMapInitialized;
     private bool _isMapInitializing;
@@ -32,10 +32,7 @@ public partial class LeafletMapControl : UserControl
             Dispatcher.BeginInvoke(() => UpdateTheme(ThemeManager.Current.IsDark));
         };
 
-        OfflineDataService.ConfigChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(UpdatePmTilesLayers);
-        };
+        OfflineDataService.ConfigChanged += (s, e) => { Dispatcher.BeginInvoke(UpdatePmTilesLayers); };
 
         LeafletScrollIsolationHelper.ProtectControl(this, MapContainer);
     }
@@ -51,20 +48,23 @@ public partial class LeafletMapControl : UserControl
     private void LeafletMapControl_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Hide direction bar (with directions and slider) on small screens
-        bool isSmallScreen = e.NewSize.Width < 768;
+        var isSmallScreen = e.NewSize.Width < 768;
         if (DirectionToolbarBorder != null)
         {
-            DirectionToolbarBorder.Visibility = isSmallScreen || (e.NewSize.Height > 0 && e.NewSize.Height < 280) ? Visibility.Collapsed : Visibility.Visible;
+            DirectionToolbarBorder.Visibility = isSmallScreen || e.NewSize.Height is > 0 and < 280
+                ? Visibility.Collapsed
+                : Visibility.Visible;
         }
 
         if (!isSmallScreen)
         {
-            bool isCompact = e.NewSize.Width < 900;
+            var isCompact = e.NewSize.Width < 900;
             if (BtnCardNE != null) BtnCardNE.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
             if (BtnCardSE != null) BtnCardSE.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
             if (BtnCardSW != null) BtnCardSW.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
             if (BtnCardNW != null) BtnCardNW.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
-            if (TxtDirectionLabel != null) TxtDirectionLabel.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+            if (TxtDirectionLabel != null)
+                TxtDirectionLabel.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
         }
 
         if (HamburgerPanel != null)
@@ -94,9 +94,12 @@ public partial class LeafletMapControl : UserControl
         {
             try
             {
-                Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.invalidateSize) { window.pointedMap.invalidateSize(); }");
+                Interop.ExecuteJavaScriptVoid(
+                    "if (window.pointedMap && window.pointedMap.invalidateSize) { window.pointedMap.invalidateSize(); }");
             }
-            catch { }
+            catch
+            {
+            }
         }
         else
         {
@@ -274,7 +277,9 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setLocation) { window.pointedMap.setLocation($0, $1, $2); }", lat, lon, panTo);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setLocation) { window.pointedMap.setLocation($0, $1, $2); }",
+                lat, lon, panTo);
         }
         catch
         {
@@ -286,7 +291,9 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setDirection) { window.pointedMap.setDirection($0); }", bearing);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setDirection) { window.pointedMap.setDirection($0); }",
+                bearing);
         }
         catch
         {
@@ -298,7 +305,9 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setFieldOfView) { window.pointedMap.setFieldOfView($0); }", fov);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setFieldOfView) { window.pointedMap.setFieldOfView($0); }",
+                fov);
         }
         catch
         {
@@ -310,7 +319,9 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setFarthestVisibleLine) { window.pointedMap.setFarthestVisibleLine($0, $1, $2, $3, $4); }", lat, lon, distKm, elevM, bearing);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setFarthestVisibleLine) { window.pointedMap.setFarthestVisibleLine($0, $1, $2, $3, $4); }",
+                lat, lon, distKm, elevM, bearing);
         }
         catch
         {
@@ -322,7 +333,8 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.clearFarthestVisibleLine) { window.pointedMap.clearFarthestVisibleLine(); }");
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.clearFarthestVisibleLine) { window.pointedMap.clearFarthestVisibleLine(); }");
         }
         catch
         {
@@ -337,7 +349,8 @@ public partial class LeafletMapControl : UserControl
         if (pos != null)
         {
             ViewModel.SetLocation(pos.Latitude, pos.Longitude, "Current Location", panMap: true);
-            ViewModel.StatusMessage = $"Moved to GPS location: {pos.Latitude:F4}°, {pos.Longitude:F4}° (±{pos.AccuracyM:F0}m)";
+            ViewModel.StatusMessage =
+                $"Moved to GPS location: {pos.Latitude:F4}°, {pos.Longitude:F4}° (±{pos.AccuracyM:F0}m)";
         }
         else
         {
@@ -358,7 +371,8 @@ public partial class LeafletMapControl : UserControl
         {
             var loc = FullScreenMapControl.Current.GetCurrentTargetLocation();
             ViewModel.SetLocation(loc.Latitude, loc.Longitude, $"Main Map ({loc.Source})", panMap: true);
-            ViewModel.StatusMessage = $"Aim Map updated from Main Map ({loc.Source}): {loc.Latitude:F4}°, {loc.Longitude:F4}°";
+            ViewModel.StatusMessage =
+                $"Aim Map updated from Main Map ({loc.Source}): {loc.Latitude:F4}°, {loc.Longitude:F4}°";
         }
     }
 
@@ -372,7 +386,10 @@ public partial class LeafletMapControl : UserControl
             BtnAim3d.Background = _isAim3dActive ? tm.ButtonActiveBackground : tm.ButtonInactiveBackground;
             BtnAim3d.BorderBrush = _isAim3dActive ? tm.ButtonActiveBorder : tm.ButtonInactiveBorder;
             BtnAim3d.Foreground = _isAim3dActive ? tm.ButtonActiveForeground : tm.TextPrimary;
-            ToolTipService.SetToolTip(BtnAim3d, _isAim3dActive ? "Switch to flat 2D top-down view" : "Switch to 3D terrain perspective view along azimuth");
+            ToolTipService.SetToolTip(BtnAim3d,
+                _isAim3dActive
+                    ? "Switch to flat 2D top-down view"
+                    : "Switch to 3D terrain perspective view along azimuth");
 
             Interop.ExecuteJavaScriptVoid(@"
                 if (window.pointedMap && window.pointedMap.toggle3d) {
@@ -398,6 +415,7 @@ public partial class LeafletMapControl : UserControl
             BtnAim3d.Foreground = tm.TextPrimary;
             ToolTipService.SetToolTip(BtnAim3d, "Toggle 3D terrain perspective view along azimuth");
         }
+
         if (HamburgerPanel != null)
         {
             HamburgerPanel.Visibility = Visibility.Collapsed;
@@ -405,7 +423,8 @@ public partial class LeafletMapControl : UserControl
 
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.resetView) { window.pointedMap.resetView(); }");
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.resetView) { window.pointedMap.resetView(); }");
         }
         catch (Exception ex)
         {
@@ -419,7 +438,7 @@ public partial class LeafletMapControl : UserControl
 
         OfflineDataService.EnsureSettingsLoaded();
 
-        object div = Interop.GetDiv(MapContainer);
+        var div = Interop.GetDiv(MapContainer);
         if (div == null)
         {
             Dispatcher.BeginInvoke(InitializeMap);
@@ -466,17 +485,17 @@ public partial class LeafletMapControl : UserControl
             });
         };
 
-        Action onConfigurePmTiles = () =>
+        var onConfigurePmTiles = () =>
         {
             Dispatcher.BeginInvoke(() => ConfigurePmTilesRequested?.Invoke(this, EventArgs.Empty));
         };
 
-        double initLat = ViewModel?.Latitude ?? 32.4431;
-        double initLon = ViewModel?.Longitude ?? -110.7884;
-        double initBearing = ViewModel?.Azimuth ?? 270.0;
-        double initFov = ViewModel?.FieldOfView ?? 90.0;
+        var initLat = ViewModel?.Latitude ?? 32.4431;
+        var initLon = ViewModel?.Longitude ?? -110.7884;
+        var initBearing = ViewModel?.Azimuth ?? 270.0;
+        var initFov = ViewModel?.FieldOfView ?? 90.0;
 
-        bool pmtilesSupported = OfflineDataService.IsPmTilesSupported;
+        var pmtilesSupported = OfflineDataService.IsPmTilesSupported;
         try
         {
             Interop.ExecuteJavaScriptVoid(@"
@@ -501,7 +520,8 @@ public partial class LeafletMapControl : UserControl
                     }
                     tryInit();
                 })($0, $1, $2, $3, $4, $5, $6, $7, $8);
-            ", div, initLat, initLon, initBearing, initFov, onLocationPicked, onDirectionChanged, onConfigurePmTiles, pmtilesSupported);
+            ", div, initLat, initLon, initBearing, initFov, onLocationPicked, onDirectionChanged, onConfigurePmTiles,
+                pmtilesSupported);
 
             _isMapInitialized = true;
             if (pmtilesSupported)
@@ -543,8 +563,10 @@ public partial class LeafletMapControl : UserControl
         try
         {
             var payload = OfflineDataService.GetPmTilesConfigPayload();
-            string json = System.Text.Json.JsonSerializer.Serialize(payload);
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setPmTilesLayers) { window.pointedMap.setPmTilesLayers(JSON.parse($0)); }", json);
+            var json = System.Text.Json.JsonSerializer.Serialize(payload);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setPmTilesLayers) { window.pointedMap.setPmTilesLayers(JSON.parse($0)); }",
+                json);
         }
         catch (System.Exception ex)
         {
@@ -566,7 +588,9 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setBaseLayer) { window.pointedMap.setBaseLayer($0); }", layerKey);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setBaseLayer) { window.pointedMap.setBaseLayer($0); }",
+                layerKey);
         }
         catch (System.Exception ex)
         {
@@ -602,6 +626,7 @@ public partial class LeafletMapControl : UserControl
             ViewModel.ApplyPreset(preset);
             UpdatePresetButtonsTheme(ThemeManager.Current.IsDark);
         }
+
         if (HamburgerPanel != null) HamburgerPanel.Visibility = Visibility.Collapsed;
     }
 
@@ -628,7 +653,7 @@ public partial class LeafletMapControl : UserControl
 
     private void UpdatePresetButtonsTheme(bool isDark)
     {
-        string? selectedName = ViewModel?.LocationPresetName;
+        var selectedName = ViewModel?.LocationPresetName;
         var tm = ThemeManager.Current;
 
         var selectedBg = tm.ButtonActiveBackground;
@@ -642,7 +667,7 @@ public partial class LeafletMapControl : UserControl
         void StylePreset(Button? btn, string presetName)
         {
             if (btn == null) return;
-            bool isSelected = string.Equals(selectedName, presetName, StringComparison.OrdinalIgnoreCase);
+            var isSelected = string.Equals(selectedName, presetName, StringComparison.OrdinalIgnoreCase);
 
             btn.Background = isSelected ? selectedBg : unselectedBg;
             btn.BorderBrush = isSelected ? selectedBorder : unselectedBorder;
@@ -672,7 +697,9 @@ public partial class LeafletMapControl : UserControl
         if (!_isMapInitialized) return;
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.pointedMap && window.pointedMap.setPadUsVisible) { window.pointedMap.setPadUsVisible($0); }", _isPadUsVisible);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.pointedMap && window.pointedMap.setPadUsVisible) { window.pointedMap.setPadUsVisible($0); }",
+                _isPadUsVisible);
         }
         catch (System.Exception ex)
         {
@@ -728,7 +755,7 @@ public partial class LeafletMapControl : UserControl
         }
 
         StyleLayerBtn(BtnLayerTopo, _currentBaseLayer == "topo");
-        StyleLayerBtn(BtnLayerStreets, _currentBaseLayer == "streets" || _currentBaseLayer == "osm");
+        StyleLayerBtn(BtnLayerStreets, _currentBaseLayer is "streets" or "osm");
         StyleLayerBtn(BtnLayerSatellite, _currentBaseLayer == "satellite");
         StyleLayerBtn(BtnLayerPmTiles, _currentBaseLayer == "pmtiles");
         StyleLayerBtn(BtnLayerQuads, _currentBaseLayer == "quads");

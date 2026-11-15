@@ -17,7 +17,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons.Controls;
 
-public partial class FullScreenMapControl : UserControl
+public partial class FullScreenMapControl
 {
     private bool _isInitialized;
     private bool _isGpsActive;
@@ -25,7 +25,7 @@ public partial class FullScreenMapControl : UserControl
     private bool _isRecordingActive;
     private DateTime? _recordingStartTime;
     private DateTime _lastPointRecordedTime = DateTime.MinValue;
-    private readonly List<GeoPosition> _recordedPoints = new();
+    private readonly List<GeoPosition> _recordedPoints = [];
     private double _totalRecordedDistanceKm;
     private DispatcherTimer? _recordingTimer;
     private string _currentBaseLayer = "topo";
@@ -111,24 +111,15 @@ public partial class FullScreenMapControl : UserControl
 
         ThemeManager.Current.ThemeChanged += (s, e) =>
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                UpdateTheme(ThemeManager.Current.IsDark);
-            });
+            Dispatcher.BeginInvoke(() => { UpdateTheme(ThemeManager.Current.IsDark); });
         };
 
         TrackStorageService.TracksUpdated += (s, e) =>
         {
-            Dispatcher.BeginInvoke(async () =>
-            {
-                await RefreshSavedTracksSummaryAsync();
-            });
+            Dispatcher.BeginInvoke(async () => { await RefreshSavedTracksSummaryAsync(); });
         };
 
-        TrackIndexService.TracksChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(UpdateImportedTracksOnMap);
-        };
+        TrackIndexService.TracksChanged += (s, e) => { Dispatcher.BeginInvoke(UpdateImportedTracksOnMap); };
 
         GeoNamesService.ConfigurationChanged += (s, e) =>
         {
@@ -136,15 +127,13 @@ public partial class FullScreenMapControl : UserControl
             {
                 if (MenuSearchLocationSection != null)
                 {
-                    MenuSearchLocationSection.Visibility = GeoNamesService.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
+                    MenuSearchLocationSection.Visibility =
+                        GeoNamesService.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
                 }
             });
         };
 
-        OfflineDataService.ConfigChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(UpdatePmTilesLayers);
-        };
+        OfflineDataService.ConfigChanged += (s, e) => { Dispatcher.BeginInvoke(UpdatePmTilesLayers); };
 
         if (!MapTilerService.IsConfigured)
         {
@@ -166,10 +155,7 @@ public partial class FullScreenMapControl : UserControl
             _isWeatherPressureVisible = MapTilerService.GetOverlayVisible("pressure");
         }
 
-        MapTilerService.ApiKeyChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(OnMapTilerApiKeyChanged);
-        };
+        MapTilerService.ApiKeyChanged += (s, e) => { Dispatcher.BeginInvoke(OnMapTilerApiKeyChanged); };
         UpdateMapTilerState();
 
         LeafletScrollIsolationHelper.ProtectControl(this, MapContainer);
@@ -180,11 +166,13 @@ public partial class FullScreenMapControl : UserControl
             {
                 if (HamburgerScrollViewer != null)
                 {
-                    HamburgerScrollViewer.ScrollToVerticalOffset(HamburgerScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                    HamburgerScrollViewer.ScrollToVerticalOffset(HamburgerScrollViewer.VerticalOffset -
+                                                                 (e.Delta / 2.0));
                     e.Handled = true;
                 }
             };
         }
+
         if (HamburgerScrollViewer != null)
         {
             HamburgerScrollViewer.MouseWheel += (s, e) =>
@@ -193,22 +181,26 @@ public partial class FullScreenMapControl : UserControl
                 e.Handled = true;
             };
         }
+
         if (TracksOverlayPanel != null)
         {
             TracksOverlayPanel.MouseWheel += (s, e) =>
             {
                 if (TracksOverlayScrollViewer != null)
                 {
-                    TracksOverlayScrollViewer.ScrollToVerticalOffset(TracksOverlayScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                    TracksOverlayScrollViewer.ScrollToVerticalOffset(TracksOverlayScrollViewer.VerticalOffset -
+                                                                     (e.Delta / 2.0));
                     e.Handled = true;
                 }
             };
         }
+
         if (TracksOverlayScrollViewer != null)
         {
             TracksOverlayScrollViewer.MouseWheel += (s, e) =>
             {
-                TracksOverlayScrollViewer.ScrollToVerticalOffset(TracksOverlayScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                TracksOverlayScrollViewer.ScrollToVerticalOffset(TracksOverlayScrollViewer.VerticalOffset -
+                                                                 (e.Delta / 2.0));
                 e.Handled = true;
             };
         }
@@ -219,7 +211,7 @@ public partial class FullScreenMapControl : UserControl
         if (element == null) return;
         try
         {
-            object div = Interop.GetDiv(element);
+            var div = Interop.GetDiv(element);
             if (div != null)
             {
                 Interop.ExecuteJavaScriptVoid(@"
@@ -233,7 +225,9 @@ public partial class FullScreenMapControl : UserControl
                 ", div);
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void FullScreenMapControl_Loaded(object sender, RoutedEventArgs e)
@@ -272,7 +266,7 @@ public partial class FullScreenMapControl : UserControl
         if (height <= 0) height = ActualHeight;
         if (width <= 0) return;
 
-        bool isSmall = width < 768 || (height > 0 && height < 600);
+        var isSmall = width < 768 || height is > 0 and < 600;
         _isSmallScreen = isSmall;
 
         if (isSmall)
@@ -313,6 +307,7 @@ public partial class FullScreenMapControl : UserControl
                 BtnCurrentLocation.Margin = new Thickness(0, 0, 0, 8);
                 ToolTipService.SetToolTip(BtnCurrentLocation, "Center map on current GPS location");
             }
+
             if (TxtCurrentLocationLabel != null) TxtCurrentLocationLabel.Visibility = Visibility.Collapsed;
             if (IconCurrentLocation != null)
             {
@@ -328,8 +323,10 @@ public partial class FullScreenMapControl : UserControl
                 BtnMapTrackLocation.MinHeight = 48;
                 BtnMapTrackLocation.MinWidth = 48;
                 BtnMapTrackLocation.Padding = new Thickness(12, 8, 12, 8);
-                ToolTipService.SetToolTip(BtnMapTrackLocation, "Toggle Track Location: keep map centered on your moving GPS location");
+                ToolTipService.SetToolTip(BtnMapTrackLocation,
+                    "Toggle Track Location: keep map centered on your moving GPS location");
             }
+
             if (IconMapTrackLocation != null)
             {
                 IconMapTrackLocation.ApplySize(20);
@@ -360,10 +357,12 @@ public partial class FullScreenMapControl : UserControl
                 HamburgerPanel.Height = double.NaN;
                 HamburgerPanel.Margin = new Thickness(10, 10, 10, 10);
             }
+
             if (HamburgerScrollViewer != null)
             {
                 HamburgerScrollViewer.MaxHeight = Math.Max(200, height - 70);
             }
+
             if (SaveWaypointDialog != null)
             {
                 SaveWaypointDialog.Width = Math.Min(380, width - 16);
@@ -380,6 +379,7 @@ public partial class FullScreenMapControl : UserControl
                 CoordsBadgeBorder.HorizontalAlignment = HorizontalAlignment.Left;
                 CoordsBadgeBorder.Margin = new Thickness(64, 14, 0, 0);
             }
+
             if (BtnDrawRoute != null) BtnDrawRoute.Visibility = Visibility.Visible;
             if (BtnToggle3d != null) BtnToggle3d.Visibility = Visibility.Visible;
 
@@ -407,8 +407,10 @@ public partial class FullScreenMapControl : UserControl
                 BtnCurrentLocation.Padding = new Thickness(10, 6, 12, 6);
                 BtnCurrentLocation.FontSize = 11;
                 BtnCurrentLocation.Margin = new Thickness(0, 0, 8, 0);
-                ToolTipService.SetToolTip(BtnCurrentLocation, "Center on current GPS position and move pointer (if not tracking)");
+                ToolTipService.SetToolTip(BtnCurrentLocation,
+                    "Center on current GPS position and move pointer (if not tracking)");
             }
+
             if (TxtCurrentLocationLabel != null) TxtCurrentLocationLabel.Visibility = Visibility.Visible;
             if (IconCurrentLocation != null)
             {
@@ -423,8 +425,10 @@ public partial class FullScreenMapControl : UserControl
                 BtnMapTrackLocation.MinHeight = 32;
                 BtnMapTrackLocation.MinWidth = 36;
                 BtnMapTrackLocation.Padding = new Thickness(8, 6, 8, 6);
-                ToolTipService.SetToolTip(BtnMapTrackLocation, "Toggle Track Location: keep map centered on your moving GPS location");
+                ToolTipService.SetToolTip(BtnMapTrackLocation,
+                    "Toggle Track Location: keep map centered on your moving GPS location");
             }
+
             if (IconMapTrackLocation != null)
             {
                 IconMapTrackLocation.ApplySize(18);
@@ -463,11 +467,13 @@ public partial class FullScreenMapControl : UserControl
                 HamburgerPanel.Margin = new Thickness(14, 56, 0, 14);
                 HamburgerPanel.MaxHeight = Math.Max(400, height - 70);
             }
+
             if (HamburgerScrollViewer != null)
             {
                 // Allow the menu to be full height if needed to show all items, scrolling only if screen height is exceeded
                 HamburgerScrollViewer.MaxHeight = Math.Max(350, height - 120);
             }
+
             if (SaveWaypointDialog != null)
             {
                 SaveWaypointDialog.Width = 380;
@@ -487,7 +493,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void InitializeMap()
@@ -496,7 +504,7 @@ public partial class FullScreenMapControl : UserControl
 
         OfflineDataService.EnsureSettingsLoaded();
 
-        object div = Interop.GetDiv(MapContainer);
+        var div = Interop.GetDiv(MapContainer);
         if (div == null)
         {
             Dispatcher.BeginInvoke(InitializeMap);
@@ -510,19 +518,20 @@ public partial class FullScreenMapControl : UserControl
                 _hasPointerPlaced = true;
                 _lastPointerLat = lat;
                 _lastPointerLon = lon;
-                string coordsText = $"📍 {lat:F4}°, {lon:F4}°";
+                var coordsText = $"📍 {lat:F4}°, {lon:F4}°";
                 if (TxtPointerCoords != null)
                 {
                     TxtPointerCoords.Text = coordsText;
                 }
+
                 UpdateLocationElevationBox(lat, lon);
                 UpdateElevationDisplay(lat, lon);
             });
         };
 
-        bool pmtilesSupported = OfflineDataService.IsPmTilesSupported;
-        bool isMetric = ViewModel?.IsMetric ?? false;
-        bool isDark = ThemeManager.Current.IsDark;
+        var pmtilesSupported = OfflineDataService.IsPmTilesSupported;
+        var isMetric = ViewModel?.IsMetric ?? false;
+        var isDark = ThemeManager.Current.IsDark;
 
         Action<string> onTrackClicked = (trackId) =>
         {
@@ -534,10 +543,7 @@ public partial class FullScreenMapControl : UserControl
 
         Action<string, string> onEditWaypoint = (trackId, waypointId) =>
         {
-            Dispatcher.BeginInvoke(() =>
-            {
-                OpenEditWaypointDialog(trackId, waypointId);
-            });
+            Dispatcher.BeginInvoke(() => { OpenEditWaypointDialog(trackId, waypointId); });
         };
 
         try
@@ -572,7 +578,8 @@ public partial class FullScreenMapControl : UserControl
                     }
                     tryInit();
                 })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9);
-            ", div, _lastPointerLat, _lastPointerLon, onPointerMoved, onTrackClicked, onEditWaypoint, pmtilesSupported, isMetric, isDark, _currentBaseLayer);
+            ", div, _lastPointerLat, _lastPointerLon, onPointerMoved, onTrackClicked, onEditWaypoint, pmtilesSupported,
+                isMetric, isDark, _currentBaseLayer);
 
             _isInitialized = true;
             UpdateElevationDisplay(_lastPointerLat, _lastPointerLon);
@@ -580,6 +587,7 @@ public partial class FullScreenMapControl : UserControl
             {
                 UpdatePmTilesLayers();
             }
+
             UpdateImportedTracksOnMap();
         }
         catch (Exception ex)
@@ -593,7 +601,7 @@ public partial class FullScreenMapControl : UserControl
         if (!_isInitialized) return;
         try
         {
-            string tracksJson = TrackIndexService.GetMapTracksJson();
+            var tracksJson = TrackIndexService.GetMapTracksJson();
             Interop.ExecuteJavaScriptVoid(@"
                 if (window.fullScreenMap && window.fullScreenMap.setAvailableTracks) {
                     window.fullScreenMap.setAvailableTracks($0);
@@ -662,51 +670,52 @@ public partial class FullScreenMapControl : UserControl
             BtnDrawRoute.Foreground = ThemeManager.Current.ButtonActiveForeground;
         }
 
-        Action<double, int, int, bool, double, double, bool> onRouteUpdated = (distKm, ptCount, wpCount, isRouting, climbM, descentM, hasEle) =>
-        {
-            Dispatcher.BeginInvoke(() =>
+        Action<double, int, int, bool, double, double, bool> onRouteUpdated =
+            (distKm, ptCount, wpCount, isRouting, climbM, descentM, hasEle) =>
             {
-                _currentRouteDistanceKm = distKm;
-                _currentRoutePointCount = ptCount;
-                _currentRouteWaypointCount = wpCount;
-                _currentRouteClimbM = climbM;
-                _currentRouteDescentM = descentM;
-
-                bool isMetric = ViewModel?.IsMetric ?? false;
-                string distStr = isMetric
-                    ? $"{distKm:F2} km"
-                    : $"{distKm * 0.621371:F2} mi";
-
-                string eleStats = "";
-                if (hasEle || climbM > 0 || descentM > 0)
+                Dispatcher.BeginInvoke(() =>
                 {
-                    string climbStr = isMetric ? $"+{climbM:F0} m" : $"+{(climbM * 3.28084):F0} ft";
-                    string descentStr = isMetric ? $"-{descentM:F0} m" : $"-{(descentM * 3.28084):F0} ft";
-                    eleStats = $" | ↗ {climbStr}  ↘ {descentStr}";
-                }
+                    _currentRouteDistanceKm = distKm;
+                    _currentRoutePointCount = ptCount;
+                    _currentRouteWaypointCount = wpCount;
+                    _currentRouteClimbM = climbM;
+                    _currentRouteDescentM = descentM;
 
-                if (TxtRouteStats != null)
-                {
-                    if (wpCount == 0)
-                    {
-                        TxtRouteStats.Text = "Click anywhere on the map to start your route";
-                    }
-                    else if (wpCount == 1)
-                    {
-                        TxtRouteStats.Text = "Click next point along trail or destination";
-                    }
-                    else
-                    {
-                        TxtRouteStats.Text = $"Route: {distStr}{eleStats} | {wpCount} waypoints ({ptCount} pts)";
-                    }
-                }
+                    var isMetric = ViewModel?.IsMetric ?? false;
+                    var distStr = isMetric
+                        ? $"{distKm:F2} km"
+                        : $"{distKm * 0.621371:F2} mi";
 
-                if (TxtRouteStatus != null)
-                {
-                    TxtRouteStatus.Text = isRouting ? "⏳ Snapping to trail..." : "";
-                }
-            });
-        };
+                    var eleStats = "";
+                    if (hasEle || climbM > 0 || descentM > 0)
+                    {
+                        var climbStr = isMetric ? $"+{climbM:F0} m" : $"+{(climbM * 3.28084):F0} ft";
+                        var descentStr = isMetric ? $"-{descentM:F0} m" : $"-{(descentM * 3.28084):F0} ft";
+                        eleStats = $" | ↗ {climbStr}  ↘ {descentStr}";
+                    }
+
+                    if (TxtRouteStats != null)
+                    {
+                        if (wpCount == 0)
+                        {
+                            TxtRouteStats.Text = "Click anywhere on the map to start your route";
+                        }
+                        else if (wpCount == 1)
+                        {
+                            TxtRouteStats.Text = "Click next point along trail or destination";
+                        }
+                        else
+                        {
+                            TxtRouteStats.Text = $"Route: {distStr}{eleStats} | {wpCount} waypoints ({ptCount} pts)";
+                        }
+                    }
+
+                    if (TxtRouteStatus != null)
+                    {
+                        TxtRouteStatus.Text = isRouting ? "⏳ Snapping to trail..." : "";
+                    }
+                });
+            };
 
         try
         {
@@ -747,7 +756,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void BtnToggleRouteSnap_Click(object sender, RoutedEventArgs e)
@@ -761,7 +772,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", _isRouteSnapToTrails);
         }
-        catch { }
+        catch
+        {
+        }
 
         if (BtnToggleRouteSnap != null)
         {
@@ -784,7 +797,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void BtnRouteReverse_Click(object sender, RoutedEventArgs e)
@@ -797,7 +812,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void BtnRouteClear_Click(object sender, RoutedEventArgs e)
@@ -810,7 +827,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void BtnRouteDone_Click(object sender, RoutedEventArgs e)
@@ -826,6 +845,7 @@ public partial class FullScreenMapControl : UserControl
             {
                 TxtRouteStats.Text = "⚠️ Please click at least 2 points on the map to form a route.";
             }
+
             return;
         }
 
@@ -834,22 +854,24 @@ public partial class FullScreenMapControl : UserControl
             TxtRouteSaveName.Text = $"Route_{DateTime.Now:yyyyMMdd_HHmm}";
         }
 
-        bool isMetric = ViewModel?.IsMetric ?? false;
-        string distStr = isMetric
+        var isMetric = ViewModel?.IsMetric ?? false;
+        var distStr = isMetric
             ? $"{_currentRouteDistanceKm:F2} km"
             : $"{_currentRouteDistanceKm * 0.621371:F2} mi";
 
-        string eleStr = "";
+        var eleStr = "";
         if (_currentRouteClimbM > 0 || _currentRouteDescentM > 0)
         {
-            string climbStr = isMetric ? $"+{_currentRouteClimbM:F0} m" : $"+{(_currentRouteClimbM * 3.28084):F0} ft";
-            string descentStr = isMetric ? $"-{_currentRouteDescentM:F0} m" : $"-{(_currentRouteDescentM * 3.28084):F0} ft";
+            var climbStr = isMetric ? $"+{_currentRouteClimbM:F0} m" : $"+{(_currentRouteClimbM * 3.28084):F0} ft";
+            var descentStr =
+                isMetric ? $"-{_currentRouteDescentM:F0} m" : $"-{(_currentRouteDescentM * 3.28084):F0} ft";
             eleStr = $" | ↗ {climbStr}  ↘ {descentStr}";
         }
 
         if (TxtRouteSaveDetails != null)
         {
-            TxtRouteSaveDetails.Text = $"Distance: {distStr}{eleStr} | {_currentRoutePointCount} points ({_currentRouteWaypointCount} waypoints)";
+            TxtRouteSaveDetails.Text =
+                $"Distance: {distStr}{eleStr} | {_currentRoutePointCount} points ({_currentRouteWaypointCount} waypoints)";
         }
 
         if (SaveRouteDialog != null) SaveRouteDialog.Visibility = Visibility.Visible;
@@ -864,7 +886,7 @@ public partial class FullScreenMapControl : UserControl
 
     private async void BtnConfirmSaveRoute_Click(object sender, RoutedEventArgs e)
     {
-        string routeName = TxtRouteSaveName?.Text?.Trim() ?? "";
+        var routeName = TxtRouteSaveName?.Text?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(routeName))
         {
             routeName = $"Route_{DateTime.Now:yyyyMMdd_HHmm}";
@@ -881,13 +903,13 @@ public partial class FullScreenMapControl : UserControl
                 })()
             ");
 
-            string coordsJson = coordsJsonObj?.ToString() ?? "[]";
+            var coordsJson = coordsJsonObj?.ToString() ?? "[]";
             var coords = System.Text.Json.JsonSerializer.Deserialize<List<double[]>>(coordsJson);
 
-            if (coords != null && coords.Count >= 2)
+            if (coords is { Count: >= 2 })
             {
-                string gpxDir = OfflineDataService.GpxDirectory;
-                string savedPath = await TrackParserService.ExportDrawnRouteToGpxAsync(routeName, coords, gpxDir);
+                var gpxDir = OfflineDataService.GpxDirectory;
+                var savedPath = await TrackParserService.ExportDrawnRouteToGpxAsync(routeName, coords, gpxDir);
 
                 if (SaveRouteDialog != null) SaveRouteDialog.Visibility = Visibility.Collapsed;
                 if (SaveRouteBackdrop != null) SaveRouteBackdrop.Visibility = Visibility.Collapsed;
@@ -928,8 +950,10 @@ public partial class FullScreenMapControl : UserControl
                 if (CrashRecoveryNotice != null && TxtRecoveryMsg != null)
                 {
                     CrashRecoveryNotice.Visibility = Visibility.Visible;
-                    TxtRecoveryMsg.Text = $"⚠️ Restored '{recovered.Name}' ({recovered.Points.Count} pts) from previous session";
+                    TxtRecoveryMsg.Text =
+                        $"⚠️ Restored '{recovered.Name}' ({recovered.Points.Count} pts) from previous session";
                 }
+
                 TrackRecovered?.Invoke(this, recovered);
             }
         }
@@ -946,12 +970,13 @@ public partial class FullScreenMapControl : UserControl
         try
         {
             var tracks = await TrackStorageService.GetTracksIndexAsync();
-            int count = tracks.Count;
+            var count = tracks.Count;
 
             if (TxtTracksCount != null)
             {
                 TxtTracksCount.Text = $"({count} saved)";
             }
+
             if (TxtTracksSummary != null)
             {
                 TxtTracksSummary.Text = count == 0
@@ -959,7 +984,9 @@ public partial class FullScreenMapControl : UserControl
                     : $"{count} track{(count == 1 ? "" : "s")} saved in local storage";
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     public void UpdateTheme(bool isDark)
@@ -979,6 +1006,7 @@ public partial class FullScreenMapControl : UserControl
             LiveRecordingBar.BorderBrush = tm.MapOverlayBorder;
             LiveRecordingBar.Opacity = 0.90;
         }
+
         if (LiveRecDivider != null) LiveRecDivider.Background = tm.MapOverlayBorder;
         if (TxtLiveRecordingTime != null) TxtLiveRecordingTime.Foreground = tm.TextPrimary;
         if (TxtLiveRecordingDist != null) TxtLiveRecordingDist.Foreground = tm.TextPrimary;
@@ -1031,8 +1059,10 @@ public partial class FullScreenMapControl : UserControl
         if (TxtNoTracks != null) TxtNoTracks.Foreground = tm.TextMuted;
         if (MenuSearchLocationSection != null)
         {
-            MenuSearchLocationSection.Visibility = GeoNamesService.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
+            MenuSearchLocationSection.Visibility =
+                GeoNamesService.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
         }
+
         if (TxtSectionSearchLocation != null) TxtSectionSearchLocation.Foreground = tm.TextSecondary;
         if (MenuDividerSearch != null) MenuDividerSearch.Background = tm.HeaderBorder;
         if (BtnMapSearchLocation != null)
@@ -1056,6 +1086,7 @@ public partial class FullScreenMapControl : UserControl
             MenuLocationInfoBorder.Background = tm.MapOverlayBackground;
             MenuLocationInfoBorder.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtMenuLocationElevation != null)
         {
             TxtMenuLocationElevation.Foreground = tm.TextPrimary;
@@ -1153,6 +1184,7 @@ public partial class FullScreenMapControl : UserControl
             RouteBuilderPanel.Background = tm.HeaderBackground;
             RouteBuilderPanel.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtRouteBuilderTitle != null) TxtRouteBuilderTitle.Foreground = tm.TextPrimary;
         if (TxtRouteStats != null) TxtRouteStats.Foreground = tm.TextPrimary;
 
@@ -1161,12 +1193,15 @@ public partial class FullScreenMapControl : UserControl
             SaveRouteDialog.Background = tm.HeaderBackground;
             SaveRouteDialog.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtSaveRouteTitle != null) TxtSaveRouteTitle.Foreground = tm.TextPrimary;
         if (TxtSaveRouteNameLabel != null) TxtSaveRouteNameLabel.Foreground = tm.TextSecondary;
         if (TxtRouteSaveDetails != null) TxtRouteSaveDetails.Foreground = tm.TextSecondary;
         if (TxtRouteSaveName != null)
         {
-            TxtRouteSaveName.Background = isDark ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
+            TxtRouteSaveName.Background = isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42))
+                : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
             TxtRouteSaveName.Foreground = tm.TextPrimary;
             TxtRouteSaveName.BorderBrush = tm.HeaderBorder;
         }
@@ -1183,6 +1218,7 @@ public partial class FullScreenMapControl : UserControl
             SaveWaypointDialog.Background = tm.HeaderBackground;
             SaveWaypointDialog.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtSaveWaypointTitle != null) TxtSaveWaypointTitle.Foreground = tm.TextPrimary;
         if (TxtWaypointNameLabel != null) TxtWaypointNameLabel.Foreground = tm.TextSecondary;
         if (TxtWaypointDescLabel != null) TxtWaypointDescLabel.Foreground = tm.TextSecondary;
@@ -1190,28 +1226,38 @@ public partial class FullScreenMapControl : UserControl
         if (TxtWaypointDetails != null) TxtWaypointDetails.Foreground = tm.TextSecondary;
         if (TxtWaypointName != null)
         {
-            TxtWaypointName.Background = isDark ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
+            TxtWaypointName.Background = isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42))
+                : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
             TxtWaypointName.Foreground = tm.TextPrimary;
             TxtWaypointName.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtWaypointDesc != null)
         {
-            TxtWaypointDesc.Background = isDark ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
+            TxtWaypointDesc.Background = isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42))
+                : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
             TxtWaypointDesc.Foreground = tm.TextPrimary;
             TxtWaypointDesc.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtWaypointCoordinates != null)
         {
-            TxtWaypointCoordinates.Background = isDark ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
+            TxtWaypointCoordinates.Background = isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42))
+                : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
             TxtWaypointCoordinates.Foreground = tm.TextPrimary;
             TxtWaypointCoordinates.BorderBrush = tm.HeaderBorder;
         }
+
         if (BtnCancelSaveWaypoint != null)
         {
             BtnCancelSaveWaypoint.Background = tm.ButtonInactiveBackground;
             BtnCancelSaveWaypoint.BorderBrush = tm.ButtonInactiveBorder;
             BtnCancelSaveWaypoint.Foreground = tm.ButtonInactiveForeground;
         }
+
         if (BtnConfirmSaveWaypoint != null)
         {
             BtnConfirmSaveWaypoint.Background = tm.ButtonActiveBackground;
@@ -1235,7 +1281,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", isDark);
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void BtnHamburger_Click(object sender, RoutedEventArgs e)
@@ -1272,7 +1320,7 @@ public partial class FullScreenMapControl : UserControl
         if (pos != null)
         {
             _lastGpsPos = pos;
-            bool movePointer = !_isGpsActive;
+            var movePointer = !_isGpsActive;
 
             try
             {
@@ -1282,22 +1330,25 @@ public partial class FullScreenMapControl : UserControl
                     }
                 ", pos.Latitude, pos.Longitude, movePointer);
             }
-            catch { }
+            catch
+            {
+            }
 
             if (movePointer)
             {
                 _lastPointerLat = pos.Latitude;
                 _lastPointerLon = pos.Longitude;
-                string coordsText = $"📍 {pos.Latitude:F4}°, {pos.Longitude:F4}°";
+                var coordsText = $"📍 {pos.Latitude:F4}°, {pos.Longitude:F4}°";
                 if (TxtPointerCoords != null)
                 {
                     TxtPointerCoords.Text = coordsText;
                 }
+
                 UpdateLocationElevationBox(pos.Latitude, pos.Longitude);
                 UpdateElevationDisplay(pos.Latitude, pos.Longitude);
             }
 
-            string gpsText = $"GPS ±{pos.AccuracyM:F0}m";
+            var gpsText = $"GPS ±{pos.AccuracyM:F0}m";
             if (TxtGpsIndicator != null)
             {
                 TxtGpsIndicator.Text = gpsText;
@@ -1349,6 +1400,7 @@ public partial class FullScreenMapControl : UserControl
                     TxtGpsIndicator.Text = "GPS Fix Failed";
                     TxtGpsIndicator.Foreground = new SolidColorBrush(Colors.Red);
                 }
+
                 return;
             }
         }
@@ -1367,15 +1419,17 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", pos.Latitude, pos.Longitude);
         }
-        catch { }
+        catch
+        {
+        }
 
-        string coordsText = $"📍 {pos.Latitude:F4}°, {pos.Longitude:F4}°";
+        var coordsText = $"📍 {pos.Latitude:F4}°, {pos.Longitude:F4}°";
         if (TxtPointerCoords != null) TxtPointerCoords.Text = coordsText;
         UpdateLocationElevationBox(pos.Latitude, pos.Longitude);
         UpdateElevationDisplay(pos.Latitude, pos.Longitude);
 
         // Calculate elevation: prefer GPS altitude, fallback to DEM
-        double? eleM = pos.AltitudeM ?? DemService.GetElevation(pos.Latitude, pos.Longitude);
+        var eleM = pos.AltitudeM ?? DemService.GetElevation(pos.Latitude, pos.Longitude);
 
         _isEditingWaypoint = false;
         _pendingWaypointLat = pos.Latitude;
@@ -1383,25 +1437,27 @@ public partial class FullScreenMapControl : UserControl
         _pendingWaypointEle = eleM;
 
         // Query existing waypoint count from waypoints.gpx in default GPX directory
-        string gpxDir = OfflineDataService.GpxDirectory;
-        int count = await TrackParserService.GetExistingWaypointCountAsync(gpxDir);
-        string defaultName = $"Waypoint {count + 1}";
+        var gpxDir = OfflineDataService.GpxDirectory;
+        var count = await TrackParserService.GetExistingWaypointCountAsync(gpxDir);
+        var defaultName = $"Waypoint {count + 1}";
 
         if (TxtSaveWaypointTitle != null) TxtSaveWaypointTitle.Text = "Save Waypoint";
         if (TxtWaypointName != null) TxtWaypointName.Text = defaultName;
         if (TxtWaypointDesc != null) TxtWaypointDesc.Text = string.Empty;
         if (TxtWaypointCoordinates != null)
         {
-            TxtWaypointCoordinates.Text = $"{pos.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {pos.Longitude.ToString("F6", CultureInfo.InvariantCulture)}";
+            TxtWaypointCoordinates.Text =
+                $"{pos.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {pos.Longitude.ToString("F6", CultureInfo.InvariantCulture)}";
         }
 
-        string eleStr = eleM.HasValue
+        var eleStr = eleM.HasValue
             ? (ViewModel?.IsMetric ?? false ? $"{eleM.Value:F0} m" : $"{eleM.Value * 3.28084:F0} ft")
             : "--";
-        string accStr = pos.AccuracyM.HasValue ? $"±{pos.AccuracyM.Value:F0}m" : "GPS";
+        var accStr = pos.AccuracyM.HasValue ? $"±{pos.AccuracyM.Value:F0}m" : "GPS";
         if (TxtWaypointDetails != null)
         {
-            TxtWaypointDetails.Text = $"Elev: {eleStr} | Fix: {accStr} | {pos.Timestamp.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
+            TxtWaypointDetails.Text =
+                $"Elev: {eleStr} | Fix: {accStr} | {pos.Timestamp.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
         }
 
         if (BtnConfirmSaveWaypoint != null) BtnConfirmSaveWaypoint.Content = "Save Waypoint";
@@ -1420,8 +1476,10 @@ public partial class FullScreenMapControl : UserControl
                 SaveWaypointDialog.VerticalAlignment = VerticalAlignment.Center;
                 SaveWaypointDialog.Margin = new Thickness(0);
             }
+
             SaveWaypointDialog.Visibility = Visibility.Visible;
         }
+
         if (SaveWaypointBackdrop != null) SaveWaypointBackdrop.Visibility = Visibility.Visible;
     }
 
@@ -1474,11 +1532,14 @@ public partial class FullScreenMapControl : UserControl
         if (TxtWaypointDesc != null) TxtWaypointDesc.Text = matchedWaypoint.Description;
         if (TxtWaypointCoordinates != null)
         {
-            TxtWaypointCoordinates.Text = $"{matchedWaypoint.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {matchedWaypoint.Longitude.ToString("F6", CultureInfo.InvariantCulture)}";
+            TxtWaypointCoordinates.Text =
+                $"{matchedWaypoint.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {matchedWaypoint.Longitude.ToString("F6", CultureInfo.InvariantCulture)}";
         }
 
-        string eleStr = matchedWaypoint.ElevationM.HasValue
-            ? (ViewModel?.IsMetric ?? false ? $"{matchedWaypoint.ElevationM.Value:F0} m" : $"{matchedWaypoint.ElevationM.Value * 3.28084:F0} ft")
+        var eleStr = matchedWaypoint.ElevationM.HasValue
+            ? (ViewModel?.IsMetric ?? false
+                ? $"{matchedWaypoint.ElevationM.Value:F0} m"
+                : $"{matchedWaypoint.ElevationM.Value * 3.28084:F0} ft")
             : "--";
         if (TxtWaypointDetails != null)
         {
@@ -1501,8 +1562,10 @@ public partial class FullScreenMapControl : UserControl
                 SaveWaypointDialog.VerticalAlignment = VerticalAlignment.Center;
                 SaveWaypointDialog.Margin = new Thickness(0);
             }
+
             SaveWaypointDialog.Visibility = Visibility.Visible;
         }
+
         if (SaveWaypointBackdrop != null) SaveWaypointBackdrop.Visibility = Visibility.Visible;
     }
 
@@ -1515,24 +1578,25 @@ public partial class FullScreenMapControl : UserControl
 
     private async void BtnConfirmSaveWaypoint_Click(object sender, RoutedEventArgs e)
     {
-        string name = TxtWaypointName?.Text?.Trim() ?? "";
-        string desc = TxtWaypointDesc?.Text?.Trim() ?? "";
+        var name = TxtWaypointName?.Text?.Trim() ?? "";
+        var desc = TxtWaypointDesc?.Text?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(name))
         {
             name = $"Waypoint_{DateTime.UtcNow:yyyyMMdd_HHmmss}";
         }
 
-        double lat = _pendingWaypointLat;
-        double lon = _pendingWaypointLon;
+        var lat = _pendingWaypointLat;
+        var lon = _pendingWaypointLon;
 
         if (TxtWaypointCoordinates != null &&
-            TrackParserService.TryParseCoordinates(TxtWaypointCoordinates.Text, out double parsedLat, out double parsedLon))
+            TrackParserService.TryParseCoordinates(TxtWaypointCoordinates.Text, out var parsedLat,
+                out var parsedLon))
         {
             lat = parsedLat;
             lon = parsedLon;
         }
 
-        double? ele = _pendingWaypointEle ?? DemService.GetElevation(lat, lon);
+        var ele = _pendingWaypointEle ?? DemService.GetElevation(lat, lon);
 
         // Hide dialog immediately
         if (TxtWaypointDesc != null) TxtWaypointDesc.Text = string.Empty;
@@ -1543,7 +1607,7 @@ public partial class FullScreenMapControl : UserControl
         {
             if (_isEditingWaypoint)
             {
-                bool success = await TrackParserService.UpdateWaypointInGpxAsync(
+                var success = await TrackParserService.UpdateWaypointInGpxAsync(
                     _editingFilePath, _editingWaypointId, _editingOrigLat, _editingOrigLon, name, desc, lat, lon, ele);
 
                 if (success)
@@ -1559,8 +1623,8 @@ public partial class FullScreenMapControl : UserControl
             }
             else
             {
-                string gpxDir = OfflineDataService.GpxDirectory;
-                string savedPath = await TrackParserService.AppendWaypointToGpxAsync(name, lat, lon, ele, gpxDir, desc);
+                var gpxDir = OfflineDataService.GpxDirectory;
+                var savedPath = await TrackParserService.AppendWaypointToGpxAsync(name, lat, lon, ele, gpxDir, desc);
 
                 // Rescan track library so waypoints.gpx is indexed and visible
                 await TrackIndexService.RefreshAsync(forceFullRescan: true);
@@ -1611,7 +1675,9 @@ public partial class FullScreenMapControl : UserControl
             double? centerLon = null;
             try
             {
-                object? jsonObj = OpenSilver.Interop.ExecuteJavaScript("window.fullScreenMap ? window.fullScreenMap.getMapCenterJson() : null");
+                object? jsonObj =
+                    OpenSilver.Interop.ExecuteJavaScript(
+                        "window.fullScreenMap ? window.fullScreenMap.getMapCenterJson() : null");
                 if (jsonObj != null && !string.IsNullOrWhiteSpace(jsonObj.ToString()))
                 {
                     using var doc = System.Text.Json.JsonDocument.Parse(jsonObj.ToString()!);
@@ -1619,7 +1685,9 @@ public partial class FullScreenMapControl : UserControl
                     centerLon = doc.RootElement.GetProperty("lng").GetDouble();
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             if (centerLat.HasValue && centerLon.HasValue)
             {
@@ -1682,11 +1750,17 @@ public partial class FullScreenMapControl : UserControl
             BtnToggle3d.Background = _is3dActive ? tm.ButtonActiveBackground : tm.ButtonInactiveBackground;
             BtnToggle3d.BorderBrush = _is3dActive ? tm.ButtonActiveBorder : tm.ButtonInactiveBorder;
             BtnToggle3d.Foreground = _is3dActive ? tm.ButtonActiveForeground : tm.TextPrimary;
-            ToolTipService.SetToolTip(BtnToggle3d, _is3dActive ? "Switch to flat 2D top-down view" : "Switch to 3D perspective terrain view (right-click / Ctrl-drag to orbit)");
+            ToolTipService.SetToolTip(BtnToggle3d,
+                _is3dActive
+                    ? "Switch to flat 2D top-down view"
+                    : "Switch to 3D perspective terrain view (right-click / Ctrl-drag to orbit)");
         }
+
         if (BtnMenuToggle3d != null)
         {
-            BtnMenuToggle3d.Content = _is3dActive ? "🗺️ 3D Perspective: ON (Switch to 2D)" : "🏔️ 3D Perspective: OFF (Switch to 3D)";
+            BtnMenuToggle3d.Content = _is3dActive
+                ? "🗺️ 3D Perspective: ON (Switch to 2D)"
+                : "🏔️ 3D Perspective: OFF (Switch to 3D)";
             BtnMenuToggle3d.Background = _is3dActive ? tm.ButtonActiveBackground : tm.ButtonInactiveBackground;
             BtnMenuToggle3d.BorderBrush = _is3dActive ? tm.ButtonActiveBorder : tm.ButtonInactiveBorder;
             BtnMenuToggle3d.Foreground = _is3dActive ? tm.ButtonActiveForeground : tm.TextPrimary;
@@ -1723,7 +1797,8 @@ public partial class FullScreenMapControl : UserControl
 
         try
         {
-            Interop.ExecuteJavaScriptVoid("if (window.fullScreenMap && window.fullScreenMap.resetView) { window.fullScreenMap.resetView(); }");
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.fullScreenMap && window.fullScreenMap.resetView) { window.fullScreenMap.resetView(); }");
         }
         catch (Exception ex)
         {
@@ -1758,6 +1833,7 @@ public partial class FullScreenMapControl : UserControl
             TxtGpsIndicator.Text = "🟢 GPS Active";
             TxtGpsIndicator.Foreground = ThemeManager.Current.Accent;
         }
+
         _currentGpsStatusText = "GPS Active";
         GpsStatusChanged?.Invoke(this, _currentGpsStatusText);
 
@@ -1776,23 +1852,28 @@ public partial class FullScreenMapControl : UserControl
                     if (window.fullScreenMap && window.fullScreenMap.updateLivePosition) {
                         window.fullScreenMap.updateLivePosition($0, $1, $2, $3, $4);
                     }
-                ", _lastGpsPos.Latitude, _lastGpsPos.Longitude, _lastGpsPos.AccuracyM, _isTrackLocationActive, _lastHeading);
+                ", _lastGpsPos.Latitude, _lastGpsPos.Longitude, _lastGpsPos.AccuracyM, _isTrackLocationActive,
+                    _lastHeading);
             }
         }
-        catch { }
+        catch
+        {
+        }
 
         GeolocationService.StartTracking(
             onUpdate: (pos) =>
             {
                 if (!_isGpsActive) return;
 
-                double? currentHeading = pos.Heading;
+                var currentHeading = pos.Heading;
                 if (!currentHeading.HasValue && _lastGpsPos != null)
                 {
-                    double distKm = DistanceKm(_lastGpsPos.Latitude, _lastGpsPos.Longitude, pos.Latitude, pos.Longitude);
+                    var distKm = DistanceKm(_lastGpsPos.Latitude, _lastGpsPos.Longitude, pos.Latitude,
+                        pos.Longitude);
                     if (distKm >= 0.003) // moved at least 3 meters
                     {
-                        currentHeading = BearingDegrees(_lastGpsPos.Latitude, _lastGpsPos.Longitude, pos.Latitude, pos.Longitude);
+                        currentHeading = BearingDegrees(_lastGpsPos.Latitude, _lastGpsPos.Longitude, pos.Latitude,
+                            pos.Longitude);
                     }
                 }
 
@@ -1814,11 +1895,13 @@ public partial class FullScreenMapControl : UserControl
                             }
                         ", pos.Latitude, pos.Longitude, pos.AccuracyM, _isTrackLocationActive, _lastHeading);
                     }
-                    catch { }
+                    catch
+                    {
+                    }
 
                     if (TxtGpsIndicator != null)
                     {
-                        if (pos.AccuracyM.HasValue && pos.AccuracyM.Value > 65.0)
+                        if (pos.AccuracyM is > 65.0)
                         {
                             TxtGpsIndicator.Text = $"🟡 Coarse Fix ±{pos.AccuracyM:F0}m";
                             TxtGpsIndicator.Foreground = new SolidColorBrush(Color.FromArgb(255, 234, 179, 8)); // Amber
@@ -1830,6 +1913,7 @@ public partial class FullScreenMapControl : UserControl
                             TxtGpsIndicator.Foreground = ThemeManager.Current.Accent;
                             _currentGpsStatusText = $"GPS ±{pos.AccuracyM:F0}m";
                         }
+
                         GpsStatusChanged?.Invoke(this, _currentGpsStatusText);
                     }
 
@@ -1881,7 +1965,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
 
         UpdateGpsButtonState();
         UpdateTrackLocationButtonsState();
@@ -1891,6 +1977,7 @@ public partial class FullScreenMapControl : UserControl
             TxtGpsIndicator.Text = "GPS Off";
             TxtGpsIndicator.Foreground = ThemeManager.Current.TextSecondary;
         }
+
         _currentGpsStatusText = "GPS Off";
         GpsStatusChanged?.Invoke(this, _currentGpsStatusText);
     }
@@ -1928,7 +2015,9 @@ public partial class FullScreenMapControl : UserControl
                         }
                     ", _lastGpsPos.Latitude, _lastGpsPos.Longitude);
                 }
-                catch { }
+                catch
+                {
+                }
             }
         }
 
@@ -1945,13 +2034,15 @@ public partial class FullScreenMapControl : UserControl
             if (_isRecordingActive)
             {
                 if (TxtToggleGps != null) TxtToggleGps.Text = "GPS: ON (Recording Active)";
-                ToolTipService.SetToolTip(BtnToggleGps, "GPS is required while recording a track. Stop track recording to turn off GPS.");
+                ToolTipService.SetToolTip(BtnToggleGps,
+                    "GPS is required while recording a track. Stop track recording to turn off GPS.");
             }
             else
             {
                 if (TxtToggleGps != null) TxtToggleGps.Text = "GPS: ON";
                 ToolTipService.SetToolTip(BtnToggleGps, "Toggle GPS hardware receiver and position tracking");
             }
+
             BtnToggleGps.Background = tm.ButtonActiveBackground;
             BtnToggleGps.BorderBrush = tm.ButtonActiveBorder;
             BtnToggleGps.Foreground = tm.ButtonActiveForeground;
@@ -2051,12 +2142,12 @@ public partial class FullScreenMapControl : UserControl
     private void UpdatePowerIntervalButtonsState()
     {
         var tm = ThemeManager.Current;
-        int currentSec = GeolocationService.PowerSaverIntervalSeconds;
+        var currentSec = GeolocationService.PowerSaverIntervalSeconds;
 
         void StyleIntervalBtn(Button? btn, int targetSec)
         {
             if (btn == null) return;
-            bool isSelected = currentSec == targetSec;
+            var isSelected = currentSec == targetSec;
             btn.Background = isSelected ? tm.ButtonActiveBackground : tm.ButtonInactiveBackground;
             btn.BorderBrush = isSelected ? tm.ButtonActiveBorder : tm.ButtonInactiveBorder;
             btn.Foreground = isSelected ? tm.ButtonActiveForeground : tm.ButtonInactiveForeground;
@@ -2070,12 +2161,16 @@ public partial class FullScreenMapControl : UserControl
 
         if (TxtBatterySaverDetails != null)
         {
-            string desc = currentSec switch
+            var desc = currentSec switch
             {
-                15 => "High Detail (15s / 15m delta): Fast cadence for switchbacks, running, and cycling. Satellite GPS receiver stays active.",
-                60 => "Standard (1m / 15m delta): Recommended for hiking. Hardware sleeps ~95% between fixes, preserving battery while capturing trail turns.",
-                300 => "Extended (5m / 15m delta): High battery savings for all-day backpacking and long routes. Hardware sleeps >98% between fixes.",
-                900 => "Expedition (15m / 15m delta): Ultra battery conservation for multi-day trips with minimal charging. Logs waypoint milestones.",
+                15 =>
+                    "High Detail (15s / 15m delta): Fast cadence for switchbacks, running, and cycling. Satellite GPS receiver stays active.",
+                60 =>
+                    "Standard (1m / 15m delta): Recommended for hiking. Hardware sleeps ~95% between fixes, preserving battery while capturing trail turns.",
+                300 =>
+                    "Extended (5m / 15m delta): High battery savings for all-day backpacking and long routes. Hardware sleeps >98% between fixes.",
+                900 =>
+                    "Expedition (15m / 15m delta): Ultra battery conservation for multi-day trips with minimal charging. Logs waypoint milestones.",
                 _ => $"GPS duty-cycling interval: {currentSec}s with 15m motion filter."
             };
             TxtBatterySaverDetails.Text = desc;
@@ -2134,7 +2229,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
 
         // Start new persistent session in TrackStorageService for crash resilience
         try
@@ -2172,12 +2269,25 @@ public partial class FullScreenMapControl : UserControl
         _isRecordingActive = false;
         _recordingTimer?.Stop();
 
+        // 1. Immediately notify JavaScript map that recording state has ended
+        try
+        {
+            Interop.ExecuteJavaScriptVoid(@"
+                if (window.fullScreenMap && window.fullScreenMap.setRecordingState) {
+                    window.fullScreenMap.setRecordingState(false);
+                }
+            ");
+        }
+        catch { }
+
+        TrackFileInfo? finishedTrack = null;
         if (_currentTrack != null)
         {
             try
             {
-                await TrackStorageService.FinishTrackAsync(_currentTrack);
+                var trackToFinish = _currentTrack;
                 _currentTrack = null;
+                finishedTrack = await TrackStorageService.FinishTrackAsync(trackToFinish);
                 await RefreshSavedTracksSummaryAsync();
             }
             catch (Exception ex)
@@ -2189,16 +2299,21 @@ public partial class FullScreenMapControl : UserControl
         // Stopping Track recording turns off GPS automatically
         StopGps(force: true);
 
+        // 2. Immediately push updated tracks to map
+        UpdateImportedTracksOnMap();
+
+        // 3. Clear live track line on map so it doesn't shadow the saved track or intercept clicks,
+        // and switch elevation profile to the newly saved track if open.
         try
         {
+            var savedTrackId = finishedTrack?.Id ?? string.Empty;
             Interop.ExecuteJavaScriptVoid(@"
-                if (window.fullScreenMap && window.fullScreenMap.hideElevationProfile) {
-                    window.fullScreenMap.hideElevationProfile();
+                if (window.fullScreenMap && window.fullScreenMap.finishRecording) {
+                    window.fullScreenMap.finishRecording($0);
+                } else if (window.fullScreenMap && window.fullScreenMap.clearTrack) {
+                    window.fullScreenMap.clearTrack();
                 }
-                if (window.fullScreenMap && window.fullScreenMap.setRecordingState) {
-                    window.fullScreenMap.setRecordingState(false);
-                }
-            ");
+            ", savedTrackId);
         }
         catch { }
 
@@ -2209,7 +2324,7 @@ public partial class FullScreenMapControl : UserControl
     private async void AppendRecordedPoint(GeoPosition pos)
     {
         // Require genuine GPS fixes: reject coarse cell/Wi-Fi positioning (accuracy > 65m)
-        if (pos.AccuracyM.HasValue && pos.AccuracyM.Value > 65.0)
+        if (pos.AccuracyM is > 65.0)
         {
             return;
         }
@@ -2217,8 +2332,8 @@ public partial class FullScreenMapControl : UserControl
         if (_recordedPoints.Count > 0)
         {
             var prev = _recordedPoints.Last();
-            double d = DistanceKm(prev.Latitude, prev.Longitude, pos.Latitude, pos.Longitude);
-            double timeSec = _lastPointRecordedTime != DateTime.MinValue
+            var d = DistanceKm(prev.Latitude, prev.Longitude, pos.Latitude, pos.Longitude);
+            var timeSec = _lastPointRecordedTime != DateTime.MinValue
                 ? (pos.Timestamp - _lastPointRecordedTime).TotalSeconds
                 : 999;
 
@@ -2242,9 +2357,12 @@ public partial class FullScreenMapControl : UserControl
         {
             try
             {
-                await TrackStorageService.AppendPointAsync(_currentTrack, pos.Latitude, pos.Longitude, pos.AltitudeM, pos.AccuracyM);
+                await TrackStorageService.AppendPointAsync(_currentTrack, pos.Latitude, pos.Longitude, pos.AltitudeM,
+                    pos.AccuracyM);
             }
-            catch { }
+            catch
+            {
+            }
         }
 
         try
@@ -2255,23 +2373,25 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", pos.Latitude, pos.Longitude, pos.AltitudeM ?? 0);
         }
-        catch { }
+        catch
+        {
+        }
 
         UpdateRecordingDisplay();
     }
 
     private void UpdateRecordingDisplay()
     {
-        TimeSpan elapsed = _recordingStartTime.HasValue
+        var elapsed = _recordingStartTime.HasValue
             ? DateTime.UtcNow - _recordingStartTime.Value
             : TimeSpan.Zero;
 
-        bool isMetric = ViewModel?.IsMetric ?? true;
-        string distStr = isMetric
+        var isMetric = ViewModel?.IsMetric ?? true;
+        var distStr = isMetric
             ? $"{_totalRecordedDistanceKm:F2} km"
             : $"{_totalRecordedDistanceKm * 0.621371:F2} mi";
 
-        string timeStr = elapsed.TotalHours >= 1
+        var timeStr = elapsed.TotalHours >= 1
             ? $"{(int)elapsed.TotalHours}:{elapsed.Minutes:D2}:{elapsed.Seconds:D2}"
             : $"{elapsed.Minutes:D2}:{elapsed.Seconds:D2}";
 
@@ -2322,7 +2442,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void UpdateRecordingButtonState()
@@ -2367,7 +2489,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ");
         }
-        catch { }
+        catch
+        {
+        }
 
         UpdateRecordingDisplay();
     }
@@ -2375,8 +2499,8 @@ public partial class FullScreenMapControl : UserControl
     private async void BtnExportGpx_Click(object sender, RoutedEventArgs e)
     {
         if (_recordedPoints.Count == 0) return;
-        string gpx = GenerateGpx("Pointed Horizons GPS Track", _recordedPoints);
-        string filename = $"track_{DateTime.Now:yyyyMMdd_HHmmss}.gpx";
+        var gpx = GenerateGpx("Pointed Horizons GPS Track", _recordedPoints);
+        var filename = $"track_{DateTime.Now:yyyyMMdd_HHmmss}.gpx";
         DownloadFile(filename, gpx, "application/gpx+xml");
 
         // Also write to offline GPX directory on disk if supported so it appears in library
@@ -2384,11 +2508,11 @@ public partial class FullScreenMapControl : UserControl
         {
             try
             {
-                string gpxDir = OfflineDataService.GpxDirectory;
+                var gpxDir = OfflineDataService.GpxDirectory;
                 if (!Directory.Exists(gpxDir)) Directory.CreateDirectory(gpxDir);
-                string fullPath = Path.Combine(gpxDir, filename);
+                var fullPath = Path.Combine(gpxDir, filename);
                 File.WriteAllText(fullPath, gpx, Encoding.UTF8);
-                await TrackIndexService.RefreshAsync(forceFullRescan: true);
+                await TrackIndexService.AddOrUpdateTrackFileAsync(fullPath);
             }
             catch (Exception ex)
             {
@@ -2400,7 +2524,7 @@ public partial class FullScreenMapControl : UserControl
     private void BtnExportGeoJson_Click(object sender, RoutedEventArgs e)
     {
         if (_recordedPoints.Count == 0) return;
-        string json = GenerateGeoJson("Pointed Horizons GPS Track", _recordedPoints);
+        var json = GenerateGeoJson("Pointed Horizons GPS Track", _recordedPoints);
         DownloadFile($"track_{DateTime.Now:yyyyMMdd_HHmmss}.geojson", json, "application/geo+json");
     }
 
@@ -2417,14 +2541,17 @@ public partial class FullScreenMapControl : UserControl
         sb.AppendLine("    <trkseg>");
         foreach (var pt in points)
         {
-            sb.Append($"      <trkpt lat=\"{pt.Latitude.ToString(CultureInfo.InvariantCulture)}\" lon=\"{pt.Longitude.ToString(CultureInfo.InvariantCulture)}\">");
+            sb.Append(
+                $"      <trkpt lat=\"{pt.Latitude.ToString(CultureInfo.InvariantCulture)}\" lon=\"{pt.Longitude.ToString(CultureInfo.InvariantCulture)}\">");
             if (pt.AltitudeM.HasValue)
             {
                 sb.Append($"<ele>{pt.AltitudeM.Value.ToString("F1", CultureInfo.InvariantCulture)}</ele>");
             }
+
             sb.Append($"<time>{pt.Timestamp:yyyy-MM-ddTHH:mm:ssZ}</time>");
             sb.AppendLine("</trkpt>");
         }
+
         sb.AppendLine("    </trkseg>");
         sb.AppendLine("  </trk>");
         sb.AppendLine("</gpx>");
@@ -2437,7 +2564,8 @@ public partial class FullScreenMapControl : UserControl
         var coords = string.Join(",", ptList.Select(p =>
             $"[{p.Longitude.ToString(CultureInfo.InvariantCulture)},{p.Latitude.ToString(CultureInfo.InvariantCulture)}]"));
 
-        return $"{{\"type\":\"FeatureCollection\",\"features\":[{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"LineString\",\"coordinates\":[{coords}]}},\"properties\":{{\"name\":{System.Text.Json.JsonSerializer.Serialize(trackName)},\"points\":{ptList.Count}}}}} ]}}";
+        return
+            $"{{\"type\":\"FeatureCollection\",\"features\":[{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"LineString\",\"coordinates\":[{coords}]}},\"properties\":{{\"name\":{System.Text.Json.JsonSerializer.Serialize(trackName)},\"points\":{ptList.Count}}}}} ]}}";
     }
 
     private void DownloadFile(string filename, string content, string mimeType)
@@ -2460,7 +2588,9 @@ public partial class FullScreenMapControl : UserControl
                 })($0, $1, $2);
             ", filename, content, mimeType);
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     #region Saved Tracks Overlay & History
@@ -2508,12 +2638,13 @@ public partial class FullScreenMapControl : UserControl
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
             }
+
             TxtNoTracks.Foreground = ThemeManager.Current.TextMuted;
             TracksListContainer.Children.Add(TxtNoTracks);
             return;
         }
 
-        Style? pillStyle = TryFindResource("PillButtonStyle") as Style;
+        var pillStyle = TryFindResource("PillButtonStyle") as Style;
 
         foreach (var meta in tracks)
         {
@@ -2525,7 +2656,7 @@ public partial class FullScreenMapControl : UserControl
     private Border CreateTrackItemCard(TrackMetadata meta, Style? pillStyle)
     {
         var tm = ThemeManager.Current;
-        bool isDark = tm.IsDark;
+        var isDark = tm.IsDark;
 
         var card = new Border
         {
@@ -2555,7 +2686,7 @@ public partial class FullScreenMapControl : UserControl
         Grid.SetColumn(titleBlock, 0);
         headerGrid.Children.Add(titleBlock);
 
-        string badgeText = meta.IsActive ? "ACTIVE" : (meta.Name.Contains("(Recovered)") ? "RECOVERED" : "SAVED");
+        var badgeText = meta.IsActive ? "ACTIVE" : (meta.Name.Contains("(Recovered)") ? "RECOVERED" : "SAVED");
         var badgeBrush = meta.IsActive
             ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
             : (meta.Name.Contains("(Recovered)")
@@ -2584,13 +2715,13 @@ public partial class FullScreenMapControl : UserControl
         stack.Children.Add(headerGrid);
 
         // Line 2: Details (Date, duration, distance, points)
-        bool isMetric = ViewModel?.IsMetric ?? true;
-        string distStr = isMetric
+        var isMetric = ViewModel?.IsMetric ?? true;
+        var distStr = isMetric
             ? $"{meta.TotalDistanceKm:F2} km"
             : $"{meta.TotalDistanceKm * 0.621371:F2} mi";
         var dur = meta.Duration;
-        string durStr = $"{(int)dur.TotalMinutes}m {dur.Seconds:D2}s";
-        string timeStr = meta.StartTime.ToLocalTime().ToString("MMM d, yyyy h:mm tt");
+        var durStr = $"{(int)dur.TotalMinutes}m {dur.Seconds:D2}s";
+        var timeStr = meta.StartTime.ToLocalTime().ToString("MMM d, yyyy h:mm tt");
 
         var detailsBlock = new TextBlock
         {
@@ -2622,20 +2753,11 @@ public partial class FullScreenMapControl : UserControl
             return btn;
         }
 
-        var btnShow = CreateActionButton("👁️ Show", async (s, e) =>
-        {
-            await ShowTrackOnMapAsync(meta.Id);
-        });
+        var btnShow = CreateActionButton("👁️ Show", async (s, e) => { await ShowTrackOnMapAsync(meta.Id); });
 
-        var btnGpx = CreateActionButton("💾 GPX", async (s, e) =>
-        {
-            await ExportTrackGpxAsync(meta.Id);
-        });
+        var btnGpx = CreateActionButton("💾 GPX", async (s, e) => { await ExportTrackGpxAsync(meta.Id); });
 
-        var btnGeoJson = CreateActionButton("💾 GeoJSON", async (s, e) =>
-        {
-            await ExportTrackGeoJsonAsync(meta.Id);
-        });
+        var btnGeoJson = CreateActionButton("💾 GeoJSON", async (s, e) => { await ExportTrackGeoJsonAsync(meta.Id); });
 
         var btnDelete = CreateActionButton("🗑️ Delete", async (s, e) =>
         {
@@ -2664,7 +2786,7 @@ public partial class FullScreenMapControl : UserControl
         BtnCloseTracksList_Click(this, new RoutedEventArgs());
 
         var coords = track.Points.Select(p => new double[] { p.Lon, p.Lat }).ToList();
-        string json = System.Text.Json.JsonSerializer.Serialize(coords);
+        var json = System.Text.Json.JsonSerializer.Serialize(coords);
 
         try
         {
@@ -2674,10 +2796,12 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", json);
         }
-        catch { }
+        catch
+        {
+        }
 
-        bool isMetric = ViewModel?.IsMetric ?? true;
-        string distStr = isMetric
+        var isMetric = ViewModel?.IsMetric ?? true;
+        var distStr = isMetric
             ? $"{track.TotalDistanceKm:F2} km"
             : $"{track.TotalDistanceKm * 0.621371:F2} mi";
 
@@ -2692,7 +2816,8 @@ public partial class FullScreenMapControl : UserControl
         var track = await TrackStorageService.GetTrackByIdAsync(trackId);
         if (track == null || track.Points.Count == 0) return;
 
-        string gpx = GenerateGpx(track.Name, track.Points.Select(p => new GeoPosition(p.Lat, p.Lon, p.Ele, p.Acc, p.Time)));
+        var gpx = GenerateGpx(track.Name,
+            track.Points.Select(p => new GeoPosition(p.Lat, p.Lon, p.Ele, p.Acc, p.Time)));
         DownloadFile($"{SanitizeFilename(track.Name)}.gpx", gpx, "application/gpx+xml");
     }
 
@@ -2701,7 +2826,8 @@ public partial class FullScreenMapControl : UserControl
         var track = await TrackStorageService.GetTrackByIdAsync(trackId);
         if (track == null || track.Points.Count == 0) return;
 
-        string geojson = GenerateGeoJson(track.Name, track.Points.Select(p => new GeoPosition(p.Lat, p.Lon, p.Ele, p.Acc, p.Time)));
+        var geojson = GenerateGeoJson(track.Name,
+            track.Points.Select(p => new GeoPosition(p.Lat, p.Lon, p.Ele, p.Acc, p.Time)));
         DownloadFile($"{SanitizeFilename(track.Name)}.geojson", geojson, "application/geo+json");
     }
 
@@ -2732,7 +2858,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", _isPadUsVisible);
         }
-        catch { }
+        catch
+        {
+        }
 
         UpdateLayerButtons();
     }
@@ -2795,7 +2923,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", overlayType, visible);
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     private void OnMapTilerApiKeyChanged()
@@ -2813,7 +2943,7 @@ public partial class FullScreenMapControl : UserControl
 
     public void UpdateMapTilerState()
     {
-        bool isConfigured = MapTilerService.IsConfigured;
+        var isConfigured = MapTilerService.IsConfigured;
         if (MenuWeatherSection != null)
         {
             MenuWeatherSection.Visibility = isConfigured ? Visibility.Visible : Visibility.Collapsed;
@@ -2827,7 +2957,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", MapTilerService.ApiKey ?? "");
         }
-        catch { }
+        catch
+        {
+        }
 
         UpdateWeatherButtons();
     }
@@ -2889,8 +3021,10 @@ public partial class FullScreenMapControl : UserControl
         try
         {
             var payload = OfflineDataService.GetPmTilesConfigPayload();
-            string json = System.Text.Json.JsonSerializer.Serialize(payload);
-            Interop.ExecuteJavaScriptVoid("if (window.fullScreenMap && window.fullScreenMap.setPmTilesLayers) { window.fullScreenMap.setPmTilesLayers(JSON.parse($0)); }", json);
+            var json = System.Text.Json.JsonSerializer.Serialize(payload);
+            Interop.ExecuteJavaScriptVoid(
+                "if (window.fullScreenMap && window.fullScreenMap.setPmTilesLayers) { window.fullScreenMap.setPmTilesLayers(JSON.parse($0)); }",
+                json);
         }
         catch (Exception ex)
         {
@@ -2904,8 +3038,8 @@ public partial class FullScreenMapControl : UserControl
     {
         try
         {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(appData, "PointedHorizons", "last_map_layer.txt");
+            var dir = OfflineDataService.GetSettingsDirectory();
+            return string.IsNullOrEmpty(dir) ? string.Empty : Path.Combine(dir, "last_map_layer.txt");
         }
         catch
         {
@@ -2917,10 +3051,10 @@ public partial class FullScreenMapControl : UserControl
     {
         try
         {
-            string localFilePath = GetLastLayerFilePath();
+            var localFilePath = GetLastLayerFilePath();
             if (!string.IsNullOrEmpty(localFilePath) && File.Exists(localFilePath))
             {
-                string saved = File.ReadAllText(localFilePath).Trim().ToLowerInvariant();
+                var saved = File.ReadAllText(localFilePath).Trim().ToLowerInvariant();
                 if (!string.IsNullOrWhiteSpace(saved))
                 {
                     if (saved == "pmtiles" && !OfflineDataService.IsPmTilesSupported) return "topo";
@@ -2928,7 +3062,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             }
         }
-        catch { }
+        catch
+        {
+        }
 
         try
         {
@@ -2940,7 +3076,10 @@ public partial class FullScreenMapControl : UserControl
                 return str;
             }
         }
-        catch { }
+        catch
+        {
+        }
+
         return "topo";
     }
 
@@ -2950,22 +3089,27 @@ public partial class FullScreenMapControl : UserControl
         {
             Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", LastLayerStorageKey, layerName);
         }
-        catch { }
+        catch
+        {
+        }
 
         try
         {
-            string localFilePath = GetLastLayerFilePath();
+            var localFilePath = GetLastLayerFilePath();
             if (!string.IsNullOrEmpty(localFilePath))
             {
-                string? dir = Path.GetDirectoryName(localFilePath);
+                var dir = Path.GetDirectoryName(localFilePath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
                     Directory.CreateDirectory(dir);
                 }
+
                 File.WriteAllText(localFilePath, layerName);
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     public void SetBaseLayer(string layerName)
@@ -2985,7 +3129,9 @@ public partial class FullScreenMapControl : UserControl
                 }
             ", layerName);
         }
-        catch { }
+        catch
+        {
+        }
 
         UpdateLayerButtons();
     }
@@ -3041,24 +3187,24 @@ public partial class FullScreenMapControl : UserControl
     private static double DistanceKm(double lat1, double lon1, double lat2, double lon2)
     {
         const double R = 6371.0;
-        double dLat = (lat2 - lat1) * Math.PI / 180.0;
-        double dLon = (lon2 - lon1) * Math.PI / 180.0;
-        double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                   Math.Cos(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) *
-                   Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        double c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        var dLat = (lat2 - lat1) * Math.PI / 180.0;
+        var dLon = (lon2 - lon1) * Math.PI / 180.0;
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
         return R * c;
     }
 
     private static double BearingDegrees(double lat1, double lon1, double lat2, double lon2)
     {
-        double phi1 = lat1 * Math.PI / 180.0;
-        double phi2 = lat2 * Math.PI / 180.0;
-        double deltaLambda = (lon2 - lon1) * Math.PI / 180.0;
+        var phi1 = lat1 * Math.PI / 180.0;
+        var phi2 = lat2 * Math.PI / 180.0;
+        var deltaLambda = (lon2 - lon1) * Math.PI / 180.0;
 
-        double y = Math.Sin(deltaLambda) * Math.Cos(phi2);
-        double x = Math.Cos(phi1) * Math.Sin(phi2) - Math.Sin(phi1) * Math.Cos(phi2) * Math.Cos(deltaLambda);
-        double theta = Math.Atan2(y, x);
+        var y = Math.Sin(deltaLambda) * Math.Cos(phi2);
+        var x = Math.Cos(phi1) * Math.Sin(phi2) - Math.Sin(phi1) * Math.Cos(phi2) * Math.Cos(deltaLambda);
+        var theta = Math.Atan2(y, x);
         return (theta * 180.0 / Math.PI + 360.0) % 360.0;
     }
 
@@ -3068,6 +3214,7 @@ public partial class FullScreenMapControl : UserControl
         {
             oldVm.PropertyChanged -= ViewModel_PropertyChanged;
         }
+
         if (e.NewValue is MainViewModel newVm)
         {
             newVm.PropertyChanged += ViewModel_PropertyChanged;
@@ -3077,10 +3224,9 @@ public partial class FullScreenMapControl : UserControl
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.ObserverElevationDisplay) ||
-            e.PropertyName == nameof(MainViewModel.IsMetric))
+        if (e.PropertyName is nameof(MainViewModel.ObserverElevationDisplay) or nameof(MainViewModel.IsMetric))
         {
-            bool isMetric = ViewModel?.IsMetric ?? false;
+            var isMetric = ViewModel?.IsMetric ?? false;
             try
             {
                 Interop.ExecuteJavaScriptVoid(@"
@@ -3089,7 +3235,9 @@ public partial class FullScreenMapControl : UserControl
                     }
                 ", isMetric);
             }
-            catch { }
+            catch
+            {
+            }
 
             Dispatcher.BeginInvoke(() => UpdateElevationDisplay(_lastPointerLat, _lastPointerLon));
         }
@@ -3097,25 +3245,26 @@ public partial class FullScreenMapControl : UserControl
 
     private async void UpdateElevationDisplay(double lat, double lon)
     {
-        bool isMetric = ViewModel?.IsMetric ?? false;
+        var isMetric = ViewModel?.IsMetric ?? false;
 
         // Try getting elevation from DEM tiles
-        double? elev = DemService.GetElevation(lat, lon);
+        var elev = DemService.GetElevation(lat, lon);
         if (!elev.HasValue)
         {
             elev = await DemService.GetElevationAsync(lat, lon);
         }
 
         string rawElevText;
-        if (elev.HasValue && elev.Value > -500)
+        if (elev is > -500)
         {
-            double m = elev.Value;
-            double ft = m * 3.28084;
+            var m = elev.Value;
+            var ft = m * 3.28084;
             rawElevText = isMetric
                 ? $"{Math.Round(m):N0} m"
                 : $"{Math.Round(ft):N0} ft";
         }
-        else if (ViewModel != null && Math.Abs(ViewModel.Latitude - lat) < 0.001 && Math.Abs(ViewModel.Longitude - lon) < 0.001)
+        else if (ViewModel != null && Math.Abs(ViewModel.Latitude - lat) < 0.001 &&
+                 Math.Abs(ViewModel.Longitude - lon) < 0.001)
         {
             rawElevText = ViewModel.ObserverElevationDisplay;
         }
@@ -3125,12 +3274,13 @@ public partial class FullScreenMapControl : UserControl
         }
 
         _lastElevationFormatted = rawElevText;
-        string elevText = $"⛰️ {rawElevText}";
+        var elevText = $"⛰️ {rawElevText}";
 
         if (TxtPointerElevation != null)
         {
             TxtPointerElevation.Text = elevText;
         }
+
         UpdateLocationElevationBox(lat, lon);
     }
 }

@@ -8,39 +8,30 @@ using PointedHorizons.Services;
 
 namespace PointedHorizons.Controls;
 
-public partial class GeoNamesSearchControl : UserControl
+public partial class GeoNamesSearchControl
 {
     public event EventHandler<GeoNamesResult>? LocationSelected;
     public event EventHandler? CloseRequested;
 
-    private readonly List<Border> _resultCards = new();
+    private readonly List<Border> _resultCards = [];
     private bool _isSearching;
 
     public GeoNamesSearchControl()
     {
         InitializeComponent();
-        Loaded += GeoNamesSearchControl_Loaded;
-    }
-
-    private void GeoNamesSearchControl_Loaded(object sender, RoutedEventArgs e)
-    {
-        UpdateTheme(ThemeManager.Current.IsDark);
-        UpdateAccountInfo();
+        Loaded += (_, _) =>
+        {
+            UpdateTheme();
+            UpdateAccountInfo();
+        };
     }
 
     public void UpdateAccountInfo()
     {
-        if (TxtGeoNamesAccount != null)
-        {
-            if (GeoNamesService.IsConfigured)
-            {
-                TxtGeoNamesAccount.Text = $"Account: {GeoNamesService.Username}";
-            }
-            else
-            {
-                TxtGeoNamesAccount.Text = "No GeoNames username set (configure in Options)";
-            }
-        }
+        if (TxtGeoNamesAccount == null) return;
+        TxtGeoNamesAccount.Text = GeoNamesService.IsConfigured
+            ? $"Account: {GeoNamesService.Username}"
+            : "No GeoNames username set (configure in Options)";
     }
 
     public void FocusSearchInput()
@@ -50,7 +41,7 @@ public partial class GeoNamesSearchControl : UserControl
         TxtSearchQuery?.SelectAll();
     }
 
-    public void UpdateTheme(bool isDark)
+    public void UpdateTheme(bool _ = false)
     {
         var tm = ThemeManager.Current;
 
@@ -114,7 +105,7 @@ public partial class GeoNamesSearchControl : UserControl
     {
         if (_isSearching) return;
 
-        string query = TxtSearchQuery?.Text?.Trim() ?? string.Empty;
+        var query = TxtSearchQuery?.Text?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(query))
         {
             if (TxtSearchStatus != null)
@@ -122,6 +113,7 @@ public partial class GeoNamesSearchControl : UserControl
                 TxtSearchStatus.Text = "Please enter a location name to search.";
                 TxtSearchStatus.Foreground = new SolidColorBrush(Colors.Orange);
             }
+
             return;
         }
 
@@ -129,9 +121,11 @@ public partial class GeoNamesSearchControl : UserControl
         {
             if (TxtSearchStatus != null)
             {
-                TxtSearchStatus.Text = "GeoNames username is not set. Please enter your free username in Settings / Options.";
+                TxtSearchStatus.Text =
+                    "GeoNames username is not set. Please enter your free username in Settings / Options.";
                 TxtSearchStatus.Foreground = new SolidColorBrush(Colors.Orange);
             }
+
             return;
         }
 
@@ -155,6 +149,7 @@ public partial class GeoNamesSearchControl : UserControl
                     TxtSearchStatus.Text = $"⚠️ {errorMessage}";
                     TxtSearchStatus.Foreground = new SolidColorBrush(Colors.Orange);
                 }
+
                 return;
             }
 
@@ -183,19 +178,21 @@ public partial class GeoNamesSearchControl : UserControl
         ResultsPanel.Children.Clear();
         _resultCards.Clear();
 
-        if (results == null || results.Count == 0)
+        if (results.Count == 0)
         {
             if (TxtSearchStatus != null)
             {
                 TxtSearchStatus.Text = $"No locations found matching \"{query}\". Try a broader term.";
                 TxtSearchStatus.Foreground = ThemeManager.Current.TextMuted;
             }
+
             return;
         }
 
         if (TxtSearchStatus != null)
         {
-            TxtSearchStatus.Text = $"Found {results.Count} result{(results.Count == 1 ? "" : "s")}. Tap a location to select:";
+            TxtSearchStatus.Text =
+                $"Found {results.Count} result{(results.Count == 1 ? "" : "s")}. Tap a location to select:";
             TxtSearchStatus.Foreground = ThemeManager.Current.Accent;
         }
 
@@ -239,7 +236,7 @@ public partial class GeoNamesSearchControl : UserControl
             card.Child = stack;
 
             // Hover styling
-            card.MouseEnter += (s, e) =>
+            card.MouseEnter += (_, _) =>
             {
                 card.Background = tm.ButtonActiveBackground;
                 card.BorderBrush = tm.ButtonActiveBorder;
@@ -247,7 +244,7 @@ public partial class GeoNamesSearchControl : UserControl
                 txtSubtitle.Foreground = tm.ButtonActiveForeground;
             };
 
-            card.MouseLeave += (s, e) =>
+            card.MouseLeave += (_, _) =>
             {
                 card.Background = tm.ButtonInactiveBackground;
                 card.BorderBrush = tm.ButtonInactiveBorder;
@@ -256,7 +253,7 @@ public partial class GeoNamesSearchControl : UserControl
             };
 
             // Selection action
-            card.MouseLeftButtonDown += (s, e) =>
+            card.MouseLeftButtonDown += (_, _) =>
             {
                 LocationSelected?.Invoke(this, item);
                 CloseRequested?.Invoke(this, EventArgs.Empty);
@@ -267,9 +264,8 @@ public partial class GeoNamesSearchControl : UserControl
         }
     }
 
-    private void BtnClose_Click(object sender, RoutedEventArgs e)
+    private void BtnClose_Click(object? sender, RoutedEventArgs e)
     {
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 }
-

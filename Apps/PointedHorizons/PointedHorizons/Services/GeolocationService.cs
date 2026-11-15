@@ -5,7 +5,13 @@ using OpenSilver;
 
 namespace PointedHorizons.Services;
 
-public record GeoPosition(double Latitude, double Longitude, double? AltitudeM, double? AccuracyM, DateTime Timestamp, double? Heading = null);
+public record GeoPosition(
+    double Latitude,
+    double Longitude,
+    double? AltitudeM,
+    double? AccuracyM,
+    DateTime Timestamp,
+    double? Heading = null);
 
 /// <summary>
 /// Bridge hook for platform-specific background location services (e.g. Android Foreground Service).
@@ -19,11 +25,8 @@ public static class BackgroundLocationBridge
 public static class GeolocationService
 {
     private static bool _isTracking;
-    public static bool BatterySaverMode
-    {
-        get => true;
-        set { }
-    }
+
+    public static bool BatterySaverMode { get; set; } = true;
 
     private const string GpsIntervalStorageKey = "pointedhorizons_gps_interval";
     private static int _powerSaverIntervalSeconds = 60;
@@ -49,9 +52,12 @@ public static class GeolocationService
             _powerSaverIntervalSeconds = NormalizeInterval(value);
             try
             {
-                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", GpsIntervalStorageKey, _powerSaverIntervalSeconds.ToString());
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", GpsIntervalStorageKey,
+                    _powerSaverIntervalSeconds.ToString());
             }
-            catch { }
+            catch
+            {
+            }
         }
     }
 
@@ -62,12 +68,14 @@ public static class GeolocationService
         try
         {
             object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", GpsIntervalStorageKey);
-            if (val is string s && int.TryParse(s, out int sec) && sec > 0)
+            if (val is string s && int.TryParse(s, out var sec) && sec > 0)
             {
                 _powerSaverIntervalSeconds = NormalizeInterval(sec);
             }
         }
-        catch { }
+        catch
+        {
+        }
     }
 
     /// <summary>
@@ -81,8 +89,12 @@ public static class GeolocationService
         Action<double, double, object?, object?, object?> onCoords = (lat, lon, altObj, accObj, headObj) =>
         {
             double? alt = altObj is double dAlt ? dAlt : (double.TryParse(altObj?.ToString(), out var pa) ? pa : null);
-            double? acc = accObj is double dAcc ? dAcc : (double.TryParse(accObj?.ToString(), out var pac) ? pac : null);
-            double? heading = headObj is double dHead ? dHead : (double.TryParse(headObj?.ToString(), out var ph) ? ph : null);
+            double? acc = accObj is double dAcc
+                ? dAcc
+                : (double.TryParse(accObj?.ToString(), out var pac) ? pac : null);
+            double? heading = headObj is double dHead
+                ? dHead
+                : (double.TryParse(headObj?.ToString(), out var ph) ? ph : null);
             tcs.TrySetResult(new GeoPosition(lat, lon, alt, acc, DateTime.UtcNow, heading));
         };
 
@@ -94,7 +106,7 @@ public static class GeolocationService
 
         // Always force high accuracy to ensure genuine GPS satellite hardware fixes and avoid cell/wifi positioning
         const bool highAcc = true;
-        int maxAgeMs = PowerSaverIntervalSeconds * 1000;
+        var maxAgeMs = PowerSaverIntervalSeconds * 1000;
 
         try
         {
@@ -150,7 +162,8 @@ public static class GeolocationService
     /// Starts live GPS tracking via navigator.geolocation.watchPosition and platform background service.
     /// Configured for high battery efficiency by default.
     /// </summary>
-    public static void StartTracking(Action<GeoPosition> onUpdate, Action<string>? onError = null, bool startBackgroundService = true)
+    public static void StartTracking(Action<GeoPosition> onUpdate, Action<string>? onError = null,
+        bool startBackgroundService = true)
     {
         _isTracking = true;
 
@@ -158,8 +171,12 @@ public static class GeolocationService
         {
             if (!_isTracking) return;
             double? alt = altObj is double dAlt ? dAlt : (double.TryParse(altObj?.ToString(), out var pa) ? pa : null);
-            double? acc = accObj is double dAcc ? dAcc : (double.TryParse(accObj?.ToString(), out var pac) ? pac : null);
-            double? heading = headObj is double dHead ? dHead : (double.TryParse(headObj?.ToString(), out var ph) ? ph : null);
+            double? acc = accObj is double dAcc
+                ? dAcc
+                : (double.TryParse(accObj?.ToString(), out var pac) ? pac : null);
+            double? heading = headObj is double dHead
+                ? dHead
+                : (double.TryParse(headObj?.ToString(), out var ph) ? ph : null);
             onUpdate(new GeoPosition(lat, lon, alt, acc, DateTime.UtcNow, heading));
         };
 
@@ -192,9 +209,9 @@ public static class GeolocationService
         // Always force high accuracy to ensure genuine GPS satellite hardware fixes and avoid cell/wifi positioning
         const bool highAcc = true;
         // In power saver mode, accept cached positions based on configured interval and avoid aggressive GPS wakeups
-        int intervalMs = PowerSaverIntervalSeconds * 1000;
-        int maxAgeMs = intervalMs;
-        int timeoutMs = Math.Max(intervalMs + 5000, 15000);
+        var intervalMs = PowerSaverIntervalSeconds * 1000;
+        var maxAgeMs = intervalMs;
+        var timeoutMs = Math.Max(intervalMs + 5000, 15000);
 
         try
         {
@@ -252,7 +269,9 @@ public static class GeolocationService
             BackgroundLocationBridge.ToggleForegroundService?.Invoke(false);
             BackgroundLocationBridge.NativePositionReceived = null;
         }
-        catch { }
+        catch
+        {
+        }
 
         try
         {

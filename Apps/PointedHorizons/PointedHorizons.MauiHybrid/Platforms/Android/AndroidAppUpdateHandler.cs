@@ -14,7 +14,7 @@ namespace PointedHorizons.MauiHybrid;
 
 public static class AndroidAppUpdateHandler
 {
-    private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+    private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     public static void Initialize()
     {
@@ -32,7 +32,7 @@ public static class AndroidAppUpdateHandler
             throw new InvalidOperationException("Installer URL is missing from the release entry.");
         }
 
-        string? fileName = release.InstallerFileName;
+        var fileName = release.InstallerFileName;
         if (string.IsNullOrWhiteSpace(fileName))
         {
             try
@@ -49,8 +49,8 @@ public static class AndroidAppUpdateHandler
         var appContext = Android.App.Application.Context;
 
         // 1. Download to temporary cache file first to verify SHA-1 and ensure progress tracking
-        string cacheDir = appContext.CacheDir?.AbsolutePath ?? Path.GetTempPath();
-        string tempFilePath = Path.Combine(cacheDir, $"update_{Guid.NewGuid():N}_{fileName}");
+        var cacheDir = appContext.CacheDir?.AbsolutePath ?? Path.GetTempPath();
+        var tempFilePath = Path.Combine(cacheDir, $"update_{Guid.NewGuid():N}_{fileName}");
 
         statusCallback?.Invoke("Connecting to update server...");
 
@@ -58,15 +58,15 @@ public static class AndroidAppUpdateHandler
         {
             response.EnsureSuccessStatusCode();
 
-            long totalBytes = response.Content.Headers.ContentLength ?? -1L;
+            var totalBytes = response.Content.Headers.ContentLength ?? -1L;
             statusCallback?.Invoke(totalBytes > 0
                 ? $"Downloading APK ({totalBytes / (1024.0 * 1024.0):F1} MB)..."
                 : "Downloading APK...");
 
-            using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
-            using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            await using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
             {
-                byte[] buffer = new byte[81920];
+                var buffer = new byte[81920];
                 long totalRead = 0;
                 int bytesRead;
 
@@ -75,7 +75,7 @@ public static class AndroidAppUpdateHandler
                     await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
                     totalRead += bytesRead;
 
-                    double percent = totalBytes > 0 ? ((double)totalRead / totalBytes * 100.0) : 0.0;
+                    var percent = totalBytes > 0 ? ((double)totalRead / totalBytes * 100.0) : 0.0;
                     progress?.Report((totalRead, totalBytes, percent));
                 }
 
@@ -85,9 +85,9 @@ public static class AndroidAppUpdateHandler
                     statusCallback?.Invoke("Verifying APK integrity (SHA-1)...");
                     fileStream.Position = 0;
                     using var sha1 = SHA1.Create();
-                    byte[] hash = sha1.ComputeHash(fileStream);
-                    string calculatedHex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
-                    string expectedHex = release.InstallerFileSha1.Replace("-", "").Trim().ToUpperInvariant();
+                    var hash = sha1.ComputeHash(fileStream);
+                    var calculatedHex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
+                    var expectedHex = release.InstallerFileSha1.Replace("-", "").Trim().ToUpperInvariant();
 
                     if (!string.Equals(calculatedHex, expectedHex, StringComparison.OrdinalIgnoreCase))
                     {
@@ -121,7 +121,7 @@ public static class AndroidAppUpdateHandler
                         using var cursor = resolver.Query(MediaStore.Downloads.ExternalContentUri!, projection, selection, selectionArgs, null);
                         if (cursor != null && cursor.MoveToFirst())
                         {
-                            long id = cursor.GetLong(cursor.GetColumnIndexOrThrow(IBaseColumns.Id));
+                            var id = cursor.GetLong(cursor.GetColumnIndexOrThrow(IBaseColumns.Id));
                             var existingUri = ContentUris.WithAppendedId(MediaStore.Downloads.ExternalContentUri!, id);
                             resolver.Delete(existingUri, null, null);
                         }
@@ -137,8 +137,8 @@ public static class AndroidAppUpdateHandler
                     mediaStoreUri = resolver.Insert(MediaStore.Downloads.ExternalContentUri!, values);
                     if (mediaStoreUri != null)
                     {
-                        using (var src = File.OpenRead(tempFilePath))
-                        using (var dest = resolver.OpenOutputStream(mediaStoreUri))
+                        await using (var src = File.OpenRead(tempFilePath))
+                        await using (var dest = resolver.OpenOutputStream(mediaStoreUri))
                         {
                             if (dest != null)
                             {
@@ -175,7 +175,7 @@ public static class AndroidAppUpdateHandler
                 {
                     Directory.CreateDirectory(dlDir);
                 }
-                string directTarget = Path.Combine(dlDir, fileName);
+                var directTarget = Path.Combine(dlDir, fileName);
                 File.Copy(tempFilePath, directTarget, overwrite: true);
                 publicDownloadResult = directTarget;
             }
@@ -189,7 +189,7 @@ public static class AndroidAppUpdateHandler
         string? besideDemResult = null;
         try
         {
-            string? baseDir = OfflineDataService.AndroidBaseDirectory;
+            var baseDir = OfflineDataService.AndroidBaseDirectory;
             if (string.IsNullOrWhiteSpace(baseDir) && !string.IsNullOrWhiteSpace(OfflineDataService.DemDirectory))
             {
                 baseDir = Path.GetDirectoryName(OfflineDataService.DemDirectory);
@@ -200,7 +200,7 @@ public static class AndroidAppUpdateHandler
                 {
                     Directory.CreateDirectory(baseDir);
                 }
-                string besideTarget = Path.Combine(baseDir, fileName);
+                var besideTarget = Path.Combine(baseDir, fileName);
                 File.Copy(tempFilePath, besideTarget, overwrite: true);
                 besideDemResult = besideTarget;
                 Android.Util.Log.Info("AndroidAppUpdate", $"Copied APK beside DEM and PMTiles: {besideTarget}");
@@ -233,7 +233,7 @@ public static class AndroidAppUpdateHandler
         else
         {
             // Fallback to app external files or internal cache directory
-            string fallbackPath = Path.Combine(appContext.GetExternalFilesDir(null)?.AbsolutePath ?? cacheDir, fileName);
+            var fallbackPath = Path.Combine(appContext.GetExternalFilesDir(null)?.AbsolutePath ?? cacheDir, fileName);
             try
             {
                 File.Copy(tempFilePath, fallbackPath, overwrite: true);
@@ -258,12 +258,12 @@ public static class AndroidAppUpdateHandler
             var installIntent = new Intent(Intent.ActionView);
             installIntent.AddFlags(ActivityFlags.NewTask | ActivityFlags.GrantReadUriPermission);
 
-            Android.Net.Uri? launchUri = mediaStoreUri;
+            var launchUri = mediaStoreUri;
             if (launchUri == null && File.Exists(finalPath))
             {
                 if (Build.VERSION.SdkInt >= BuildVersionCodes.N)
                 {
-                    string authority = $"{appContext.PackageName}.fileProvider";
+                    var authority = $"{appContext.PackageName}.fileProvider";
                     launchUri = AndroidX.Core.Content.FileProvider.GetUriForFile(appContext, authority, new Java.IO.File(finalPath));
                 }
                 else

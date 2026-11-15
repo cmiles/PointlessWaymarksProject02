@@ -9,12 +9,12 @@ using PointedHorizons.Services;
 
 namespace PointedHorizons.Controls;
 
-public partial class PmTilesConfigControl : UserControl
+public partial class PmTilesConfigControl
 {
     public event EventHandler? CloseRequested;
     public event EventHandler? ApplyAndUseRequested;
 
-    private List<PmTileLayerConfig> _workingLayers = new();
+    private List<PmTileLayerConfig> _workingLayers = [];
 
     private bool _isCompact;
 
@@ -24,19 +24,13 @@ public partial class PmTilesConfigControl : UserControl
         Loaded += PmTilesConfigControl_Loaded;
         SizeChanged += PmTilesConfigControl_SizeChanged;
 
-        ThemeManager.Current.ThemeChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(() => UpdateTheme(ThemeManager.Current.IsDark));
-        };
+        ThemeManager.Current.ThemeChanged += (_, _) => { Dispatcher.BeginInvoke(() => UpdateTheme()); };
 
-        OfflineDataService.ConfigChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(() => RefreshView());
-        };
+        OfflineDataService.ConfigChanged += (_, _) => { Dispatcher.BeginInvoke(() => RefreshView()); };
 
         if (CardBorder != null)
         {
-            CardBorder.MouseWheel += (s, e) =>
+            CardBorder.MouseWheel += (_, e) =>
             {
                 if (DialogScrollViewer != null)
                 {
@@ -45,9 +39,10 @@ public partial class PmTilesConfigControl : UserControl
                 }
             };
         }
+
         if (DialogScrollViewer != null)
         {
-            DialogScrollViewer.MouseWheel += (s, e) =>
+            DialogScrollViewer.MouseWheel += (_, e) =>
             {
                 DialogScrollViewer.ScrollToVerticalOffset(DialogScrollViewer.VerticalOffset - (e.Delta / 2.0));
                 e.Handled = true;
@@ -57,7 +52,7 @@ public partial class PmTilesConfigControl : UserControl
 
     private void PmTilesConfigControl_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        if (e.NewSize is { Width: > 0, Height: > 0 })
         {
             SetCompactMode(e.NewSize.Width < 600 || e.NewSize.Height < 600);
         }
@@ -65,7 +60,7 @@ public partial class PmTilesConfigControl : UserControl
 
     public void SetCompactMode(bool isCompact)
     {
-        bool changed = _isCompact != isCompact;
+        var changed = _isCompact != isCompact;
         _isCompact = isCompact;
 
         if (CardBorder != null)
@@ -143,12 +138,14 @@ public partial class PmTilesConfigControl : UserControl
             BtnCancel.Padding = isCompact ? new Thickness(16, 10, 16, 10) : new Thickness(10, 5, 10, 5);
             BtnCancel.FontSize = isCompact ? 13 : 11;
         }
+
         if (BtnSaveOnly != null)
         {
             BtnSaveOnly.MinHeight = isCompact ? 48 : 0;
             BtnSaveOnly.Padding = isCompact ? new Thickness(16, 10, 16, 10) : new Thickness(10, 5, 10, 5);
             BtnSaveOnly.FontSize = isCompact ? 13 : 11;
         }
+
         if (BtnApplyAndUse != null)
         {
             BtnApplyAndUse.MinHeight = isCompact ? 48 : 0;
@@ -166,7 +163,7 @@ public partial class PmTilesConfigControl : UserControl
     {
         try
         {
-            UpdateTheme(ThemeManager.Current.IsDark);
+            UpdateTheme();
             RefreshView();
         }
         catch (Exception ex)
@@ -183,7 +180,7 @@ public partial class PmTilesConfigControl : UserControl
             TxtDemDir.Text = OfflineDataService.DemDirectory;
             TxtGpxDir.Text = OfflineDataService.GpxDirectory;
 
-            bool canConfig = OfflineDataService.CanConfigurePaths;
+            var canConfig = OfflineDataService.CanConfigurePaths;
             TxtPmTilesDir.IsReadOnly = !canConfig;
             TxtDemDir.IsReadOnly = !canConfig;
             TxtGpxDir.IsReadOnly = !canConfig;
@@ -191,7 +188,7 @@ public partial class PmTilesConfigControl : UserControl
             BtnResetDem.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
             BtnResetGpx.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
 
-            bool hasStoragePermission = StoragePermissionBridge.HasAllFilesAccess?.Invoke() ?? true;
+            var hasStoragePermission = StoragePermissionBridge.HasAllFilesAccess?.Invoke() ?? true;
             if (PermissionWarningBorder != null)
             {
                 PermissionWarningBorder.Visibility = hasStoragePermission ? Visibility.Collapsed : Visibility.Visible;
@@ -199,29 +196,35 @@ public partial class PmTilesConfigControl : UserControl
 
             if (!hasStoragePermission)
             {
-                TxtStorageHint.Text = "⚠️ Action needed: Android is restricting Pointed Horizons from accessing files placed in public storage. Please tap 'Grant All Files Access' above.";
+                TxtStorageHint.Text =
+                    "⚠️ Action needed: Android is restricting Pointed Horizons from accessing files placed in public storage. Please tap 'Grant All Files Access' above.";
             }
             else if (OfflineDataService.IsAndroid)
             {
-                TxtStorageHint.Text = "📱 Android: Folders are located in Documents/PointedHorizons and Download/PointedHorizons. Connect via USB or use a file manager to add files.";
+                TxtStorageHint.Text =
+                    "📱 Android: Folders are located in Documents/PointedHorizons and Download/PointedHorizons. Connect via USB or use a file manager to add files.";
             }
             else
             {
-                TxtStorageHint.Text = "Downloaded DEMs are automatically cached here. You can also add offline .hgt or .zip files directly.";
+                TxtStorageHint.Text =
+                    "Downloaded DEMs are automatically cached here. You can also add offline .hgt or .zip files directly.";
             }
 
-            int demCount = OfflineDataService.GetLocalDemFileCount();
+            var demCount = OfflineDataService.GetLocalDemFileCount();
             TxtDemStatus.Text = demCount > 0
                 ? $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} found in folder"
                 : "No local DEM files currently in folder (network DEMs will be cached when loaded)";
 
-            _workingLayers = OfflineDataService.GetConfiguredLayers().Select(l => new PmTileLayerConfig
-            {
-                FileName = l.FileName,
-                IsEnabled = l.IsEnabled,
-                Opacity = l.Opacity,
-                Order = l.Order
-            }).OrderBy(l => l.Order).ToList();
+            _workingLayers =
+            [
+                .. OfflineDataService.GetConfiguredLayers().Select(l => new PmTileLayerConfig
+                {
+                    FileName = l.FileName,
+                    IsEnabled = l.IsEnabled,
+                    Opacity = l.Opacity,
+                    Order = l.Order
+                }).OrderBy(l => l.Order)
+            ];
 
             // Populate Style Files
             var availableStyles = OfflineDataService.GetAvailableStyleFiles();
@@ -230,17 +233,19 @@ public partial class PmTilesConfigControl : UserControl
                 CmbStyleFile.Items.Clear();
                 CmbStyleFile.Items.Add("(None / Default Styling)");
 
-                int selectedStyleIndex = 0;
-                for (int i = 0; i < availableStyles.Count; i++)
+                var selectedStyleIndex = 0;
+                for (var i = 0; i < availableStyles.Count; i++)
                 {
-                    string styleName = availableStyles[i];
+                    var styleName = availableStyles[i];
                     CmbStyleFile.Items.Add(styleName);
                     if (!string.IsNullOrEmpty(OfflineDataService.SelectedStyleFile) &&
-                        string.Equals(styleName, OfflineDataService.SelectedStyleFile, StringComparison.OrdinalIgnoreCase))
+                        string.Equals(styleName, OfflineDataService.SelectedStyleFile,
+                            StringComparison.OrdinalIgnoreCase))
                     {
                         selectedStyleIndex = i + 1;
                     }
                 }
+
                 CmbStyleFile.SelectedIndex = selectedStyleIndex;
             }
 
@@ -278,13 +283,14 @@ public partial class PmTilesConfigControl : UserControl
             if (NoFilesBorder != null) NoFilesBorder.Visibility = Visibility.Collapsed;
 
             var tm = ThemeManager.Current;
-            Style? pillStyle = TryFindResource("PillButtonStyle") as Style;
+            var pillStyle = TryFindResource("PillButtonStyle") as Style;
 
-            for (int i = 0; i < _workingLayers.Count; i++)
+            for (var i = 0; i < _workingLayers.Count; i++)
             {
-                int index = i;
+                var index = i;
                 var layer = _workingLayers[i];
-                var fileInfo = availableFiles.FirstOrDefault(f => string.Equals(f.FileName, layer.FileName, StringComparison.OrdinalIgnoreCase));
+                var fileInfo = availableFiles.FirstOrDefault(f =>
+                    string.Equals(f.FileName, layer.FileName, StringComparison.OrdinalIgnoreCase));
 
                 var rowBorder = new Border
                 {
@@ -311,13 +317,14 @@ public partial class PmTilesConfigControl : UserControl
                     MinWidth = _isCompact ? 36 : 0,
                     Margin = _isCompact ? new Thickness(2, 0, 10, 0) : new Thickness(0, 0, 8, 0)
                 };
-                chk.Checked += (s, e) => layer.IsEnabled = true;
-                chk.Unchecked += (s, e) => layer.IsEnabled = false;
+                chk.Checked += (_, _) => layer.IsEnabled = true;
+                chk.Unchecked += (_, _) => layer.IsEnabled = false;
                 Grid.SetColumn(chk, 0);
                 grid.Children.Add(chk);
 
                 // 2. File Name & Size
-                var namePanel = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+                var namePanel = new StackPanel
+                    { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
                 var txtName = new TextBlock
                 {
                     Text = layer.FileName,
@@ -330,10 +337,12 @@ public partial class PmTilesConfigControl : UserControl
                 var txtSize = new TextBlock
                 {
                     Text = fileInfo != null
-                        ? (fileInfo.IsValidArchive ? $"Size: {fileInfo.FormattedSize}" : $"⚠️ {fileInfo.ArchiveFormatError} ({fileInfo.FormattedSize})")
+                        ? (fileInfo.IsValidArchive
+                            ? $"Size: {fileInfo.FormattedSize}"
+                            : $"⚠️ {fileInfo.ArchiveFormatError} ({fileInfo.FormattedSize})")
                         : "Local PMTiles file",
                     FontSize = _isCompact ? 11 : 10,
-                    Foreground = (fileInfo != null && !fileInfo.IsValidArchive)
+                    Foreground = fileInfo is { IsValidArchive: false }
                         ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
                         : tm.TextSecondary,
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -357,7 +366,7 @@ public partial class PmTilesConfigControl : UserControl
                     FontWeight = FontWeights.SemiBold
                 };
                 ToolTipService.SetToolTip(btnOpacity, "Click to cycle layer opacity (100% / 75% / 50% / 25%)");
-                btnOpacity.Click += (s, e) =>
+                btnOpacity.Click += (_, _) =>
                 {
                     if (layer.Opacity >= 0.95) layer.Opacity = 0.75;
                     else if (layer.Opacity >= 0.7) layer.Opacity = 0.50;
@@ -370,7 +379,8 @@ public partial class PmTilesConfigControl : UserControl
                 grid.Children.Add(btnOpacity);
 
                 // 4. Up / Down Reorder Buttons
-                var orderPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var orderPanel = new StackPanel
+                    { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 var btnUp = new Button
                 {
                     Content = "▲",
@@ -382,7 +392,7 @@ public partial class PmTilesConfigControl : UserControl
                     FontSize = _isCompact ? 14 : 9,
                     IsEnabled = index > 0
                 };
-                btnUp.Click += (s, e) => MoveLayer(index, -1);
+                btnUp.Click += (_, _) => MoveLayer(index, -1);
 
                 var btnDown = new Button
                 {
@@ -395,7 +405,7 @@ public partial class PmTilesConfigControl : UserControl
                     FontSize = _isCompact ? 14 : 9,
                     IsEnabled = index < _workingLayers.Count - 1
                 };
-                btnDown.Click += (s, e) => MoveLayer(index, 1);
+                btnDown.Click += (_, _) => MoveLayer(index, 1);
 
                 orderPanel.Children.Add(btnUp);
                 orderPanel.Children.Add(btnDown);
@@ -414,14 +424,14 @@ public partial class PmTilesConfigControl : UserControl
 
     private void MoveLayer(int index, int direction)
     {
-        int target = index + direction;
+        var target = index + direction;
         if (target < 0 || target >= _workingLayers.Count) return;
 
         var temp = _workingLayers[index];
         _workingLayers[index] = _workingLayers[target];
         _workingLayers[target] = temp;
 
-        for (int i = 0; i < _workingLayers.Count; i++)
+        for (var i = 0; i < _workingLayers.Count; i++)
         {
             _workingLayers[i].Order = i;
         }
@@ -481,7 +491,7 @@ public partial class PmTilesConfigControl : UserControl
         }
 
         // Save selected style file
-        if (CmbStyleFile != null && CmbStyleFile.SelectedItem is string selectedStyle &&
+        if (CmbStyleFile is { SelectedItem: string selectedStyle } &&
             !string.IsNullOrWhiteSpace(selectedStyle) &&
             !selectedStyle.StartsWith("(", StringComparison.Ordinal))
         {
@@ -492,7 +502,7 @@ public partial class PmTilesConfigControl : UserControl
             OfflineDataService.SelectedStyleFile = null;
         }
 
-        for (int i = 0; i < _workingLayers.Count; i++)
+        for (var i = 0; i < _workingLayers.Count; i++)
         {
             _workingLayers[i].Order = i;
         }
@@ -500,7 +510,7 @@ public partial class PmTilesConfigControl : UserControl
         OfflineDataService.SaveConfiguredLayers(_workingLayers);
     }
 
-    public void UpdateTheme(bool isDark)
+    public void UpdateTheme(bool _ = false)
     {
         var tm = ThemeManager.Current;
 
@@ -570,7 +580,7 @@ public partial class PmTilesConfigControl : UserControl
 
         if (PermissionWarningBorder != null)
         {
-            PermissionWarningBorder.Background = isDark
+            PermissionWarningBorder.Background = tm.IsDark
                 ? new SolidColorBrush(Color.FromArgb(45, 245, 158, 11))
                 : new SolidColorBrush(Color.FromArgb(35, 245, 158, 11));
             PermissionWarningBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(180, 245, 158, 11));

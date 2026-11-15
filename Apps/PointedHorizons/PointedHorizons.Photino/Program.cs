@@ -12,12 +12,17 @@ namespace PointedHorizons.Photino
             OfflineDataService.Initialize();
             LocalTileServer.StartServer();
 
-            string windowTitle = "Pointed Horizons";
-            string iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot", "favicon.ico");
+            var windowTitle = "Pointed Horizons";
+            var iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot", "favicon.ico");
             if (!File.Exists(iconPath)) iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico");
+
+            var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PointedHorizons");
+            var webViewDataDir = Path.Combine(appDataDir, "WebView2");
+            try { Directory.CreateDirectory(webViewDataDir); } catch { }
 
             var window = new PhotinoWindow()
                 .SetTitle(windowTitle)
+                .SetTemporaryFilesPath(webViewDataDir)
                 .SetIconFile(File.Exists(iconPath) ? iconPath : "app.ico")
                 .SetUseOsDefaultSize(true)
                 .Center()
@@ -30,12 +35,12 @@ namespace PointedHorizons.Photino
             {
                 try
                 {
-                    string defaultDir = string.IsNullOrWhiteSpace(initialPath) || !Directory.Exists(initialPath)
+                    var defaultDir = string.IsNullOrWhiteSpace(initialPath) || !Directory.Exists(initialPath)
                         ? OfflineDataService.DefaultPhotinoGpxDir
                         : initialPath;
 
                     string[] folders = await window.ShowOpenFolderAsync("Select GPX / Tracks Folder", defaultDir, false);
-                    if (folders != null && folders.Length > 0 && !string.IsNullOrWhiteSpace(folders[0]))
+                    if (folders is { Length: > 0 } && !string.IsNullOrWhiteSpace(folders[0]))
                     {
                         return folders[0];
                     }

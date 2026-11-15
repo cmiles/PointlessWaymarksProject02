@@ -43,10 +43,11 @@ public class GeoNamesResult
             var parts = new List<string>();
             if (!string.IsNullOrWhiteSpace(FeatureCodeName)) parts.Add(FeatureCodeName);
             parts.Add($"{Latitude:F4}°, {Longitude:F4}°");
-            if (ElevationM.HasValue && ElevationM.Value > -500)
+            if (ElevationM is > -500)
             {
                 parts.Add($"{ElevationM.Value:F0}m / {ElevationM.Value * 3.28084:F0}ft");
             }
+
             return string.Join(" • ", parts);
         }
     }
@@ -69,11 +70,11 @@ public static class GeoNamesService
         }
         set
         {
-            string? trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
             if (_username != trimmed)
             {
                 _username = trimmed;
-                SaveUsername(trimmed);
+                AppSettingsService.SaveGeoNamesUsername(trimmed);
                 ConfigurationChanged?.Invoke(null, EventArgs.Empty);
             }
         }
@@ -91,83 +92,77 @@ public static class GeoNamesService
     public static void EnsureLoaded()
     {
         if (_loaded) return;
-        _loaded = true;
 
-        try
+        var loaded = AppSettingsService.LoadGeoNamesUsername();
+        if (loaded != null)
         {
-            object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", StorageKey);
-            if (val is string s && !string.IsNullOrWhiteSpace(s))
-            {
-                _username = s.Trim();
-            }
+            _username = loaded;
+            _loaded = true;
         }
-        catch (Exception ex)
+        else if (OperatingSystem.IsBrowser())
         {
-            Debug.WriteLine($"[GeoNamesService] Error loading username from localStorage: {ex.Message}");
-        }
-    }
-
-    private static void SaveUsername(string? username)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(username))
+            try
             {
-                Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", StorageKey);
+                object? test = Interop.ExecuteJavaScript("typeof localStorage !== 'undefined' ? 'ok' : 'no'");
+                if (test?.ToString() == "ok")
+                {
+                    _loaded = true;
+                }
             }
-            else
-            {
-                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", StorageKey, username);
-            }
+            catch { }
         }
-        catch (Exception ex)
+        else
         {
-            Debug.WriteLine($"[GeoNamesService] Error saving username to localStorage: {ex.Message}");
+            _loaded = true;
         }
     }
 
     /// <summary>
     /// Searches for geographic places, peaks, cities, and landmarks using the GeoNames Search API.
     /// </summary>
-    public static async Task<(List<GeoNamesResult> Results, string? ErrorMessage)> SearchAsync(string query, int maxRows = 25)
+    public static async Task<(List<GeoNamesResult> Results, string? ErrorMessage)> SearchAsync(string query,
+        int maxRows = 25)
     {
         EnsureLoaded();
 
         if (string.IsNullOrWhiteSpace(_username))
         {
-            return (new List<GeoNamesResult>(), "GeoNames username is not configured. Please enter your GeoNames username in Settings / Options.");
+            return ([],
+                "GeoNames username is not configured. Please enter your GeoNames username in Settings / Options.");
         }
 
         if (string.IsNullOrWhiteSpace(query))
         {
-            return (new List<GeoNamesResult>(), "Please enter a location name to search.");
+            return ([], "Please enter a location name to search.");
         }
 
         try
         {
-            string url = $"https://secure.geonames.org/searchJSON?q={Uri.EscapeDataString(query.Trim())}&maxRows={maxRows}&username={Uri.EscapeDataString(_username)}&style=FULL";
+            var url =
+                $"https://secure.geonames.org/searchJSON?q={Uri.EscapeDataString(query.Trim())}&maxRows={maxRows}&username={Uri.EscapeDataString(_username)}&style=FULL";
 
             using var client = new HttpClient();
             client.Timeout = TimeSpan.FromSeconds(12);
 
-            string responseJson = await client.GetStringAsync(url);
+            var responseJson = await client.GetStringAsync(url);
             using var doc = JsonDocument.Parse(responseJson);
             var root = doc.RootElement;
 
             // Check for GeoNames error status response: {"status": {"message": "...", "value": 10}}
             if (root.TryGetProperty("status", out var statusEl))
             {
-                string msg = "GeoNames API returned an error.";
+                var msg = "GeoNames API returned an error.";
                 if (statusEl.TryGetProperty("message", out var msgEl))
                 {
                     msg = msgEl.GetString() ?? msg;
                 }
-                return (new List<GeoNamesResult>(), msg);
+
+                return ([], msg);
             }
 
             if (!root.TryGetProperty("geonames", out var geonamesEl) || geonamesEl.ValueKind != JsonValueKind.Array)
             {
-                return (new List<GeoNamesResult>(), null);
+                return ([], null);
             }
 
             var results = new List<GeoNamesResult>();
@@ -176,7 +171,7 @@ public static class GeoNamesService
             {
                 var r = new GeoNamesResult();
 
-                if (item.TryGetProperty("geonameId", out var idEl) && idEl.TryGetInt64(out long id))
+                if (item.TryGetProperty("geonameId", out var idEl) && idEl.TryGetInt64(out var id))
                     r.GeoNameId = id;
 
                 if (item.TryGetProperty("name", out var nameEl))
@@ -203,34 +198,40 @@ public static class GeoNamesService
                 // Coordinates
                 if (item.TryGetProperty("lat", out var latEl))
                 {
-                    if (latEl.ValueKind == JsonValueKind.String && double.TryParse(latEl.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lat))
+                    if (latEl.ValueKind == JsonValueKind.String && double.TryParse(latEl.GetString(),
+                            System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture,
+                            out var lat))
                         r.Latitude = lat;
-                    else if (latEl.ValueKind == JsonValueKind.Number && latEl.TryGetDouble(out double latN))
+                    else if (latEl.ValueKind == JsonValueKind.Number && latEl.TryGetDouble(out var latN))
                         r.Latitude = latN;
                 }
 
                 if (item.TryGetProperty("lng", out var lngEl))
                 {
-                    if (lngEl.ValueKind == JsonValueKind.String && double.TryParse(lngEl.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lng))
+                    if (lngEl.ValueKind == JsonValueKind.String && double.TryParse(lngEl.GetString(),
+                            System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture,
+                            out var lng))
                         r.Longitude = lng;
-                    else if (lngEl.ValueKind == JsonValueKind.Number && lngEl.TryGetDouble(out double lngN))
+                    else if (lngEl.ValueKind == JsonValueKind.Number && lngEl.TryGetDouble(out var lngN))
                         r.Longitude = lngN;
                 }
 
                 // Elevation: prefer 'elevation' property, fallback to 'dem'
                 if (item.TryGetProperty("elevation", out var elevEl))
                 {
-                    if (elevEl.ValueKind == JsonValueKind.Number && elevEl.TryGetDouble(out double eVal))
+                    if (elevEl.ValueKind == JsonValueKind.Number && elevEl.TryGetDouble(out var eVal))
                         r.ElevationM = eVal;
-                    else if (elevEl.ValueKind == JsonValueKind.String && double.TryParse(elevEl.GetString(), out double eParsed))
+                    else if (elevEl.ValueKind == JsonValueKind.String &&
+                             double.TryParse(elevEl.GetString(), out var eParsed))
                         r.ElevationM = eParsed;
                 }
 
                 if (!r.ElevationM.HasValue && item.TryGetProperty("dem", out var demEl))
                 {
-                    if (demEl.ValueKind == JsonValueKind.Number && demEl.TryGetDouble(out double dVal) && dVal > -500)
+                    if (demEl.ValueKind == JsonValueKind.Number && demEl.TryGetDouble(out var dVal) && dVal > -500)
                         r.ElevationM = dVal;
-                    else if (demEl.ValueKind == JsonValueKind.String && double.TryParse(demEl.GetString(), out double dParsed) && dParsed > -500)
+                    else if (demEl.ValueKind == JsonValueKind.String &&
+                             double.TryParse(demEl.GetString(), out var dParsed) && dParsed > -500)
                         r.ElevationM = dParsed;
                 }
 
@@ -242,8 +243,7 @@ public static class GeoNamesService
         catch (Exception ex)
         {
             Debug.WriteLine($"[GeoNamesService] Search exception: {ex.Message}");
-            return (new List<GeoNamesResult>(), $"Search failed: {ex.Message}");
+            return ([], $"Search failed: {ex.Message}");
         }
     }
 }
-

@@ -878,14 +878,27 @@
 
             // Check if user clicked on a track or route feature (with 8px bounding buffer)
             const bbox = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
+            const queryLayers = isRecordingActive
+                ? ['gps-track-hit', 'gps-track-layer', 'imported-tracks-hit', 'imported-tracks-line', 'imported-routes-line']
+                : ['imported-tracks-hit', 'imported-tracks-line', 'imported-routes-line'];
             const trackFeatures = map.queryRenderedFeatures(bbox, {
-                layers: ['imported-tracks-hit', 'imported-tracks-line', 'imported-routes-line', 'gps-track-hit', 'gps-track-layer']
+                layers: queryLayers
             });
 
             if (trackFeatures && trackFeatures.length > 0) {
                 const feat = trackFeatures[0];
                 if (feat.layer && feat.layer.id.startsWith('gps-track')) {
-                    window.fullScreenMap.showElevationProfile('active_gps_track');
+                    if (isRecordingActive) {
+                        window.fullScreenMap.showElevationProfile('active_gps_track');
+                        return;
+                    }
+                    const importedFeat = trackFeatures.find(f => f.properties && f.properties.id && (!f.layer || !f.layer.id.startsWith('gps-track')));
+                    if (importedFeat) {
+                        const trackId = importedFeat.properties.trackId || importedFeat.properties.id;
+                        window.fullScreenMap.showElevationProfile(trackId);
+                        if (onTrackClickedCb) onTrackClickedCb(trackId);
+                        return;
+                    }
                     return;
                 } else if (feat.properties && feat.properties.id) {
                     const trackId = feat.properties.trackId || feat.properties.id;
@@ -1096,6 +1109,33 @@
             });
         }
         if (profileCardElement && profileCardElement.style.display !== 'none' && currentProfileTrack && currentProfileTrack.id === 'active_gps_track') {
+            window.fullScreenMap.hideElevationProfile();
+        }
+    };
+
+    window.fullScreenMap.isElevationProfileVisible = function () {
+        return !!(profileCardElement && profileCardElement.style.display !== 'none');
+    };
+
+    window.fullScreenMap.finishRecording = function (savedTrackId) {
+        const wasLiveProfileOpen = !!(profileCardElement && profileCardElement.style.display !== 'none' && currentProfileTrack && currentProfileTrack.id === 'active_gps_track');
+        isRecordingActive = false;
+        recordedPoints = [];
+        if (isLoaded && map && map.getSource('gps-track-source')) {
+            map.getSource('gps-track-source').setData({
+                type: "Feature",
+                geometry: {
+                    type: "LineString",
+                    coordinates: []
+                }
+            });
+        }
+        if (profileCardElement) {
+            profileCardElement.style.bottom = '16px';
+        }
+        if (wasLiveProfileOpen && savedTrackId) {
+            window.fullScreenMap.showElevationProfile(savedTrackId);
+        } else if (wasLiveProfileOpen) {
             window.fullScreenMap.hideElevationProfile();
         }
     };
@@ -3369,7 +3409,9 @@
         const descentEl = profileCardElement.querySelector('#ph-ep-descent');
         const rangeEl = profileCardElement.querySelector('#ph-ep-range');
 
-        const trackName = track.name || track.fileName || "Track";
+        const trackName = (track.id === 'active_gps_track')
+            ? (track.name || "Recording Live Track")
+            : (track.fileName || track.name || "Track");
         const color = track.color || "#3B82F6";
         const dist = track.distance || (currentProfilePoints.length > 0 ? currentProfilePoints[currentProfilePoints.length - 1][0] : 0);
         const climb = track.climb || 0;
@@ -3377,7 +3419,14 @@
         const minE = track.minElevation || 0;
         const maxE = track.maxElevation || 0;
 
-        if (titleEl) titleEl.textContent = trackName;
+        if (titleEl) {
+            titleEl.textContent = trackName;
+            if (track.name && track.fileName && track.name !== track.fileName) {
+                titleEl.title = `${track.name} (${track.fileName})`;
+            } else {
+                titleEl.title = trackName;
+            }
+        }
         if (colorDot) colorDot.style.background = color;
 
         const isLiveGps = track.id === 'active_gps_track';

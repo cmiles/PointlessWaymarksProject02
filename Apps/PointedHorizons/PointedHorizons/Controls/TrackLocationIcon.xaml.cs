@@ -1,12 +1,10 @@
-using System;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 using PointedHorizons.Services;
 
 namespace PointedHorizons.Controls;
 
-public partial class TrackLocationIcon : UserControl
+public partial class TrackLocationIcon
 {
     private static readonly SolidColorBrush BrushActiveBlue = new(Color.FromArgb(255, 14, 165, 233));
     private static readonly SolidColorBrush BrushActiveNav = new(Color.FromArgb(255, 2, 132, 199));
@@ -35,7 +33,7 @@ public partial class TrackLocationIcon : UserControl
     public TrackLocationIcon()
     {
         InitializeComponent();
-        Loaded += (s, e) =>
+        Loaded += (_, _) =>
         {
             ApplySize(IconSize);
             UpdateTrackingVisuals(IsTracking);
@@ -60,11 +58,9 @@ public partial class TrackLocationIcon : UserControl
 
     public void ApplySize(double s)
     {
-        if (IconViewbox != null)
-        {
-            IconViewbox.Width = s;
-            IconViewbox.Height = s;
-        }
+        if (IconViewbox == null) return;
+        IconViewbox.Width = s;
+        IconViewbox.Height = s;
     }
 
     public void UpdateTrackingVisuals(bool tracking)
@@ -75,7 +71,7 @@ public partial class TrackLocationIcon : UserControl
 
         if (tracking)
         {
-            if (ActivePulseRing != null) ActivePulseRing.Visibility = Visibility.Visible;
+            ActivePulseRing?.SetCurrentValue(VisibilityProperty, Visibility.Visible);
             CrosshairCircle.Stroke = BrushActiveBlue;
             CrosshairTicks.Stroke = BrushActiveBlue;
             PositionTriangle.Fill = BrushActiveNav;
@@ -83,13 +79,12 @@ public partial class TrackLocationIcon : UserControl
         }
         else
         {
-            if (ActivePulseRing != null) ActivePulseRing.Visibility = Visibility.Collapsed;
-            var inactiveBrush = tm.TextSecondary ?? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184));
+            ActivePulseRing?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+            var inactiveBrush = tm.TextSecondary;
             CrosshairCircle.Stroke = inactiveBrush;
             CrosshairTicks.Stroke = inactiveBrush;
             PositionTriangle.Fill = inactiveBrush;
-            PositionTriangle.Stroke = tm.ButtonInactiveBackground ?? new SolidColorBrush(Color.FromArgb(255, 30, 41, 59));
+            PositionTriangle.Stroke = tm.ButtonInactiveBackground;
         }
     }
 }
-

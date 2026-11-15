@@ -16,12 +16,12 @@ public record LocationPreset(string Name, double Lat, double Lon, double Bearing
 
 public class MainViewModel : INotifyPropertyChanged
 {
-    private double _latitude = 32.10646;      // Rincon Mountains / Tucson East (matches PeakFinder screenshot)
+    private double _latitude = 32.10646; // Rincon Mountains / Tucson East (matches PeakFinder screenshot)
     private double _longitude = -110.60845;
     private double _observerElevationM = 1064.0;
-    private double _azimuth = 83.5;          // Looking East across the Rincon ridges
-    private double _fieldOfView = 54.3924;   // 35mm full-frame focal length (~54.4° FOV)
-    private bool _isMetric = false;          // Feet by default
+    private double _azimuth = 83.5; // Looking East across the Rincon ridges
+    private double _fieldOfView = 54.3924; // 35mm full-frame focal length (~54.4° FOV)
+    private bool _isMetric = false; // Feet by default
     private bool _isDarkTheme = false;
     private bool _isBusy;
     private string _statusMessage = "Ready. Click on the map or drag the arrow to compute horizon.";
@@ -50,11 +50,11 @@ public class MainViewModel : INotifyPropertyChanged
                 IsUpdateWindowOpen = false;
             }
         });
-        StartUpdateCommand = new RelayCommand(async () => await StartUpdateAsync());
-        CheckForUpdatesManualCommand = new RelayCommand(async () => await CheckForUpdatesAsync(silent: false));
+        StartUpdateCommand = new RelayCommand(() => _ = StartUpdateAsync());
+        CheckForUpdatesManualCommand = new RelayCommand(() => _ = CheckForUpdatesAsync(silent: false));
 
         _isDarkTheme = ThemeManager.Current.IsDark;
-        ThemeManager.Current.ThemeChanged += (s, e) =>
+        ThemeManager.Current.ThemeChanged += (_, _) =>
         {
             if (_isDarkTheme != ThemeManager.Current.IsDark)
             {
@@ -67,13 +67,20 @@ public class MainViewModel : INotifyPropertyChanged
 
     public List<LocationPreset> Presets { get; } =
     [
-        new("Tucson East (Rincon Ridges), AZ", 32.10646, -110.60845, 83.5, 54.3924, "East-facing panorama towards the Rincon Mountains and Mica Mountain as seen in PeakFinder"),
-        new("Mount Lemmon, AZ", 32.4431, -110.7884, 270.0, 90.0, "Spectacular ridge view over Santa Catalina peaks and Tucson basin"),
-        new("Mount Rainier (Paradise), WA", 46.7865, -121.7350, 350.0, 90.0, "Iconic alpine skyline gazing north towards Mount Rainier and glaciers"),
-        new("Grand Canyon (Mather Point), AZ", 36.0617, -112.1077, 345.0, 90.0, "Expansive canyon rim panoramas across Bright Angel and North Rim"),
-        new("Pikes Peak, CO", 38.8405, -105.0442, 280.0, 90.0, "Front Range high country looking west towards the Sawatch Range"),
-        new("Yosemite (Glacier Point), CA", 37.7275, -119.5742, 70.0, 90.0, "Granite domes, Half Dome, and high Sierra peaks"),
-        new("Mount Washington, NH", 44.2705, -71.3033, 260.0, 90.0, "Highest peak in the Northeast; panoramic vistas across the Presidential Range, New Hampshire")
+        new("Tucson East (Rincon Ridges), AZ", 32.10646, -110.60845, 83.5, 54.3924,
+            "East-facing panorama towards the Rincon Mountains and Mica Mountain as seen in PeakFinder"),
+        new("Mount Lemmon, AZ", 32.4431, -110.7884, 270.0, 90.0,
+            "Spectacular ridge view over Santa Catalina peaks and Tucson basin"),
+        new("Mount Rainier (Paradise), WA", 46.7865, -121.7350, 350.0, 90.0,
+            "Iconic alpine skyline gazing north towards Mount Rainier and glaciers"),
+        new("Grand Canyon (Mather Point), AZ", 36.0617, -112.1077, 345.0, 90.0,
+            "Expansive canyon rim panoramas across Bright Angel and North Rim"),
+        new("Pikes Peak, CO", 38.8405, -105.0442, 280.0, 90.0,
+            "Front Range high country looking west towards the Sawatch Range"),
+        new("Yosemite (Glacier Point), CA", 37.7275, -119.5742, 70.0, 90.0,
+            "Granite domes, Half Dome, and high Sierra peaks"),
+        new("Mount Washington, NH", 44.2705, -71.3033, 260.0, 90.0,
+            "Highest peak in the Northeast; panoramic vistas across the Presidential Range, New Hampshire")
     ];
 
     public double Latitude
@@ -134,7 +141,7 @@ public class MainViewModel : INotifyPropertyChanged
         get => _azimuth;
         set
         {
-            double normalized = (value % 360 + 360) % 360;
+            var normalized = (value % 360 + 360) % 360;
             if (Math.Abs(_azimuth - normalized) > 0.1)
             {
                 _azimuth = Math.Round(normalized, 1);
@@ -154,7 +161,7 @@ public class MainViewModel : INotifyPropertyChanged
         get => _fieldOfView;
         set
         {
-            double clamped = Math.Clamp(value, 3.0, 160.0);
+            var clamped = Math.Clamp(value, 3.0, 160.0);
             if (Math.Abs(_fieldOfView - clamped) > 0.01)
             {
                 _fieldOfView = clamped;
@@ -178,15 +185,15 @@ public class MainViewModel : INotifyPropertyChanged
     {
         // 35mm full frame sensor width is 36mm.
         // HFOV = 2 * atan((36 / 2) / f) = 2 * atan(18 / f)
-        double clampedFl = Math.Max(1.0, focalLengthMm);
+        var clampedFl = Math.Max(1.0, focalLengthMm);
         return 2.0 * Math.Atan(18.0 / clampedFl) * (180.0 / Math.PI);
     }
 
     public static double FieldOfViewToFocalLength(double fovDeg)
     {
         // f = 18 / tan(fov * pi / 360)
-        double clampedFov = Math.Clamp(fovDeg, 1.0, 175.0);
-        double halfAngleRad = (clampedFov * Math.PI) / 360.0;
+        var clampedFov = Math.Clamp(fovDeg, 1.0, 175.0);
+        var halfAngleRad = (clampedFov * Math.PI) / 360.0;
         return 18.0 / Math.Tan(halfAngleRad);
     }
 
@@ -225,8 +232,11 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private static readonly System.Windows.Media.SolidColorBrush BrushSky = new(System.Windows.Media.Color.FromArgb(255, 56, 189, 248));
-    private static readonly System.Windows.Media.SolidColorBrush BrushAmber = new(System.Windows.Media.Color.FromArgb(255, 245, 158, 11));
+    private static readonly System.Windows.Media.SolidColorBrush BrushSky =
+        new(System.Windows.Media.Color.FromArgb(255, 56, 189, 248));
+
+    private static readonly System.Windows.Media.SolidColorBrush BrushAmber =
+        new(System.Windows.Media.Color.FromArgb(255, 245, 158, 11));
 
     public System.Windows.Media.SolidColorBrush StatusIndicatorBrush => IsBusy ? BrushAmber : BrushSky;
 
@@ -297,65 +307,105 @@ public class MainViewModel : INotifyPropertyChanged
         ? $"{CurrentSceneData.Peaks.Count} peaks identified"
         : "No peaks";
 
-    public string TilesSummary => CurrentSceneData != null && CurrentSceneData.TileKeysUsed.Count > 0
+    public string TilesSummary => CurrentSceneData is { TileKeysUsed.Count: > 0 }
         ? $"DEM Tiles: {string.Join(", ", CurrentSceneData.TileKeysUsed)} ({CurrentSceneData.CalculationTimeMs:F0} ms)"
         : string.Empty;
 
     // --- Celestial (Sun & Moon) Properties ---
     private string _topographicSunriseDisplay = "—";
+
     public string TopographicSunriseDisplay
     {
         get => _topographicSunriseDisplay;
-        private set { _topographicSunriseDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _topographicSunriseDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _topographicSunsetDisplay = "—";
+
     public string TopographicSunsetDisplay
     {
         get => _topographicSunsetDisplay;
-        private set { _topographicSunsetDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _topographicSunsetDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _topographicMoonriseDisplay = "—";
+
     public string TopographicMoonriseDisplay
     {
         get => _topographicMoonriseDisplay;
-        private set { _topographicMoonriseDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _topographicMoonriseDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _topographicMoonsetDisplay = "—";
+
     public string TopographicMoonsetDisplay
     {
         get => _topographicMoonsetDisplay;
-        private set { _topographicMoonsetDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _topographicMoonsetDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _astronomicalSunTimesDisplay = string.Empty;
+
     public string AstronomicalSunTimesDisplay
     {
         get => _astronomicalSunTimesDisplay;
-        private set { _astronomicalSunTimesDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _astronomicalSunTimesDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _topographicDaylightDurationDisplay = string.Empty;
+
     public string TopographicDaylightDurationDisplay
     {
         get => _topographicDaylightDurationDisplay;
-        private set { _topographicDaylightDurationDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _topographicDaylightDurationDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _moonPhaseDisplay = "—";
+
     public string MoonPhaseDisplay
     {
         get => _moonPhaseDisplay;
-        private set { _moonPhaseDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _moonPhaseDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     private string _celestialDateDisplay = string.Empty;
+
     public string CelestialDateDisplay
     {
         get => _celestialDateDisplay;
-        private set { _celestialDateDisplay = value; OnPropertyChanged(); }
+        private set
+        {
+            _celestialDateDisplay = value;
+            OnPropertyChanged();
+        }
     }
 
     public void UpdateLocationFromMap(double lat, double lon)
@@ -390,7 +440,7 @@ public class MainViewModel : INotifyPropertyChanged
 
     public void UpdateDirectionFromMap(double bearing)
     {
-        double normalized = (bearing % 360 + 360) % 360;
+        var normalized = (bearing % 360 + 360) % 360;
         if (Math.Abs(_azimuth - normalized) > 0.1)
         {
             _azimuth = Math.Round(normalized, 1);
@@ -403,7 +453,7 @@ public class MainViewModel : INotifyPropertyChanged
 
     public void SetAzimuthFromView(double bearing)
     {
-        double normalized = (bearing % 360 + 360) % 360;
+        var normalized = (bearing % 360 + 360) % 360;
         if (Math.Abs(_azimuth - normalized) > 0.1)
         {
             _azimuth = Math.Round(normalized, 1);
@@ -416,7 +466,7 @@ public class MainViewModel : INotifyPropertyChanged
 
     public void SetFovFromView(double fov)
     {
-        double clamped = Math.Clamp(fov, 3.0, 160.0);
+        var clamped = Math.Clamp(fov, 3.0, 160.0);
         if (Math.Abs(_fieldOfView - clamped) > 0.01)
         {
             _fieldOfView = clamped;
@@ -478,10 +528,10 @@ public class MainViewModel : INotifyPropertyChanged
                 await Task.Delay(350, token);
                 if (token.IsCancellationRequested) return;
 
-                double lat = Latitude;
-                double lon = Longitude;
-                double az = Azimuth;
-                double eyeElev = ObserverElevationM > 0 ? ObserverElevationM + 2.0 : 1000.0;
+                var lat = Latitude;
+                var lon = Longitude;
+                var az = Azimuth;
+                var eyeElev = ObserverElevationM > 0 ? ObserverElevationM + 2.0 : 1000.0;
                 const double maxSightKm = 300.0;
 
                 // 1. Get tile keys along the ray from 0 to 300 km
@@ -500,8 +550,8 @@ public class MainViewModel : INotifyPropertyChanged
                 if (token.IsCancellationRequested) return;
 
                 // Ensure observer elevation is accurate if DEM tile is loaded
-                double? groundElev = DemService.GetElevation(lat, lon);
-                if (groundElev.HasValue && groundElev.Value > 0)
+                var groundElev = DemService.GetElevation(lat, lon);
+                if (groundElev is > 0)
                 {
                     eyeElev = groundElev.Value + 2.0;
                 }
@@ -540,7 +590,7 @@ public class MainViewModel : INotifyPropertyChanged
         _debounceCts = new CancellationTokenSource();
         var token = _debounceCts.Token;
 
-        int delayMs = immediate ? 20 : 250;
+        var delayMs = immediate ? 20 : 250;
 
         Task.Run(async () =>
         {
@@ -590,16 +640,13 @@ public class MainViewModel : INotifyPropertyChanged
 
         try
         {
-            double lat = Latitude;
-            double lon = Longitude;
-            double az = Azimuth;
-            double fov = FieldOfView;
+            var lat = Latitude;
+            var lon = Longitude;
+            var az = Azimuth;
+            var fov = FieldOfView;
             const double rangeKm = 70.0;
 
-            var progress = new Progress<string>(msg =>
-            {
-                RunOnUIThread(() => StatusMessage = msg);
-            });
+            var progress = new Progress<string>(msg => { RunOnUIThread(() => StatusMessage = msg); });
 
             // Preload all DEM tiles required for the scene
             var loadedTiles = await DemService.PreloadTilesForRadiusAsync(lat, lon, rangeKm, progress);
@@ -607,13 +654,10 @@ public class MainViewModel : INotifyPropertyChanged
             if (token.IsCancellationRequested) return;
 
             // Query observer elevation
-            double? groundElev = DemService.GetElevation(lat, lon);
+            var groundElev = DemService.GetElevation(lat, lon);
             if (groundElev.HasValue)
             {
-                RunOnUIThread(() =>
-                {
-                    ObserverElevationM = Math.Round(groundElev.Value, 1);
-                });
+                RunOnUIThread(() => { ObserverElevationM = Math.Round(groundElev.Value, 1); });
                 ScheduleFarthestVisibleFeatureCalculation();
             }
 
@@ -628,29 +672,26 @@ public class MainViewModel : INotifyPropertyChanged
             scene.ObserverName = LocationPresetName;
 
             // Calculate celestial arcs and topography-compensated rise/set times
-            scene.Celestial = CelestialService.CalculateDayCelestialData(lat, lon, ObserverElevationM, DateTime.Today, scene.ProfilePoints);
+            scene.Celestial =
+                CelestialService.CalculateDayCelestialData(lat, lon, ObserverElevationM, DateTime.Today,
+                    scene.ProfilePoints);
 
             RunOnUIThread(() =>
             {
                 CurrentSceneData = scene;
                 UpdateCelestialDisplays(scene.Celestial);
                 UpdateSceneJson();
-                StatusMessage = $"360° panorama calculated in {scene.CalculationTimeMs:F0} ms. {scene.Peaks.Count} peaks detected around horizon.";
+                StatusMessage =
+                    $"360° panorama calculated in {scene.CalculationTimeMs:F0} ms. {scene.Peaks.Count} peaks detected around horizon.";
             });
         }
         catch (Exception ex) when (ex is not TaskCanceledException)
         {
-            RunOnUIThread(() =>
-            {
-                StatusMessage = $"Error: {ex.Message}";
-            });
+            RunOnUIThread(() => { StatusMessage = $"Error: {ex.Message}"; });
         }
         finally
         {
-            RunOnUIThread(() =>
-            {
-                IsBusy = false;
-            });
+            RunOnUIThread(() => { IsBusy = false; });
         }
     }
 
@@ -686,22 +727,23 @@ public class MainViewModel : INotifyPropertyChanged
             ? $"{c.TopographicMoonset.TimeText} ({c.TopographicMoonset.AzimuthText})"
             : "No moonset today";
 
-        if (c.AstronomicalSunrise != null && c.AstronomicalSunset != null)
+        if (c is { AstronomicalSunrise: not null, AstronomicalSunset: not null })
         {
-            AstronomicalSunTimesDisplay = $"Standard sea-level: {c.AstronomicalSunrise.TimeText} – {c.AstronomicalSunset.TimeText}";
+            AstronomicalSunTimesDisplay =
+                $"Standard sea-level: {c.AstronomicalSunrise.TimeText} – {c.AstronomicalSunset.TimeText}";
         }
         else
         {
             AstronomicalSunTimesDisplay = string.Empty;
         }
 
-        if (c.TopographicSunrise != null && c.TopographicSunset != null)
+        if (c is { TopographicSunrise: not null, TopographicSunset: not null })
         {
             var span = c.TopographicSunset.LocalTime - c.TopographicSunrise.LocalTime;
             if (span.TotalMinutes > 0)
             {
-                int hrs = (int)span.TotalHours;
-                int mins = span.Minutes;
+                var hrs = (int)span.TotalHours;
+                var mins = span.Minutes;
                 TopographicDaylightDurationDisplay = $"Daylight: {hrs}h {mins}m";
             }
             else
@@ -730,40 +772,52 @@ public class MainViewModel : INotifyPropertyChanged
             celestialPayload = new
             {
                 localDateText = c.LocalDateText,
-                sunrise = c.TopographicSunrise != null ? new
-                {
-                    time = c.TopographicSunrise.TimeText,
-                    az = c.TopographicSunrise.Azimuth,
-                    alt = c.TopographicSunrise.Altitude,
-                    azText = c.TopographicSunrise.AzimuthText
-                } : null,
-                sunset = c.TopographicSunset != null ? new
-                {
-                    time = c.TopographicSunset.TimeText,
-                    az = c.TopographicSunset.Azimuth,
-                    alt = c.TopographicSunset.Altitude,
-                    azText = c.TopographicSunset.AzimuthText
-                } : null,
-                moonrise = c.TopographicMoonrise != null ? new
-                {
-                    time = c.TopographicMoonrise.TimeText,
-                    az = c.TopographicMoonrise.Azimuth,
-                    alt = c.TopographicMoonrise.Altitude,
-                    azText = c.TopographicMoonrise.AzimuthText
-                } : null,
-                moonset = c.TopographicMoonset != null ? new
-                {
-                    time = c.TopographicMoonset.TimeText,
-                    az = c.TopographicMoonset.Azimuth,
-                    alt = c.TopographicMoonset.Altitude,
-                    azText = c.TopographicMoonset.AzimuthText
-                } : null,
+                sunrise = c.TopographicSunrise != null
+                    ? new
+                    {
+                        time = c.TopographicSunrise.TimeText,
+                        az = c.TopographicSunrise.Azimuth,
+                        alt = c.TopographicSunrise.Altitude,
+                        azText = c.TopographicSunrise.AzimuthText
+                    }
+                    : null,
+                sunset = c.TopographicSunset != null
+                    ? new
+                    {
+                        time = c.TopographicSunset.TimeText,
+                        az = c.TopographicSunset.Azimuth,
+                        alt = c.TopographicSunset.Altitude,
+                        azText = c.TopographicSunset.AzimuthText
+                    }
+                    : null,
+                moonrise = c.TopographicMoonrise != null
+                    ? new
+                    {
+                        time = c.TopographicMoonrise.TimeText,
+                        az = c.TopographicMoonrise.Azimuth,
+                        alt = c.TopographicMoonrise.Altitude,
+                        azText = c.TopographicMoonrise.AzimuthText
+                    }
+                    : null,
+                moonset = c.TopographicMoonset != null
+                    ? new
+                    {
+                        time = c.TopographicMoonset.TimeText,
+                        az = c.TopographicMoonset.Azimuth,
+                        alt = c.TopographicMoonset.Altitude,
+                        azText = c.TopographicMoonset.AzimuthText
+                    }
+                    : null,
                 astroSunrise = c.AstronomicalSunrise?.TimeText,
                 astroSunset = c.AstronomicalSunset?.TimeText,
                 moonPhase = c.MoonPhaseName,
                 moonIllumination = c.MoonIllumination,
-                currentSun = c.CurrentSun.HasValue ? new { az = c.CurrentSun.Value.Azimuth, alt = c.CurrentSun.Value.Altitude } : null,
-                currentMoon = c.CurrentMoon.HasValue ? new { az = c.CurrentMoon.Value.Azimuth, alt = c.CurrentMoon.Value.Altitude } : null,
+                currentSun = c.CurrentSun.HasValue
+                    ? new { az = c.CurrentSun.Value.Azimuth, alt = c.CurrentSun.Value.Altitude }
+                    : null,
+                currentMoon = c.CurrentMoon.HasValue
+                    ? new { az = c.CurrentMoon.Value.Azimuth, alt = c.CurrentMoon.Value.Altitude }
+                    : null,
                 sunArc = c.SunArc.Select(p => new { az = p.Azimuth, alt = p.Altitude, hour = p.HourLocal }).ToList(),
                 moonArc = c.MoonArc.Select(p => new { az = p.Azimuth, alt = p.Altitude, hour = p.HourLocal }).ToList()
             };
@@ -794,14 +848,16 @@ public class MainViewModel : INotifyPropertyChanged
 
     private static string GetCardinal(double deg)
     {
-        string[] cardinals = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-        int idx = (int)Math.Round(deg / 22.5) % 16;
+        string[] cardinals =
+            ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+        var idx = (int)Math.Round(deg / 22.5) % 16;
         return cardinals[idx];
     }
 
     #region Application Updates
 
     private bool _isUpdateWindowOpen;
+
     public bool IsUpdateWindowOpen
     {
         get => _isUpdateWindowOpen;
@@ -814,9 +870,11 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public System.Windows.Visibility UpdateWindowVisibility => IsUpdateWindowOpen ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public System.Windows.Visibility UpdateWindowVisibility =>
+        IsUpdateWindowOpen ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
     private SoftwareReleaseEntry? _availableRelease;
+
     public SoftwareReleaseEntry? AvailableRelease
     {
         get => _availableRelease;
@@ -824,12 +882,13 @@ public class MainViewModel : INotifyPropertyChanged
         {
             if (SetProperty(ref _availableRelease, value))
             {
-                ((RelayCommand)StartUpdateCommand)?.RaiseCanExecuteChanged();
+                StartUpdateCommand.RaiseCanExecuteChanged();
             }
         }
     }
 
     private string _updateCurrentVersion = "Unknown";
+
     public string UpdateCurrentVersion
     {
         get => _updateCurrentVersion;
@@ -845,6 +904,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updateNewVersion = string.Empty;
+
     public string UpdateNewVersion
     {
         get => _updateNewVersion;
@@ -869,8 +929,8 @@ public class MainViewModel : INotifyPropertyChanged
             if (string.Equals(UpdateNewVersion, "Latest", StringComparison.OrdinalIgnoreCase)) return false;
             if (string.IsNullOrWhiteSpace(UpdateCurrentVersion)) return false;
 
-            string cur = UpdateCurrentVersion.Trim();
-            string nw = UpdateNewVersion.Trim();
+            var cur = UpdateCurrentVersion.Trim();
+            var nw = UpdateNewVersion.Trim();
 
             // Direct string comparison
             if (string.Equals(cur, nw, StringComparison.OrdinalIgnoreCase))
@@ -879,8 +939,10 @@ public class MainViewModel : INotifyPropertyChanged
             }
 
             // Check parsed dates if both are date-based version strings
-            if (DateTime.TryParse(cur, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dtCur) &&
-                DateTime.TryParse(nw, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dtNw) &&
+            if (DateTime.TryParse(cur, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var dtCur) &&
+                DateTime.TryParse(nw, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var dtNw) &&
                 dtCur == dtNw)
             {
                 return false;
@@ -897,6 +959,7 @@ public class MainViewModel : INotifyPropertyChanged
         ShowNewVersionComparison ? 1 : 3;
 
     private string _updateInstallerFileName = string.Empty;
+
     public string UpdateInstallerFileName
     {
         get => _updateInstallerFileName;
@@ -904,6 +967,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updateWindowTitle = "Pointed Horizons Updates";
+
     public string UpdateWindowTitle
     {
         get => _updateWindowTitle;
@@ -911,6 +975,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updateDismissButtonText = "Close";
+
     public string UpdateDismissButtonText
     {
         get => _updateDismissButtonText;
@@ -918,6 +983,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private System.Windows.Visibility _updateButtonVisibility = System.Windows.Visibility.Visible;
+
     public System.Windows.Visibility UpdateButtonVisibility
     {
         get => _updateButtonVisibility;
@@ -925,6 +991,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private System.Windows.Visibility _updateInstallerInfoVisibility = System.Windows.Visibility.Visible;
+
     public System.Windows.Visibility UpdateInstallerInfoVisibility
     {
         get => _updateInstallerInfoVisibility;
@@ -932,6 +999,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updateStatusMessage = "A newer version of Pointed Horizons is available.";
+
     public string UpdateStatusMessage
     {
         get => _updateStatusMessage;
@@ -939,6 +1007,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updatePackageInstructionText = "Click 'Update Now' to download and install the update.";
+
     public string UpdatePackageInstructionText
     {
         get => _updatePackageInstructionText;
@@ -946,6 +1015,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private System.Windows.Visibility _updateSavedLocationVisibility = System.Windows.Visibility.Collapsed;
+
     public System.Windows.Visibility UpdateSavedLocationVisibility
     {
         get => _updateSavedLocationVisibility;
@@ -953,6 +1023,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updateDownloadedPath = string.Empty;
+
     public string UpdateDownloadedPath
     {
         get => _updateDownloadedPath;
@@ -960,6 +1031,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private bool _isDownloadingUpdate;
+
     public bool IsDownloadingUpdate
     {
         get => _isDownloadingUpdate;
@@ -970,16 +1042,20 @@ public class MainViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(IsNotDownloadingUpdate));
                 OnPropertyChanged(nameof(DownloadSectionVisibility));
                 OnPropertyChanged(nameof(UpdateActionButtonText));
-                ((RelayCommand)StartUpdateCommand)?.RaiseCanExecuteChanged();
-                ((RelayCommand)CloseUpdateWindowCommand)?.RaiseCanExecuteChanged();
+                StartUpdateCommand.RaiseCanExecuteChanged();
+                CloseUpdateWindowCommand.RaiseCanExecuteChanged();
             }
         }
     }
 
     public bool IsNotDownloadingUpdate => !IsDownloadingUpdate;
-    public System.Windows.Visibility DownloadSectionVisibility => IsDownloadingUpdate ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+    public System.Windows.Visibility DownloadSectionVisibility => IsDownloadingUpdate
+        ? System.Windows.Visibility.Visible
+        : System.Windows.Visibility.Collapsed;
 
     private string _updateActionButtonText = "Download & Install Now";
+
     public string UpdateActionButtonText
     {
         get => IsDownloadingUpdate ? "Downloading..." : _updateActionButtonText;
@@ -987,6 +1063,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private double _updateDownloadPercent;
+
     public double UpdateDownloadPercent
     {
         get => _updateDownloadPercent;
@@ -994,6 +1071,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _updateDownloadProgressText = "0%";
+
     public string UpdateDownloadProgressText
     {
         get => _updateDownloadProgressText;
@@ -1001,6 +1079,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private string _downloadOperationStatus = "Connecting...";
+
     public string DownloadOperationStatus
     {
         get => _downloadOperationStatus;
@@ -1008,6 +1087,7 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     private bool _isUpdateFailed;
+
     public bool IsUpdateFailed
     {
         get => _isUpdateFailed;
@@ -1020,18 +1100,20 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public System.Windows.Visibility UpdateErrorVisibility => _isUpdateFailed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public System.Windows.Visibility UpdateErrorVisibility =>
+        _isUpdateFailed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
     private string _updateErrorMessage = string.Empty;
+
     public string UpdateErrorMessage
     {
         get => _updateErrorMessage;
         set => SetProperty(ref _updateErrorMessage, value);
     }
 
-    public ICommand CloseUpdateWindowCommand { get; }
-    public ICommand StartUpdateCommand { get; }
-    public ICommand CheckForUpdatesManualCommand { get; }
+    public RelayCommand CloseUpdateWindowCommand { get; }
+    public RelayCommand StartUpdateCommand { get; }
+    public RelayCommand CheckForUpdatesManualCommand { get; }
 
     public async Task CheckForUpdatesAsync(bool silent = true)
     {
@@ -1057,12 +1139,14 @@ public class MainViewModel : INotifyPropertyChanged
 
             var result = await AppUpdateService.CheckForUpdatesAsync();
 
-            string probeSummary = result.ProbedDirectories.Count > 0
+            var probeSummary = result.ProbedDirectories.Count > 0
                 ? string.Join("; ", result.ProbedDirectories)
                 : "(none)";
 
             AvailableRelease = result.AvailableRelease;
-            UpdateCurrentVersion = !string.IsNullOrEmpty(result.InstalledVersionString) ? result.InstalledVersionString : "Unversioned / Dev";
+            UpdateCurrentVersion = !string.IsNullOrEmpty(result.InstalledVersionString)
+                ? result.InstalledVersionString
+                : "Unversioned / Dev";
             UpdateNewVersion = result.AvailableRelease?.ApplicationVersion ?? "Unavailable";
             UpdateInstallerFileName = result.AvailableRelease?.InstallerFileName ?? string.Empty;
             IsUpdateFailed = false;
@@ -1075,49 +1159,60 @@ public class MainViewModel : INotifyPropertyChanged
 
             if (result.IsAndroid)
             {
-                UpdatePackageInstructionText = "When you click 'Download Update Now', the signed APK will be downloaded to your device Downloads folder.";
+                UpdatePackageInstructionText =
+                    "When you click 'Download Update Now', the signed APK will be downloaded to your device Downloads folder.";
             }
             else
             {
-                UpdatePackageInstructionText = "When you click 'Update Now', the application will automatically download the installer, verify its checksum, launch the setup wizard, and close this app so files update cleanly.";
+                UpdatePackageInstructionText =
+                    "When you click 'Update Now', the application will automatically download the installer, verify its checksum, launch the setup wizard, and close this app so files update cleanly.";
             }
 
-            if (result.HasUpdate && result.AvailableRelease != null)
+            if (result is { HasUpdate: true, AvailableRelease: not null })
             {
                 UpdateWindowTitle = "Pointed Horizons Update Available";
-                UpdateStatusMessage = $"A newer version of Pointed Horizons is available ({result.AvailableRelease.ApplicationVersion}).";
+                UpdateStatusMessage =
+                    $"A newer version of Pointed Horizons is available ({result.AvailableRelease.ApplicationVersion}).";
                 UpdateInstallerInfoVisibility = System.Windows.Visibility.Visible;
                 UpdateButtonVisibility = System.Windows.Visibility.Visible;
                 UpdateActionButtonText = result.IsAndroid ? "Download Update Now" : "Download & Install Now";
                 UpdateDismissButtonText = "Later / Dismiss";
 
-                ((RelayCommand)StartUpdateCommand)?.RaiseCanExecuteChanged();
-                ((RelayCommand)CloseUpdateWindowCommand)?.RaiseCanExecuteChanged();
+                StartUpdateCommand.RaiseCanExecuteChanged();
+                CloseUpdateWindowCommand.RaiseCanExecuteChanged();
 
                 IsUpdateWindowOpen = true;
-                System.Diagnostics.Debug.WriteLine($"[Update] Update available: {UpdateNewVersion} (Installed: {UpdateCurrentVersion}).");
+                System.Diagnostics.Debug.WriteLine(
+                    $"[Update] Update available: {UpdateNewVersion} (Installed: {UpdateCurrentVersion}).");
             }
             else if (result.IsDevelopmentOrPortableMode)
             {
                 UpdateWindowTitle = "Pointed Horizons Version Status";
-                UpdateStatusMessage = $"No installed version marker ({result.SearchPattern}) was found in probed directories:\n{probeSummary}\n\n" +
+                UpdateStatusMessage =
+                    $"No installed version marker ({result.SearchPattern}) was found in probed directories:\n{probeSummary}\n\n" +
                     (result.AvailableRelease != null
                         ? $"The latest online release is {result.AvailableRelease.ApplicationVersion}."
                         : "Could not find compatible releases in the online catalog.");
 
-                UpdateInstallerInfoVisibility = result.AvailableRelease != null ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
-                UpdateButtonVisibility = result.AvailableRelease != null ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+                UpdateInstallerInfoVisibility = result.AvailableRelease != null
+                    ? System.Windows.Visibility.Visible
+                    : System.Windows.Visibility.Collapsed;
+                UpdateButtonVisibility = result.AvailableRelease != null
+                    ? System.Windows.Visibility.Visible
+                    : System.Windows.Visibility.Collapsed;
                 UpdateActionButtonText = result.IsAndroid ? "Download Latest APK" : "Download & Install Latest";
                 UpdateDismissButtonText = "Close";
 
-                ((RelayCommand)StartUpdateCommand)?.RaiseCanExecuteChanged();
-                ((RelayCommand)CloseUpdateWindowCommand)?.RaiseCanExecuteChanged();
+                StartUpdateCommand.RaiseCanExecuteChanged();
+                CloseUpdateWindowCommand.RaiseCanExecuteChanged();
 
                 if (!silent)
                 {
                     IsUpdateWindowOpen = true;
                 }
-                System.Diagnostics.Debug.WriteLine($"[Update] {result.Message ?? "Running in unversioned development mode."}");
+
+                System.Diagnostics.Debug.WriteLine(
+                    $"[Update] {result.Message ?? "Running in unversioned development mode."}");
             }
             else
             {
@@ -1129,18 +1224,19 @@ public class MainViewModel : INotifyPropertyChanged
                 UpdateButtonVisibility = System.Windows.Visibility.Collapsed;
                 UpdateDismissButtonText = "Close";
 
-                ((RelayCommand)CloseUpdateWindowCommand)?.RaiseCanExecuteChanged();
+                CloseUpdateWindowCommand.RaiseCanExecuteChanged();
 
                 if (!silent)
                 {
                     IsUpdateWindowOpen = true;
                 }
+
                 System.Diagnostics.Debug.WriteLine($"[Update] {result.Message ?? "Pointed Horizons is up to date."}");
             }
         }
         catch (Exception ex)
         {
-            string errMsg = $"Update check failed: {ex.Message}";
+            var errMsg = $"Update check failed: {ex.Message}";
             UpdateWindowTitle = "Update Check Failed";
             UpdateStatusMessage = errMsg;
             UpdateCurrentVersion = UpdateCurrentVersion ?? "Unknown";
@@ -1155,6 +1251,7 @@ public class MainViewModel : INotifyPropertyChanged
             {
                 IsUpdateWindowOpen = true;
             }
+
             System.Diagnostics.Debug.WriteLine($"[Update] Error: {errMsg}");
         }
     }
@@ -1176,7 +1273,8 @@ public class MainViewModel : INotifyPropertyChanged
             UpdateDownloadPercent = Math.Round(p.percent, 1);
             if (p.totalBytes > 0)
             {
-                UpdateDownloadProgressText = $"{p.bytesDownloaded / (1024.0 * 1024.0):F1} MB / {p.totalBytes / (1024.0 * 1024.0):F1} MB ({p.percent:F0}%)";
+                UpdateDownloadProgressText =
+                    $"{p.bytesDownloaded / (1024.0 * 1024.0):F1} MB / {p.totalBytes / (1024.0 * 1024.0):F1} MB ({p.percent:F0}%)";
             }
             else
             {
@@ -1186,8 +1284,9 @@ public class MainViewModel : INotifyPropertyChanged
 
         try
         {
-            System.Diagnostics.Debug.WriteLine($"[Update] Downloading installer/APK: {AvailableRelease.InstallerFileName}...");
-            string downloadedPath = await AppUpdateService.DownloadAndExecuteInstallerAsync(
+            System.Diagnostics.Debug.WriteLine(
+                $"[Update] Downloading installer/APK: {AvailableRelease.InstallerFileName}...");
+            var downloadedPath = await AppUpdateService.DownloadAndExecuteInstallerAsync(
                 AvailableRelease,
                 progress,
                 status => DownloadOperationStatus = status

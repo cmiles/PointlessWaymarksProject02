@@ -8,10 +8,12 @@ public class AndroidWebViewHandler : BlazorWebViewHandler
     protected override void ConnectHandler(global::Android.Webkit.WebView webView)
     {
         webView.Settings.SetSupportMultipleWindows(false);
+        webView.Settings.DomStorageEnabled = true;
+        webView.Settings.DatabaseEnabled = true;
 
         // Dynamically match user's Android system font scale (Settings -> Display -> Font size)
-        float fontScale = webView.Context?.Resources?.Configuration?.FontScale ?? 1.0f;
-        int systemFontPercent = (int)Math.Round(fontScale * 100.0f);
+        var fontScale = webView.Context?.Resources?.Configuration?.FontScale ?? 1.0f;
+        var systemFontPercent = (int)Math.Round(fontScale * 100.0f);
         webView.Settings.TextZoom = Math.Max(100, Math.Min(140, systemFontPercent));
 
         base.ConnectHandler(webView);

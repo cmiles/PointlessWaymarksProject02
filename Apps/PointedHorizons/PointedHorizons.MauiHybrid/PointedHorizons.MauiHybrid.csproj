@@ -61,14 +61,6 @@
         <MauiAsset Include="wwwroot\**\*" />
     </ItemGroup>
 
-    <ItemGroup>
-      <AndroidResource Remove="Components\Pages\**" />
-      <Compile Remove="Components\Pages\**" />
-      <Content Remove="Components\Pages\**" />
-      <EmbeddedResource Remove="Components\Pages\**" />
-      <MauiXaml Remove="Components\Pages\**" />
-      <None Remove="Components\Pages\**" />
-    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />

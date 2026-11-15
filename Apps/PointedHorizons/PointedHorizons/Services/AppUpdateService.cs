@@ -30,7 +30,7 @@ namespace PointedHorizons.Services
         public DateTime? VersionDate { get; set; }
         public string? FoundFilePath { get; set; }
         public string? FoundDirectory { get; set; }
-        public List<string> ProbedDirectories { get; set; } = new();
+        public List<string> ProbedDirectories { get; set; } = [];
         public string SearchPattern { get; set; } = "PublishVersion--*.txt";
     }
 
@@ -43,7 +43,7 @@ namespace PointedHorizons.Services
         public DateTime? InstalledVersionDate { get; set; }
         public string? FoundVersionFilePath { get; set; }
         public string? FoundDirectory { get; set; }
-        public List<string> ProbedDirectories { get; set; } = new();
+        public List<string> ProbedDirectories { get; set; } = [];
         public string SearchPattern { get; set; } = "PublishVersion--*.txt";
         public SoftwareReleaseEntry? AvailableRelease { get; set; }
         public DateTime? RemoteVersionDate { get; set; }
@@ -54,7 +54,8 @@ namespace PointedHorizons.Services
 
     public static class AppUpdateService
     {
-        public const string SoftwareListUrl = "https://software.pointlesswaymarks.com/Software/PointlessWaymarksSoftwareList.json";
+        public const string SoftwareListUrl =
+            "https://software.pointlesswaymarks.com/Software/PointlessWaymarksSoftwareList.json";
 
         public const string WindowsApplicationName = "Pointless Waymarks-Pointed Horizons Win-Setup";
         public const string WindowsInstallerBaseName = "PointlessWaymarks-PointedHorizonsWin-Setup";
@@ -64,18 +65,24 @@ namespace PointedHorizons.Services
 
         public const string VersionSearchPattern = "PublishVersion--*.txt";
 
-        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
 
         public static bool IsAndroidPlatform => OfflineDataService.IsAndroid;
 
-        public static string TargetApplicationName => IsAndroidPlatform ? AndroidApplicationName : WindowsApplicationName;
-        public static string TargetInstallerBaseName => IsAndroidPlatform ? AndroidInstallerBaseName : WindowsInstallerBaseName;
+        public static string TargetApplicationName =>
+            IsAndroidPlatform ? AndroidApplicationName : WindowsApplicationName;
+
+        public static string TargetInstallerBaseName =>
+            IsAndroidPlatform ? AndroidInstallerBaseName : WindowsInstallerBaseName;
 
         /// <summary>
         /// Platform-specific downloader handler for Android (e.g. to save to MediaStore public Downloads).
         /// Returns the resolved local or content path to the saved APK.
         /// </summary>
-        public static Func<SoftwareReleaseEntry, IProgress<(long bytesDownloaded, long totalBytes, double percent)>?, Action<string>?, CancellationToken, Task<string>>? AndroidDownloader { get; set; }
+        public static
+            Func<SoftwareReleaseEntry, IProgress<(long bytesDownloaded, long totalBytes, double percent)>?,
+                Action<string>?,
+                CancellationToken, Task<string>>? AndroidDownloader { get; set; }
 
         /// <summary>
         /// Collects candidate directories where the application binary and installer marker files may reside.
@@ -90,8 +97,8 @@ namespace PointedHorizons.Services
                 if (string.IsNullOrWhiteSpace(rawPath)) return;
                 try
                 {
-                    string path = rawPath.Trim('"', ' ');
-                    string? dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+                    var path = rawPath.Trim('"', ' ');
+                    var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
                     if (!string.IsNullOrWhiteSpace(dir))
                     {
                         dir = dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -101,7 +108,9 @@ namespace PointedHorizons.Services
                         }
                     }
                 }
-                catch { }
+                catch
+                {
+                }
             }
 
             // 1. Process Path (essential for .NET single-file self-extracting executables where BaseDirectory points to %TEMP%\.net)
@@ -109,7 +118,9 @@ namespace PointedHorizons.Services
             {
                 TryAddDir(Environment.ProcessPath);
             }
-            catch { }
+            catch
+            {
+            }
 
             // 2. MainModule FileName fallback
             try
@@ -117,7 +128,9 @@ namespace PointedHorizons.Services
                 using var proc = Process.GetCurrentProcess();
                 TryAddDir(proc.MainModule?.FileName);
             }
-            catch { }
+            catch
+            {
+            }
 
             // 3. AppContext.BaseDirectory and subfolders
             try
@@ -125,7 +138,9 @@ namespace PointedHorizons.Services
                 TryAddDir(AppContext.BaseDirectory);
                 TryAddDir(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
             }
-            catch { }
+            catch
+            {
+            }
 
             // 4. AppDomain.CurrentDomain.BaseDirectory and subfolders
             try
@@ -133,7 +148,9 @@ namespace PointedHorizons.Services
                 TryAddDir(AppDomain.CurrentDomain.BaseDirectory);
                 TryAddDir(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot"));
             }
-            catch { }
+            catch
+            {
+            }
 
             // 5. Current Working Directory and subfolders
             try
@@ -141,7 +158,9 @@ namespace PointedHorizons.Services
                 TryAddDir(Directory.GetCurrentDirectory());
                 TryAddDir(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"));
             }
-            catch { }
+            catch
+            {
+            }
 
             // 6. Entry and Executing Assembly locations (if available)
             try
@@ -149,59 +168,68 @@ namespace PointedHorizons.Services
                 TryAddDir(Assembly.GetEntryAssembly()?.Location);
                 TryAddDir(Assembly.GetExecutingAssembly()?.Location);
             }
-            catch { }
+            catch
+            {
+            }
 
             // 7. Known Windows installation directory fallbacks (useful when running from IDE/Debug or portable mode)
             try
             {
-                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (!string.IsNullOrEmpty(localApp))
                 {
                     TryAddDir(Path.Combine(localApp, "Programs", "PointlessWaymarksPointedHorizonsWin"));
                 }
-                string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+
+                var progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
                 if (!string.IsNullOrEmpty(progFiles))
                 {
                     TryAddDir(Path.Combine(progFiles, "PointlessWaymarksPointedHorizonsWin"));
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             // 8. Mobile/Android specific user documents folders
             if (IsAndroidPlatform)
             {
                 try
                 {
-                    string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                    var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                     if (!string.IsNullOrEmpty(docs))
                     {
                         TryAddDir(Path.Combine(docs, "PointedHorizons"));
                     }
                 }
-                catch { }
+                catch
+                {
+                }
 
                 try
                 {
-                    string personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+                    var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
                     if (!string.IsNullOrEmpty(personal))
                     {
                         TryAddDir(Path.Combine(personal, "PointedHorizons"));
                     }
                 }
-                catch { }
+                catch
+                {
+                }
             }
 
             return dirs;
         }
 
-        private static readonly string[] DateFormats = new[]
-        {
+        private static readonly string[] DateFormats =
+        [
             "yyyy-MM-dd-HH-mm",
             "yyyy-MM-dd-HH-mm-ss",
             "yyyy-MM-ddTHH:mm:ss",
             "yyyy-MM-ddTHH-mm-ss",
             "yyyy-MM-dd"
-        };
+        ];
 
         /// <summary>
         /// Reads the installed PublishVersion--*.txt file by probing candidate application directories,
@@ -220,7 +248,7 @@ namespace PointedHorizons.Services
                 try
                 {
                     var files = Directory.GetFiles(dir, VersionSearchPattern);
-                    if (files != null && files.Length > 0)
+                    if (files is { Length: > 0 })
                     {
                         var newest = files.OrderByDescending(f => f).First();
                         info.FoundFilePath = newest;
@@ -232,7 +260,8 @@ namespace PointedHorizons.Services
                             : rawName.Trim();
                         info.VersionString = stamp;
 
-                        if (DateTime.TryParseExact(stamp, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                        if (DateTime.TryParseExact(stamp, DateFormats, CultureInfo.InvariantCulture,
+                                DateTimeStyles.None, out var dt))
                         {
                             info.VersionDate = dt;
                         }
@@ -247,15 +276,19 @@ namespace PointedHorizons.Services
                                 var content = File.ReadAllText(newest).Trim();
                                 if (!string.IsNullOrEmpty(content))
                                 {
-                                    if (DateTime.TryParseExact(content, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt) ||
-                                        DateTime.TryParse(content, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                                    if (DateTime.TryParseExact(content, DateFormats, CultureInfo.InvariantCulture,
+                                            DateTimeStyles.None, out dt) ||
+                                        DateTime.TryParse(content, CultureInfo.InvariantCulture, DateTimeStyles.None,
+                                            out dt))
                                     {
                                         info.VersionDate = dt;
                                         info.VersionString = content;
                                     }
                                 }
                             }
-                            catch { }
+                            catch
+                            {
+                            }
                         }
 
                         if (info.VersionDate.HasValue)
@@ -264,7 +297,9 @@ namespace PointedHorizons.Services
                         }
                     }
                 }
-                catch { }
+                catch
+                {
+                }
             }
 
             // Fallback: Check assembly informational / version attributes (useful for Android & Blazor)
@@ -275,10 +310,11 @@ namespace PointedHorizons.Services
                 if (!string.IsNullOrWhiteSpace(infoVer))
                 {
                     // Clean up commit hash if present: "2026-11-04-12-00+abc" -> "2026-11-04-12-00"
-                    int plusIdx = infoVer.IndexOf('+');
-                    string rawVer = plusIdx > 0 ? infoVer.Substring(0, plusIdx).Trim() : infoVer.Trim();
+                    var plusIdx = infoVer.IndexOf('+');
+                    var rawVer = plusIdx > 0 ? infoVer.Substring(0, plusIdx).Trim() : infoVer.Trim();
 
-                    if (DateTime.TryParseExact(rawVer, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDt) ||
+                    if (DateTime.TryParseExact(rawVer, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None,
+                            out var parsedDt) ||
                         DateTime.TryParse(rawVer, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDt))
                     {
                         info.VersionString = rawVer;
@@ -287,7 +323,9 @@ namespace PointedHorizons.Services
                     }
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             return info;
         }
@@ -301,7 +339,8 @@ namespace PointedHorizons.Services
                 return dt;
             }
 
-            if (DateTime.TryParseExact(rawVersion, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+            if (DateTime.TryParseExact(rawVersion, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None,
+                    out dt))
             {
                 return dt;
             }
@@ -314,15 +353,15 @@ namespace PointedHorizons.Services
         /// </summary>
         public static async Task<AppUpdateCheckResult> CheckForUpdatesAsync()
         {
-            bool isBrowser = OperatingSystem.IsBrowser();
-            bool isAndroid = IsAndroidPlatform;
+            var isBrowser = OperatingSystem.IsBrowser();
+            var isAndroid = IsAndroidPlatform;
 
             var installed = GetInstalledVersion();
-            string probeSummary = installed.ProbedDirectories.Count > 0
+            var probeSummary = installed.ProbedDirectories.Count > 0
                 ? string.Join("; ", installed.ProbedDirectories)
                 : "(none)";
 
-            bool isDevMode = string.IsNullOrEmpty(installed.VersionString) || !installed.VersionDate.HasValue;
+            var isDevMode = string.IsNullOrEmpty(installed.VersionString) || !installed.VersionDate.HasValue;
 
             var result = new AppUpdateCheckResult
             {
@@ -340,13 +379,14 @@ namespace PointedHorizons.Services
             if (isBrowser)
             {
                 result.HasUpdate = false;
-                result.Message = "Pointed Horizons Web runs live in the browser and updates automatically on page reload.";
+                result.Message =
+                    "Pointed Horizons Web runs live in the browser and updates automatically on page reload.";
                 return result;
             }
 
             try
             {
-                string json = await _httpClient.GetStringAsync(SoftwareListUrl);
+                var json = await _httpClient.GetStringAsync(SoftwareListUrl);
                 var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                 var releases = JsonSerializer.Deserialize<List<SoftwareReleaseEntry>>(json, options);
 
@@ -359,8 +399,8 @@ namespace PointedHorizons.Services
                     return result;
                 }
 
-                string targetApp = TargetApplicationName;
-                string targetBase = TargetInstallerBaseName;
+                var targetApp = TargetApplicationName;
+                var targetBase = TargetInstallerBaseName;
 
                 var matchingReleases = releases
                     .Where(r => string.Equals(r.ApplicationName, targetApp, StringComparison.OrdinalIgnoreCase) ||
@@ -386,7 +426,8 @@ namespace PointedHorizons.Services
                 if (isDevMode)
                 {
                     result.HasUpdate = false;
-                    result.Message = $"No version marker matching '{installed.SearchPattern}' found in probed directories: [{probeSummary}]. Latest online version is {latest.Release.ApplicationVersion}.";
+                    result.Message =
+                        $"No version marker matching '{installed.SearchPattern}' found in probed directories: [{probeSummary}]. Latest online version is {latest.Release.ApplicationVersion}.";
                 }
                 else if (latest.ParsedDate!.Value > installed.VersionDate!.Value)
                 {
@@ -417,37 +458,42 @@ namespace PointedHorizons.Services
         /// </summary>
         public static string GetAndroidDownloadDirectory()
         {
-            var candidates = new List<string>();
-
-            // 1. Standard Android public Downloads directory
-            candidates.Add("/storage/emulated/0/Download");
-            candidates.Add("/sdcard/Download");
+            var candidates = new List<string>
+            {
+                // 1. Standard Android public Downloads directory
+                "/storage/emulated/0/Download",
+                "/sdcard/Download"
+            };
 
             // 2. Beside the DEM and PMTiles folder (OfflineDataService base folder)
             try
             {
-                string baseDir = OfflineDataService.AndroidBaseDirectory;
+                var baseDir = OfflineDataService.AndroidBaseDirectory;
                 if (!string.IsNullOrWhiteSpace(baseDir))
                 {
                     candidates.Add(baseDir);
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             // 3. Parent directory of DemDirectory or PmTilesDirectory
             try
             {
-                string demDir = OfflineDataService.DemDirectory;
+                var demDir = OfflineDataService.DemDirectory;
                 if (!string.IsNullOrWhiteSpace(demDir))
                 {
-                    string? parent = Path.GetDirectoryName(demDir);
+                    var parent = Path.GetDirectoryName(demDir);
                     if (!string.IsNullOrWhiteSpace(parent))
                     {
                         candidates.Add(parent);
                     }
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             // 4. Standard public Documents/PointedHorizons
             candidates.Add("/storage/emulated/0/Documents/PointedHorizons");
@@ -456,25 +502,29 @@ namespace PointedHorizons.Services
             // 5. User profile download folder
             try
             {
-                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 if (!string.IsNullOrEmpty(userProfile))
                 {
                     candidates.Add(Path.Combine(userProfile, "Download"));
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             // 6. PointedHorizons App Documents directory
             try
             {
-                string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 if (!string.IsNullOrEmpty(docs))
                 {
                     candidates.Add(Path.Combine(docs, "PointedHorizons", "Updates"));
                     candidates.Add(Path.Combine(docs, "PointedHorizons"));
                 }
             }
-            catch { }
+            catch
+            {
+            }
 
             // 7. Temp fallback
             candidates.Add(Path.Combine(Path.GetTempPath(), "PointedHorizonsUpdates"));
@@ -487,13 +537,16 @@ namespace PointedHorizons.Services
                     {
                         Directory.CreateDirectory(path);
                     }
+
                     // Test writability
-                    string testFile = Path.Combine(path, $".test_write_{Guid.NewGuid():N}.tmp");
+                    var testFile = Path.Combine(path, $".test_write_{Guid.NewGuid():N}.tmp");
                     File.WriteAllText(testFile, "test");
                     File.Delete(testFile);
                     return path;
                 }
-                catch { }
+                catch
+                {
+                }
             }
 
             return Path.GetTempPath();
@@ -515,7 +568,7 @@ namespace PointedHorizons.Services
                 throw new InvalidOperationException("Installer URL is missing from the release entry.");
             }
 
-            bool isAndroid = IsAndroidPlatform;
+            var isAndroid = IsAndroidPlatform;
 
             // Delegate to platform downloader on Android when available (handles MediaStore public Downloads)
             if (isAndroid && AndroidDownloader != null)
@@ -523,15 +576,18 @@ namespace PointedHorizons.Services
                 return await AndroidDownloader(release, progress, statusCallback, cancellationToken);
             }
 
-            string? fileName = release.InstallerFileName;
+            var fileName = release.InstallerFileName;
             if (string.IsNullOrWhiteSpace(fileName))
             {
                 try
                 {
                     fileName = Path.GetFileName(new Uri(release.InstallerUrl).LocalPath);
                 }
-                catch { }
+                catch
+                {
+                }
             }
+
             if (string.IsNullOrWhiteSpace(fileName))
             {
                 fileName = isAndroid
@@ -542,7 +598,7 @@ namespace PointedHorizons.Services
             string targetFilePath;
             if (isAndroid)
             {
-                string downloadDir = GetAndroidDownloadDirectory();
+                var downloadDir = GetAndroidDownloadDirectory();
                 targetFilePath = Path.Combine(downloadDir, fileName);
             }
             else
@@ -552,19 +608,21 @@ namespace PointedHorizons.Services
 
             statusCallback?.Invoke("Connecting to update server...");
 
-            using (var response = await _httpClient.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+            using (var response = await _httpClient.GetAsync(release.InstallerUrl,
+                       HttpCompletionOption.ResponseHeadersRead, cancellationToken))
             {
                 response.EnsureSuccessStatusCode();
 
-                long totalBytes = response.Content.Headers.ContentLength ?? -1L;
-                statusCallback?.Invoke(totalBytes > 0 
-                    ? $"Downloading package ({totalBytes / (1024.0 * 1024.0):F1} MB)..." 
+                var totalBytes = response.Content.Headers.ContentLength ?? -1L;
+                statusCallback?.Invoke(totalBytes > 0
+                    ? $"Downloading package ({totalBytes / (1024.0 * 1024.0):F1} MB)..."
                     : "Downloading package...");
 
-                using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
-                using (var fileStream = new FileStream(targetFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                await using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
+                await using (var fileStream =
+                             new FileStream(targetFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
                 {
-                    byte[] buffer = new byte[81920];
+                    var buffer = new byte[81920];
                     long totalRead = 0;
                     int bytesRead;
 
@@ -573,7 +631,7 @@ namespace PointedHorizons.Services
                         await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
                         totalRead += bytesRead;
 
-                        double percent = totalBytes > 0 ? ((double)totalRead / totalBytes * 100.0) : 0.0;
+                        var percent = totalBytes > 0 ? ((double)totalRead / totalBytes * 100.0) : 0.0;
                         progress?.Report((totalRead, totalBytes, percent));
                     }
 
@@ -583,9 +641,9 @@ namespace PointedHorizons.Services
                         statusCallback?.Invoke("Verifying package integrity (SHA-1)...");
                         fileStream.Position = 0;
                         using var sha1 = SHA1.Create();
-                        byte[] hash = sha1.ComputeHash(fileStream);
-                        string calculatedHex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
-                        string expectedHex = release.InstallerFileSha1.Replace("-", "").Trim().ToUpperInvariant();
+                        var hash = await sha1.ComputeHashAsync(fileStream, cancellationToken);
+                        var calculatedHex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
+                        var expectedHex = release.InstallerFileSha1.Replace("-", "").Trim().ToUpperInvariant();
 
                         if (!string.Equals(calculatedHex, expectedHex, StringComparison.OrdinalIgnoreCase))
                         {
@@ -630,11 +688,10 @@ namespace PointedHorizons.Services
                 Process.Start(psi);
 
                 // Give a short delay for installer process start, then exit so files update without lock
-                await Task.Delay(500);
+                await Task.Delay(500, cancellationToken);
                 Environment.Exit(0);
                 return targetFilePath;
             }
         }
     }
 }
-

@@ -28,15 +28,15 @@ public static class CelestialService
             LocalDateText = localDate.ToString("dddd, MMM d, yyyy")
         };
 
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(localDate);
-        DateTime dayStart = localDate.Date;
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(localDate);
+        var dayStart = localDate.Date;
 
         // Build continuous topography elevation angle lookup
-        Func<double, double> getHorizonAltAtAz = BuildHorizonAltLookup(terrainProfile);
+        var getHorizonAltAtAz = BuildHorizonAltLookup(terrainProfile);
 
         // 1. Current instantaneous celestial positions
-        DateTime nowLocal = DateTime.Now;
-        DateTime nowUtc = DateTime.UtcNow;
+        var nowLocal = DateTime.Now;
+        var nowUtc = DateTime.UtcNow;
         var (currSunAz, currSunAlt) = GetSunPosition(nowUtc, lat, lon);
         var (currMoonAz, currMoonAlt, _, _, _) = GetMoonPosition(nowUtc, lat, lon);
         result.CurrentSun = (currSunAz, currSunAlt);
@@ -54,18 +54,18 @@ public static class CelestialService
         CelestialEvent? astroSunrise = null;
         CelestialEvent? astroSunset = null;
 
-        double prevSunTopoDiff = double.NaN;
-        double prevSunAstroDiff = double.NaN;
-        DateTime prevSunTime = DateTime.MinValue;
+        var prevSunTopoDiff = double.NaN;
+        var prevSunAstroDiff = double.NaN;
+        var prevSunTime = DateTime.MinValue;
 
-        double prevMoonTopoDiff = double.NaN;
-        DateTime prevMoonTime = DateTime.MinValue;
+        var prevMoonTopoDiff = double.NaN;
+        var prevMoonTime = DateTime.MinValue;
 
-        for (int i = 0; i <= numSteps; i++)
+        for (var i = 0; i <= numSteps; i++)
         {
-            DateTime stepLocal = dayStart.AddMinutes(i * stepMinutes);
-            DateTime stepUtc = stepLocal - tzOffset;
-            double hourLocal = stepLocal.Hour + stepLocal.Minute / 60.0;
+            var stepLocal = dayStart.AddMinutes(i * stepMinutes);
+            var stepUtc = stepLocal - tzOffset;
+            var hourLocal = stepLocal.Hour + stepLocal.Minute / 60.0;
 
             // --- Sun Calculation ---
             var (sunAz, sunAlt) = GetSunPosition(stepUtc, lat, lon);
@@ -76,33 +76,38 @@ public static class CelestialService
                 HourLocal = Math.Round(hourLocal, 3)
             });
 
-            double topoAltAtSun = getHorizonAltAtAz(sunAz);
-            double sunTopoDiff = (sunAlt + SunAngularRadiusDeg) - topoAltAtSun;
-            double sunAstroDiff = (sunAlt + SunAngularRadiusDeg) - 0.0; // Flat sea-level horizon
+            var topoAltAtSun = getHorizonAltAtAz(sunAz);
+            var sunTopoDiff = (sunAlt + SunAngularRadiusDeg) - topoAltAtSun;
+            var sunAstroDiff = (sunAlt + SunAngularRadiusDeg) - 0.0; // Flat sea-level horizon
 
             if (!double.IsNaN(prevSunTopoDiff))
             {
                 // Topographic Sunrise (crossing upwards through terrain silhouette)
                 if (prevSunTopoDiff <= 0 && sunTopoDiff > 0 && topoSunrise == null)
                 {
-                    topoSunrise = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg, getHorizonAltAtAz, isSun: true, isRise: true);
+                    topoSunrise = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: true, isRise: true);
                 }
                 // Topographic Sunset (crossing downwards through terrain silhouette)
                 else if (prevSunTopoDiff >= 0 && sunTopoDiff < 0 && topoSunset == null)
                 {
-                    topoSunset = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg, getHorizonAltAtAz, isSun: true, isRise: false);
+                    topoSunset = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: true, isRise: false);
                 }
 
                 // Astronomical Sunrise / Sunset (sea level horizon = 0.0)
                 if (prevSunAstroDiff <= 0 && sunAstroDiff > 0 && astroSunrise == null)
                 {
-                    astroSunrise = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg, _ => 0.0, isSun: true, isRise: true);
+                    astroSunrise = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        _ => 0.0, isSun: true, isRise: true);
                 }
                 else if (prevSunAstroDiff >= 0 && sunAstroDiff < 0 && astroSunset == null)
                 {
-                    astroSunset = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg, _ => 0.0, isSun: true, isRise: false);
+                    astroSunset = RefineCrossing(lat, lon, prevSunTime, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        _ => 0.0, isSun: true, isRise: false);
                 }
             }
+
             prevSunTopoDiff = sunTopoDiff;
             prevSunAstroDiff = sunAstroDiff;
             prevSunTime = stepLocal;
@@ -123,20 +128,23 @@ public static class CelestialService
                 result.MoonIllumination = Math.Round(moonPhase, 3);
             }
 
-            double topoAltAtMoon = getHorizonAltAtAz(moonAz);
-            double moonTopoDiff = (moonAlt + MoonAngularRadiusDeg) - topoAltAtMoon;
+            var topoAltAtMoon = getHorizonAltAtAz(moonAz);
+            var moonTopoDiff = (moonAlt + MoonAngularRadiusDeg) - topoAltAtMoon;
 
             if (!double.IsNaN(prevMoonTopoDiff))
             {
                 if (prevMoonTopoDiff <= 0 && moonTopoDiff > 0 && topoMoonrise == null)
                 {
-                    topoMoonrise = RefineCrossing(lat, lon, prevMoonTime, stepLocal, tzOffset, MoonAngularRadiusDeg, getHorizonAltAtAz, isSun: false, isRise: true);
+                    topoMoonrise = RefineCrossing(lat, lon, prevMoonTime, stepLocal, tzOffset, MoonAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: false, isRise: true);
                 }
                 else if (prevMoonTopoDiff >= 0 && moonTopoDiff < 0 && topoMoonset == null)
                 {
-                    topoMoonset = RefineCrossing(lat, lon, prevMoonTime, stepLocal, tzOffset, MoonAngularRadiusDeg, getHorizonAltAtAz, isSun: false, isRise: false);
+                    topoMoonset = RefineCrossing(lat, lon, prevMoonTime, stepLocal, tzOffset, MoonAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: false, isRise: false);
                 }
             }
+
             prevMoonTopoDiff = moonTopoDiff;
             prevMoonTime = stepLocal;
         }
@@ -162,10 +170,10 @@ public static class CelestialService
             return _ => 0.0;
         }
 
-        int n = terrainProfile.Count;
-        double[] azs = new double[n];
-        double[] alts = new double[n];
-        for (int i = 0; i < n; i++)
+        var n = terrainProfile.Count;
+        var azs = new double[n];
+        var alts = new double[n];
+        for (var i = 0; i < n; i++)
         {
             azs[i] = terrainProfile[i].Azimuth;
             alts[i] = terrainProfile[i].AltitudeAngle;
@@ -173,11 +181,11 @@ public static class CelestialService
 
         return (az) =>
         {
-            double normAz = NormalizeAngle(az);
-            double fIdx = (normAz / 360.0) * n;
-            int i0 = ((int)Math.Floor(fIdx)) % n;
-            int i1 = (i0 + 1) % n;
-            double frac = fIdx - Math.Floor(fIdx);
+            var normAz = NormalizeAngle(az);
+            var fIdx = (normAz / 360.0) * n;
+            var i0 = ((int)Math.Floor(fIdx)) % n;
+            var i1 = (i0 + 1) % n;
+            var frac = fIdx - Math.Floor(fIdx);
             return alts[i0] * (1.0 - frac) + alts[i1] * frac;
         };
     }
@@ -196,10 +204,10 @@ public static class CelestialService
         bool isSun,
         bool isRise)
     {
-        for (int iter = 0; iter < 9; iter++)
+        for (var iter = 0; iter < 9; iter++)
         {
-            DateTime mid = t0.AddTicks((t1 - t0).Ticks / 2);
-            DateTime midUtc = mid - tzOffset;
+            var mid = t0.AddTicks((t1 - t0).Ticks / 2);
+            var midUtc = mid - tzOffset;
             double az, alt;
             if (isSun)
             {
@@ -209,7 +217,8 @@ public static class CelestialService
             {
                 (az, alt, _, _, _) = GetMoonPosition(midUtc, lat, lon);
             }
-            double diff = (alt + bodyRadiusDeg) - getHorizonAltAtAz(az);
+
+            var diff = (alt + bodyRadiusDeg) - getHorizonAltAtAz(az);
 
             if (isRise)
             {
@@ -223,17 +232,18 @@ public static class CelestialService
             }
         }
 
-        DateTime finalLocal = t0.AddTicks((t1 - t0).Ticks / 2);
-        DateTime finalUtc = finalLocal - tzOffset;
+        var finalLocal = t0.AddTicks((t1 - t0).Ticks / 2);
+        var finalUtc = finalLocal - tzOffset;
         double finalAz, finalAlt;
         if (isSun) (finalAz, finalAlt) = GetSunPosition(finalUtc, lat, lon);
         else (finalAz, finalAlt, _, _, _) = GetMoonPosition(finalUtc, lat, lon);
 
-        double horizonAlt = getHorizonAltAtAz(finalAz);
-        string timeStr = finalLocal.ToString("h:mm tt");
-        string azStr = $"{Math.Round(finalAz)}° {GetCardinal(finalAz)}";
+        var horizonAlt = getHorizonAltAtAz(finalAz);
+        var timeStr = finalLocal.ToString("h:mm tt");
+        var azStr = $"{Math.Round(finalAz)}° {GetCardinal(finalAz)}";
 
-        return new CelestialEvent(finalLocal, Math.Round(finalAz, 1), Math.Round(horizonAlt, 2), timeStr, azStr, isRise);
+        return new CelestialEvent(finalLocal, Math.Round(finalAz, 1), Math.Round(horizonAlt, 2), timeStr, azStr,
+            isRise);
     }
 
     /// <summary>
@@ -241,53 +251,53 @@ public static class CelestialService
     /// </summary>
     public static (double Azimuth, double Altitude) GetSunPosition(DateTime utc, double lat, double lon)
     {
-        double d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
-        double w = 282.9404 + 4.70935e-5 * d;
-        double e = 0.016709 - 1.151e-9 * d;
-        double M = NormalizeAngle(356.0470 + 0.9856002585 * d);
+        var d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
+        var w = 282.9404 + 4.70935e-5 * d;
+        var e = 0.016709 - 1.151e-9 * d;
+        var M = NormalizeAngle(356.0470 + 0.9856002585 * d);
 
-        double L = NormalizeAngle(w + M);
+        var L = NormalizeAngle(w + M);
 
-        double E = M + Rad2Deg * e * Math.Sin(M * Deg2Rad) * (1.0 + e * Math.Cos(M * Deg2Rad));
-        double x = Math.Cos(E * Deg2Rad) - e;
-        double y = Math.Sin(E * Deg2Rad) * Math.Sqrt(1.0 - e * e);
+        var E = M + Rad2Deg * e * Math.Sin(M * Deg2Rad) * (1.0 + e * Math.Cos(M * Deg2Rad));
+        var x = Math.Cos(E * Deg2Rad) - e;
+        var y = Math.Sin(E * Deg2Rad) * Math.Sqrt(1.0 - e * e);
 
-        double r = Math.Sqrt(x * x + y * y);
-        double v = Math.Atan2(y, x) * Rad2Deg;
+        var r = Math.Sqrt(x * x + y * y);
+        var v = Math.Atan2(y, x) * Rad2Deg;
 
-        double lonSun = NormalizeAngle(v + w);
-        double xSun = r * Math.Cos(lonSun * Deg2Rad);
-        double ySun = r * Math.Sin(lonSun * Deg2Rad);
+        var lonSun = NormalizeAngle(v + w);
+        var xSun = r * Math.Cos(lonSun * Deg2Rad);
+        var ySun = r * Math.Sin(lonSun * Deg2Rad);
 
-        double oblEcl = 23.4393 - 3.563e-7 * d;
-        double xEquat = xSun;
-        double yEquat = ySun * Math.Cos(oblEcl * Deg2Rad);
-        double zEquat = ySun * Math.Sin(oblEcl * Deg2Rad);
+        var oblEcl = 23.4393 - 3.563e-7 * d;
+        var xEquat = xSun;
+        var yEquat = ySun * Math.Cos(oblEcl * Deg2Rad);
+        var zEquat = ySun * Math.Sin(oblEcl * Deg2Rad);
 
-        double ra = NormalizeAngle(Math.Atan2(yEquat, xEquat) * Rad2Deg);
-        double dec = Math.Asin(zEquat / r) * Rad2Deg;
+        var ra = NormalizeAngle(Math.Atan2(yEquat, xEquat) * Rad2Deg);
+        var dec = Math.Asin(zEquat / r) * Rad2Deg;
 
-        double gmst0 = (L + 180.0);
-        double utHours = utc.Hour + utc.Minute / 60.0 + utc.Second / 3600.0;
-        double siderealTime = NormalizeAngle(gmst0 + utHours * 15.0 + lon);
+        var gmst0 = (L + 180.0);
+        var utHours = utc.Hour + utc.Minute / 60.0 + utc.Second / 3600.0;
+        var siderealTime = NormalizeAngle(gmst0 + utHours * 15.0 + lon);
 
-        double ha = NormalizeAngle(siderealTime - ra);
+        var ha = NormalizeAngle(siderealTime - ra);
         if (ha > 180.0) ha -= 360.0;
 
-        double latRad = lat * Deg2Rad;
-        double decRad = dec * Deg2Rad;
-        double haRad = ha * Deg2Rad;
+        var latRad = lat * Deg2Rad;
+        var decRad = dec * Deg2Rad;
+        var haRad = ha * Deg2Rad;
 
-        double sinAlt = Math.Sin(latRad) * Math.Sin(decRad) + Math.Cos(latRad) * Math.Cos(decRad) * Math.Cos(haRad);
-        double alt = Math.Asin(Math.Max(-1.0, Math.Min(1.0, sinAlt))) * Rad2Deg;
+        var sinAlt = Math.Sin(latRad) * Math.Sin(decRad) + Math.Cos(latRad) * Math.Cos(decRad) * Math.Cos(haRad);
+        var alt = Math.Asin(Math.Max(-1.0, Math.Min(1.0, sinAlt))) * Rad2Deg;
 
-        double yAz = -Math.Cos(decRad) * Math.Sin(haRad);
-        double xAz = Math.Sin(decRad) * Math.Cos(latRad) - Math.Cos(decRad) * Math.Sin(latRad) * Math.Cos(haRad);
-        double az = NormalizeAngle(Math.Atan2(yAz, xAz) * Rad2Deg);
+        var yAz = -Math.Cos(decRad) * Math.Sin(haRad);
+        var xAz = Math.Sin(decRad) * Math.Cos(latRad) - Math.Cos(decRad) * Math.Sin(latRad) * Math.Cos(haRad);
+        var az = NormalizeAngle(Math.Atan2(yAz, xAz) * Rad2Deg);
 
         if (alt > -2.0)
         {
-            double rRefr = 1.02 / Math.Tan((alt + 10.3 / (alt + 5.11)) * Deg2Rad) / 60.0;
+            var rRefr = 1.02 / Math.Tan((alt + 10.3 / (alt + 5.11)) * Deg2Rad) / 60.0;
             alt += rRefr;
         }
 
@@ -297,100 +307,101 @@ public static class CelestialService
     /// <summary>
     /// Topocentric lunar position with perturbation terms and phase calculation (Schlyter / Meeus).
     /// </summary>
-    public static (double Azimuth, double Altitude, double Phase, string PhaseName, double DistanceEarthRadii) GetMoonPosition(DateTime utc, double lat, double lon)
+    public static (double Azimuth, double Altitude, double Phase, string PhaseName, double DistanceEarthRadii)
+        GetMoonPosition(DateTime utc, double lat, double lon)
     {
-        double d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
-        double N = NormalizeAngle(125.1228 - 0.0529538083 * d);
-        double w = NormalizeAngle(318.0634 + 0.1643573223 * d);
-        double a = 60.2666;
-        double e = 0.054900;
-        double M = NormalizeAngle(115.3654 + 13.0649929509 * d);
+        var d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
+        var N = NormalizeAngle(125.1228 - 0.0529538083 * d);
+        var w = NormalizeAngle(318.0634 + 0.1643573223 * d);
+        var a = 60.2666;
+        var e = 0.054900;
+        var M = NormalizeAngle(115.3654 + 13.0649929509 * d);
 
-        double wSun = NormalizeAngle(282.9404 + 4.70935e-5 * d);
-        double MSun = NormalizeAngle(356.0470 + 0.9856002585 * d);
-        double LSun = NormalizeAngle(wSun + MSun);
-        double LMoon = NormalizeAngle(N + w + M);
-        double D = NormalizeAngle(LMoon - LSun);
-        double F = NormalizeAngle(LMoon - N);
+        var wSun = NormalizeAngle(282.9404 + 4.70935e-5 * d);
+        var MSun = NormalizeAngle(356.0470 + 0.9856002585 * d);
+        var LSun = NormalizeAngle(wSun + MSun);
+        var LMoon = NormalizeAngle(N + w + M);
+        var D = NormalizeAngle(LMoon - LSun);
+        var F = NormalizeAngle(LMoon - N);
 
-        double E = M + Rad2Deg * e * Math.Sin(M * Deg2Rad) * (1.0 + e * Math.Cos(M * Deg2Rad));
-        double x = a * (Math.Cos(E * Deg2Rad) - e);
-        double y = a * Math.Sqrt(1.0 - e * e) * Math.Sin(E * Deg2Rad);
+        var E = M + Rad2Deg * e * Math.Sin(M * Deg2Rad) * (1.0 + e * Math.Cos(M * Deg2Rad));
+        var x = a * (Math.Cos(E * Deg2Rad) - e);
+        var y = a * Math.Sqrt(1.0 - e * e) * Math.Sin(E * Deg2Rad);
 
-        double r = Math.Sqrt(x * x + y * y);
-        double v = Math.Atan2(y, x) * Rad2Deg;
+        var r = Math.Sqrt(x * x + y * y);
+        var v = Math.Atan2(y, x) * Rad2Deg;
 
         // Perturbations
-        double dLon = -1.274 * Math.Sin((M - 2 * D) * Deg2Rad)
-                    + 0.658 * Math.Sin(2 * D * Deg2Rad)
-                    - 0.186 * Math.Sin(MSun * Deg2Rad)
-                    - 0.059 * Math.Sin((2 * M - 2 * D) * Deg2Rad)
-                    - 0.057 * Math.Sin((M - 2 * D + MSun) * Deg2Rad)
-                    + 0.053 * Math.Sin((M + 2 * D) * Deg2Rad)
-                    + 0.046 * Math.Sin((2 * D - MSun) * Deg2Rad)
-                    + 0.041 * Math.Sin((M - MSun) * Deg2Rad)
-                    - 0.035 * Math.Sin(D * Deg2Rad)
-                    - 0.031 * Math.Sin((M + MSun) * Deg2Rad);
+        var dLon = -1.274 * Math.Sin((M - 2 * D) * Deg2Rad)
+                   + 0.658 * Math.Sin(2 * D * Deg2Rad)
+                   - 0.186 * Math.Sin(MSun * Deg2Rad)
+                   - 0.059 * Math.Sin((2 * M - 2 * D) * Deg2Rad)
+                   - 0.057 * Math.Sin((M - 2 * D + MSun) * Deg2Rad)
+                   + 0.053 * Math.Sin((M + 2 * D) * Deg2Rad)
+                   + 0.046 * Math.Sin((2 * D - MSun) * Deg2Rad)
+                   + 0.041 * Math.Sin((M - MSun) * Deg2Rad)
+                   - 0.035 * Math.Sin(D * Deg2Rad)
+                   - 0.031 * Math.Sin((M + MSun) * Deg2Rad);
 
-        double dLat = -0.173 * Math.Sin((F - 2 * D) * Deg2Rad)
-                    - 0.055 * Math.Sin((M - F - 2 * D) * Deg2Rad)
-                    - 0.046 * Math.Sin((M + F - 2 * D) * Deg2Rad)
-                    + 0.033 * Math.Sin((F + 2 * D) * Deg2Rad)
-                    + 0.017 * Math.Sin((2 * M + F) * Deg2Rad);
+        var dLat = -0.173 * Math.Sin((F - 2 * D) * Deg2Rad)
+                   - 0.055 * Math.Sin((M - F - 2 * D) * Deg2Rad)
+                   - 0.046 * Math.Sin((M + F - 2 * D) * Deg2Rad)
+                   + 0.033 * Math.Sin((F + 2 * D) * Deg2Rad)
+                   + 0.017 * Math.Sin((2 * M + F) * Deg2Rad);
 
-        double dR = -0.58 * Math.Cos((M - 2 * D) * Deg2Rad) - 0.46 * Math.Cos(2 * D * Deg2Rad);
+        var dR = -0.58 * Math.Cos((M - 2 * D) * Deg2Rad) - 0.46 * Math.Cos(2 * D * Deg2Rad);
 
-        double moonLon = NormalizeAngle(v + w + dLon);
-        double moonLat = dLat;
-        double moonR = r + dR;
+        var moonLon = NormalizeAngle(v + w + dLon);
+        var moonLat = dLat;
+        var moonR = r + dR;
 
         // Ecliptic to Equatorial
-        double oblEcl = (23.4393 - 3.563e-7 * d) * Deg2Rad;
-        double cosLat = Math.Cos(moonLat * Deg2Rad);
-        double sinLat = Math.Sin(moonLat * Deg2Rad);
-        double cosLon = Math.Cos(moonLon * Deg2Rad);
-        double sinLon = Math.Sin(moonLon * Deg2Rad);
+        var oblEcl = (23.4393 - 3.563e-7 * d) * Deg2Rad;
+        var cosLat = Math.Cos(moonLat * Deg2Rad);
+        var sinLat = Math.Sin(moonLat * Deg2Rad);
+        var cosLon = Math.Cos(moonLon * Deg2Rad);
+        var sinLon = Math.Sin(moonLon * Deg2Rad);
 
-        double xEq = moonR * cosLat * cosLon;
-        double yEq = moonR * (Math.Cos(oblEcl) * cosLat * sinLon - Math.Sin(oblEcl) * sinLat);
-        double zEq = moonR * (Math.Sin(oblEcl) * cosLat * sinLon + Math.Cos(oblEcl) * sinLat);
+        var xEq = moonR * cosLat * cosLon;
+        var yEq = moonR * (Math.Cos(oblEcl) * cosLat * sinLon - Math.Sin(oblEcl) * sinLat);
+        var zEq = moonR * (Math.Sin(oblEcl) * cosLat * sinLon + Math.Cos(oblEcl) * sinLat);
 
         // Topocentric Parallax Correction
-        double LST = NormalizeAngle(LSun + 180.0 + (utc.Hour + utc.Minute / 60.0 + utc.Second / 3600.0) * 15.0 + lon);
-        double lstRad = LST * Deg2Rad;
-        double latRad = lat * Deg2Rad;
-        double rhoSinPhi = Math.Sin(latRad);
-        double rhoCosPhi = Math.Cos(latRad);
+        var LST = NormalizeAngle(LSun + 180.0 + (utc.Hour + utc.Minute / 60.0 + utc.Second / 3600.0) * 15.0 + lon);
+        var lstRad = LST * Deg2Rad;
+        var latRad = lat * Deg2Rad;
+        var rhoSinPhi = Math.Sin(latRad);
+        var rhoCosPhi = Math.Cos(latRad);
 
-        double xTopo = xEq - rhoCosPhi * Math.Cos(lstRad);
-        double yTopo = yEq - rhoCosPhi * Math.Sin(lstRad);
-        double zTopo = zEq - rhoSinPhi;
-        double rTopo = Math.Sqrt(xTopo * xTopo + yTopo * yTopo + zTopo * zTopo);
+        var xTopo = xEq - rhoCosPhi * Math.Cos(lstRad);
+        var yTopo = yEq - rhoCosPhi * Math.Sin(lstRad);
+        var zTopo = zEq - rhoSinPhi;
+        var rTopo = Math.Sqrt(xTopo * xTopo + yTopo * yTopo + zTopo * zTopo);
 
-        double raTopo = NormalizeAngle(Math.Atan2(yTopo, xTopo) * Rad2Deg);
-        double decTopo = Math.Asin(zTopo / rTopo) * Rad2Deg;
+        var raTopo = NormalizeAngle(Math.Atan2(yTopo, xTopo) * Rad2Deg);
+        var decTopo = Math.Asin(zTopo / rTopo) * Rad2Deg;
 
-        double ha = NormalizeAngle(LST - raTopo);
+        var ha = NormalizeAngle(LST - raTopo);
         if (ha > 180.0) ha -= 360.0;
 
-        double haRad = ha * Deg2Rad;
-        double decRad = decTopo * Deg2Rad;
+        var haRad = ha * Deg2Rad;
+        var decRad = decTopo * Deg2Rad;
 
-        double sinAlt = Math.Sin(latRad) * Math.Sin(decRad) + Math.Cos(latRad) * Math.Cos(decRad) * Math.Cos(haRad);
-        double alt = Math.Asin(Math.Max(-1.0, Math.Min(1.0, sinAlt))) * Rad2Deg;
+        var sinAlt = Math.Sin(latRad) * Math.Sin(decRad) + Math.Cos(latRad) * Math.Cos(decRad) * Math.Cos(haRad);
+        var alt = Math.Asin(Math.Max(-1.0, Math.Min(1.0, sinAlt))) * Rad2Deg;
 
-        double yAz = -Math.Cos(decRad) * Math.Sin(haRad);
-        double xAz = Math.Sin(decRad) * Math.Cos(latRad) - Math.Cos(decRad) * Math.Sin(latRad) * Math.Cos(haRad);
-        double az = NormalizeAngle(Math.Atan2(yAz, xAz) * Rad2Deg);
+        var yAz = -Math.Cos(decRad) * Math.Sin(haRad);
+        var xAz = Math.Sin(decRad) * Math.Cos(latRad) - Math.Cos(decRad) * Math.Sin(latRad) * Math.Cos(haRad);
+        var az = NormalizeAngle(Math.Atan2(yAz, xAz) * Rad2Deg);
 
         if (alt > -2.0)
         {
-            double rRefr = 1.02 / Math.Tan((alt + 10.3 / (alt + 5.11)) * Deg2Rad) / 60.0;
+            var rRefr = 1.02 / Math.Tan((alt + 10.3 / (alt + 5.11)) * Deg2Rad) / 60.0;
             alt += rRefr;
         }
 
-        double phase = 0.5 * (1.0 - Math.Cos(D * Deg2Rad));
-        string phaseName = GetPhaseName(D, phase);
+        var phase = 0.5 * (1.0 - Math.Cos(D * Deg2Rad));
+        var phaseName = GetPhaseName(D, phase);
 
         return (az, alt, phase, phaseName, rTopo);
     }
@@ -415,8 +426,9 @@ public static class CelestialService
 
     public static string GetCardinal(double deg)
     {
-        string[] cardinals = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-        int idx = (int)Math.Round(deg / 22.5) % 16;
+        string[] cardinals =
+            ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+        var idx = (int)Math.Round(deg / 22.5) % 16;
         return cardinals[idx];
     }
 
@@ -440,8 +452,8 @@ public static class CelestialService
         List<HorizonProfilePoint>? terrainProfile)
     {
         // Search window: from referenceTime forward 36 hours in 2-minute steps
-        DateTime searchStart = referenceTime.AddMinutes(-10);
-        DateTime searchEnd = referenceTime.AddHours(36);
+        var searchStart = referenceTime.AddMinutes(-10);
+        var searchEnd = referenceTime.AddHours(36);
 
         var report = new CelestialWindowReport
         {
@@ -451,14 +463,15 @@ public static class CelestialService
             ReferenceTime = referenceTime,
             WindowStart = referenceTime,
             WindowEnd = searchEnd,
-            CoordinatesDisplay = $"{Math.Abs(lat):F4}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon):F4}° {(lon >= 0 ? "E" : "W")}",
+            CoordinatesDisplay =
+                $"{Math.Abs(lat):F4}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon):F4}° {(lon >= 0 ? "E" : "W")}",
             ElevationDisplay = $"{Math.Round(elevM * 3.28084):N0} ft ({Math.Round(elevM):N0} m)",
             WindowDisplay = $"Upcoming from {referenceTime:ddd, MMM d, h:mm tt}",
-            HasTopography = terrainProfile != null && terrainProfile.Count > 0
+            HasTopography = terrainProfile is { Count: > 0 }
         };
 
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(referenceTime);
-        Func<double, double> getHorizonAltAtAz = BuildHorizonAltLookup(terrainProfile);
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(referenceTime);
+        var getHorizonAltAtAz = BuildHorizonAltLookup(terrainProfile);
 
         // Current Moon phase at reference time
         var (_, _, currMoonPhase, currMoonPhaseName, _) = GetMoonPosition(referenceTime - tzOffset, lat, lon);
@@ -466,7 +479,7 @@ public static class CelestialService
         report.MoonIllumination = Math.Round(currMoonPhase, 3);
 
         const int stepMinutes = 2;
-        int numSteps = (int)((searchEnd - searchStart).TotalMinutes / stepMinutes);
+        var numSteps = (int)((searchEnd - searchStart).TotalMinutes / stepMinutes);
 
         var sunTopRises = new List<CelestialEvent>();
         var sunTopSets = new List<CelestialEvent>();
@@ -478,72 +491,82 @@ public static class CelestialService
         var moonAstRises = new List<CelestialEvent>();
         var moonAstSets = new List<CelestialEvent>();
 
-        double prevSunTopoDiff = double.NaN;
-        double prevSunAstroDiff = double.NaN;
-        double prevMoonTopoDiff = double.NaN;
-        double prevMoonAstroDiff = double.NaN;
-        DateTime prevStepLocal = DateTime.MinValue;
+        var prevSunTopoDiff = double.NaN;
+        var prevSunAstroDiff = double.NaN;
+        var prevMoonTopoDiff = double.NaN;
+        var prevMoonAstroDiff = double.NaN;
+        var prevStepLocal = DateTime.MinValue;
 
-        for (int i = 0; i <= numSteps; i++)
+        for (var i = 0; i <= numSteps; i++)
         {
-            DateTime stepLocal = searchStart.AddMinutes(i * stepMinutes);
-            DateTime stepUtc = stepLocal - tzOffset;
+            var stepLocal = searchStart.AddMinutes(i * stepMinutes);
+            var stepUtc = stepLocal - tzOffset;
 
             // Sun
             var (sunAz, sunAlt) = GetSunPosition(stepUtc, lat, lon);
-            double topoAltAtSun = getHorizonAltAtAz(sunAz);
-            double sunTopoDiff = (sunAlt + SunAngularRadiusDeg) - topoAltAtSun;
-            double sunAstroDiff = (sunAlt + SunAngularRadiusDeg) - 0.0;
+            var topoAltAtSun = getHorizonAltAtAz(sunAz);
+            var sunTopoDiff = (sunAlt + SunAngularRadiusDeg) - topoAltAtSun;
+            var sunAstroDiff = (sunAlt + SunAngularRadiusDeg) - 0.0;
 
             if (!double.IsNaN(prevSunTopoDiff))
             {
                 if (prevSunTopoDiff <= 0 && sunTopoDiff > 0)
                 {
-                    sunTopRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg, getHorizonAltAtAz, isSun: true, isRise: true));
+                    sunTopRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: true, isRise: true));
                 }
                 else if (prevSunTopoDiff >= 0 && sunTopoDiff < 0)
                 {
-                    sunTopSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg, getHorizonAltAtAz, isSun: true, isRise: false));
+                    sunTopSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: true, isRise: false));
                 }
 
                 if (prevSunAstroDiff <= 0 && sunAstroDiff > 0)
                 {
-                    sunAstRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg, _ => 0.0, isSun: true, isRise: true));
+                    sunAstRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        _ => 0.0, isSun: true, isRise: true));
                 }
                 else if (prevSunAstroDiff >= 0 && sunAstroDiff < 0)
                 {
-                    sunAstSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg, _ => 0.0, isSun: true, isRise: false));
+                    sunAstSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, SunAngularRadiusDeg,
+                        _ => 0.0, isSun: true, isRise: false));
                 }
             }
+
             prevSunTopoDiff = sunTopoDiff;
             prevSunAstroDiff = sunAstroDiff;
 
             // Moon
             var (moonAz, moonAlt, _, _, _) = GetMoonPosition(stepUtc, lat, lon);
-            double topoAltAtMoon = getHorizonAltAtAz(moonAz);
-            double moonTopoDiff = (moonAlt + MoonAngularRadiusDeg) - topoAltAtMoon;
-            double moonAstroDiff = (moonAlt + MoonAngularRadiusDeg) - 0.0;
+            var topoAltAtMoon = getHorizonAltAtAz(moonAz);
+            var moonTopoDiff = (moonAlt + MoonAngularRadiusDeg) - topoAltAtMoon;
+            var moonAstroDiff = (moonAlt + MoonAngularRadiusDeg) - 0.0;
 
             if (!double.IsNaN(prevMoonTopoDiff))
             {
                 if (prevMoonTopoDiff <= 0 && moonTopoDiff > 0)
                 {
-                    moonTopRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg, getHorizonAltAtAz, isSun: false, isRise: true));
+                    moonTopRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: false, isRise: true));
                 }
                 else if (prevMoonTopoDiff >= 0 && moonTopoDiff < 0)
                 {
-                    moonTopSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg, getHorizonAltAtAz, isSun: false, isRise: false));
+                    moonTopSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg,
+                        getHorizonAltAtAz, isSun: false, isRise: false));
                 }
 
                 if (prevMoonAstroDiff <= 0 && moonAstroDiff > 0)
                 {
-                    moonAstRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg, _ => 0.0, isSun: false, isRise: true));
+                    moonAstRises.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg,
+                        _ => 0.0, isSun: false, isRise: true));
                 }
                 else if (prevMoonAstroDiff >= 0 && moonAstroDiff < 0)
                 {
-                    moonAstSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg, _ => 0.0, isSun: false, isRise: false));
+                    moonAstSets.Add(RefineCrossing(lat, lon, prevStepLocal, stepLocal, tzOffset, MoonAngularRadiusDeg,
+                        _ => 0.0, isSun: false, isRise: false));
                 }
             }
+
             prevMoonTopoDiff = moonTopoDiff;
             prevMoonAstroDiff = moonAstroDiff;
             prevStepLocal = stepLocal;
@@ -557,8 +580,10 @@ public static class CelestialService
 
         // Additional Topography-Compensated Celestial Reports
         report.Twilight = CalculateTwilight(lat, lon, referenceTime, getHorizonAltAtAz, report.Sunrise, report.Sunset);
-        report.PhotographyHours = CalculatePhotographyHours(lat, lon, referenceTime, getHorizonAltAtAz, report.Sunrise, report.Sunset, report.Twilight);
-        report.SolarNoon = CalculateSolarNoonAndDaylight(lat, lon, referenceTime, getHorizonAltAtAz, report.Sunrise, report.Sunset);
+        report.PhotographyHours = CalculatePhotographyHours(lat, lon, referenceTime, getHorizonAltAtAz, report.Sunrise,
+            report.Sunset, report.Twilight);
+        report.SolarNoon =
+            CalculateSolarNoonAndDaylight(lat, lon, referenceTime, getHorizonAltAtAz, report.Sunrise, report.Sunset);
         report.MilkyWay = CalculateMilkyWayWindow(lat, lon, referenceTime, getHorizonAltAtAz);
         report.SeasonMarker = CalculateSeasonMarker(lat, referenceTime);
 
@@ -583,7 +608,7 @@ public static class CelestialService
         CelestialEvent? bestTopo = null;
         CelestialEvent? bestAstro = null;
 
-        CelestialEvent? nextTopo = SelectNextEvent(topoEvents, referenceTime);
+        var nextTopo = SelectNextEvent(topoEvents, referenceTime);
         if (nextTopo != null)
         {
             bestTopo = nextTopo;
@@ -591,7 +616,7 @@ public static class CelestialService
         }
         else
         {
-            CelestialEvent? nextAstro = SelectNextEvent(astroEvents, referenceTime);
+            var nextAstro = SelectNextEvent(astroEvents, referenceTime);
             if (nextAstro != null)
             {
                 bestAstro = nextAstro;
@@ -602,7 +627,7 @@ public static class CelestialService
         ev.TopoEvent = bestTopo;
         ev.AstroEvent = bestAstro;
 
-        DateTime? effectiveTime = bestTopo?.LocalTime ?? bestAstro?.LocalTime;
+        var effectiveTime = bestTopo?.LocalTime ?? bestAstro?.LocalTime;
         ev.EffectiveTime = effectiveTime;
 
         if (effectiveTime == null)
@@ -619,19 +644,19 @@ public static class CelestialService
         ev.IsFuture = effectiveTime.Value >= referenceTime;
         ev.TimeDifference = ev.IsFuture ? (effectiveTime.Value - referenceTime) : (referenceTime - effectiveTime.Value);
 
-        string durationStr = FormatDuration(ev.TimeDifference);
+        var durationStr = FormatDuration(ev.TimeDifference);
         ev.TimeUntilDisplay = ev.IsFuture ? $"+ {durationStr}" : $"{durationStr} ago";
 
         if (bestTopo != null)
         {
-            string dayPrefix = GetDayPrefix(bestTopo.LocalTime, referenceTime);
+            var dayPrefix = GetDayPrefix(bestTopo.LocalTime, referenceTime);
             ev.TopoTimeDisplay = $"{dayPrefix}{bestTopo.TimeText}";
             ev.TopoAzimuthDisplay = bestTopo.AzimuthText;
             ev.TopoElevationDisplay = $"Ridge: {bestTopo.Altitude:F1}°";
         }
         else
         {
-            string dayPrefix = bestAstro != null ? GetDayPrefix(bestAstro.LocalTime, referenceTime) : "";
+            var dayPrefix = bestAstro != null ? GetDayPrefix(bestAstro.LocalTime, referenceTime) : "";
             ev.TopoTimeDisplay = bestAstro != null ? $"{dayPrefix}{bestAstro.TimeText}" : "--:--";
             ev.TopoAzimuthDisplay = bestAstro?.AzimuthText ?? "--";
             ev.TopoElevationDisplay = "Flat: 0.0°";
@@ -639,7 +664,7 @@ public static class CelestialService
 
         if (bestAstro != null)
         {
-            string astroDayPrefix = GetDayPrefix(bestAstro.LocalTime, referenceTime);
+            var astroDayPrefix = GetDayPrefix(bestAstro.LocalTime, referenceTime);
             ev.AstroTimeDisplay = $"{astroDayPrefix}{bestAstro.TimeText} ({bestAstro.AzimuthText})";
             ev.AstroAzimuthDisplay = bestAstro.AzimuthText;
         }
@@ -650,7 +675,7 @@ public static class CelestialService
 
         if (bestTopo != null && bestAstro != null)
         {
-            double diffMinutes = (bestTopo.LocalTime - bestAstro.LocalTime).TotalMinutes;
+            var diffMinutes = (bestTopo.LocalTime - bestAstro.LocalTime).TotalMinutes;
             if (Math.Abs(diffMinutes) < 0.5)
             {
                 ev.TopoShiftDisplay = "Same as flat sea-level horizon (0.0°)";
@@ -661,7 +686,8 @@ public static class CelestialService
             }
             else
             {
-                ev.TopoShiftDisplay = $"-{Math.Round(Math.Abs(diffMinutes))} min earlier (ridge: {bestTopo.Altitude:F1}°)";
+                ev.TopoShiftDisplay =
+                    $"-{Math.Round(Math.Abs(diffMinutes))} min earlier (ridge: {bestTopo.Altitude:F1}°)";
             }
         }
         else
@@ -678,14 +704,17 @@ public static class CelestialService
         {
             return "Today ";
         }
+
         if (eventLocalTime.Date == referenceTime.Date.AddDays(1))
         {
             return "Tomorrow ";
         }
+
         if (eventLocalTime.Date == referenceTime.Date.AddDays(-1))
         {
             return "Yesterday ";
         }
+
         return $"{eventLocalTime:ddd} ";
     }
 
@@ -694,7 +723,7 @@ public static class CelestialService
         if (events == null || events.Count == 0) return null;
 
         CelestialEvent? best = null;
-        for (int i = 0; i < events.Count; i++)
+        for (var i = 0; i < events.Count; i++)
         {
             var e = events[i];
             if (e.LocalTime > refTime)
@@ -705,23 +734,25 @@ public static class CelestialService
                 }
             }
         }
+
         return best;
     }
 
     private static CelestialEvent? FindClosest(List<CelestialEvent> events, DateTime targetTime)
     {
         if (events == null || events.Count == 0) return null;
-        CelestialEvent best = events[0];
-        double bestDiff = Math.Abs((best.LocalTime - targetTime).TotalMinutes);
-        for (int i = 1; i < events.Count; i++)
+        var best = events[0];
+        var bestDiff = Math.Abs((best.LocalTime - targetTime).TotalMinutes);
+        for (var i = 1; i < events.Count; i++)
         {
-            double diff = Math.Abs((events[i].LocalTime - targetTime).TotalMinutes);
+            var diff = Math.Abs((events[i].LocalTime - targetTime).TotalMinutes);
             if (diff < bestDiff)
             {
                 best = events[i];
                 bestDiff = diff;
             }
         }
+
         return best;
     }
 
@@ -731,10 +762,12 @@ public static class CelestialService
         {
             return $"{(int)ts.TotalHours}h {ts.Minutes}m";
         }
+
         if (ts.TotalMinutes >= 1.0)
         {
             return $"{Math.Max(1, (int)ts.TotalMinutes)}m";
         }
+
         return "< 1m";
     }
 
@@ -742,27 +775,27 @@ public static class CelestialService
 
     public static (double Azimuth, double Altitude) GetGalacticCenterPosition(DateTime utc, double lat, double lon)
     {
-        double d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
-        double lst = NormalizeAngle(280.46061837 + 360.98564736629 * d + lon);
+        var d = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays;
+        var lst = NormalizeAngle(280.46061837 + 360.98564736629 * d + lon);
         const double ra = 266.4168; // RA of Sagittarius A* (J2000)
         const double dec = -29.0078; // Dec of Sagittarius A* (J2000)
-        double ha = NormalizeAngle(lst - ra);
+        var ha = NormalizeAngle(lst - ra);
         if (ha > 180.0) ha -= 360.0;
 
-        double latRad = lat * Deg2Rad;
-        double decRad = dec * Deg2Rad;
-        double haRad = ha * Deg2Rad;
+        var latRad = lat * Deg2Rad;
+        var decRad = dec * Deg2Rad;
+        var haRad = ha * Deg2Rad;
 
-        double sinAlt = Math.Sin(latRad) * Math.Sin(decRad) + Math.Cos(latRad) * Math.Cos(decRad) * Math.Cos(haRad);
-        double alt = Math.Asin(Math.Max(-1.0, Math.Min(1.0, sinAlt))) * Rad2Deg;
+        var sinAlt = Math.Sin(latRad) * Math.Sin(decRad) + Math.Cos(latRad) * Math.Cos(decRad) * Math.Cos(haRad);
+        var alt = Math.Asin(Math.Max(-1.0, Math.Min(1.0, sinAlt))) * Rad2Deg;
 
-        double yAz = -Math.Cos(decRad) * Math.Sin(haRad);
-        double xAz = Math.Sin(decRad) * Math.Cos(latRad) - Math.Cos(decRad) * Math.Sin(latRad) * Math.Cos(haRad);
-        double az = NormalizeAngle(Math.Atan2(yAz, xAz) * Rad2Deg);
+        var yAz = -Math.Cos(decRad) * Math.Sin(haRad);
+        var xAz = Math.Sin(decRad) * Math.Cos(latRad) - Math.Cos(decRad) * Math.Sin(latRad) * Math.Cos(haRad);
+        var az = NormalizeAngle(Math.Atan2(yAz, xAz) * Rad2Deg);
 
         if (alt > -2.0)
         {
-            double rRefr = 1.02 / Math.Tan((alt + 10.3 / (alt + 5.11)) * Deg2Rad) / 60.0;
+            var rRefr = 1.02 / Math.Tan((alt + 10.3 / (alt + 5.11)) * Deg2Rad) / 60.0;
             alt += rRefr;
         }
 
@@ -778,10 +811,10 @@ public static class CelestialService
         double targetAlt,
         bool isRise)
     {
-        for (int iter = 0; iter < 10; iter++)
+        for (var iter = 0; iter < 10; iter++)
         {
-            DateTime mid = t0Local.AddTicks((t1Local - t0Local).Ticks / 2);
-            DateTime midUtc = mid - tzOffset;
+            var mid = t0Local.AddTicks((t1Local - t0Local).Ticks / 2);
+            var midUtc = mid - tzOffset;
             var (_, alt) = GetSunPosition(midUtc, lat, lon);
             if (isRise)
             {
@@ -794,6 +827,7 @@ public static class CelestialService
                 else t1Local = mid;
             }
         }
+
         return t0Local.AddTicks((t1Local - t0Local).Ticks / 2);
     }
 
@@ -804,20 +838,20 @@ public static class CelestialService
         TimeSpan tzOffset,
         double targetAlt)
     {
-        DateTime start = date.Date;
+        var start = date.Date;
         const int stepMin = 3;
         const int steps = (24 * 60) / stepMin;
 
         DateTime? rise = null;
         DateTime? set = null;
 
-        double prevAlt = double.NaN;
-        DateTime prevTime = DateTime.MinValue;
+        var prevAlt = double.NaN;
+        var prevTime = DateTime.MinValue;
 
-        for (int i = 0; i <= steps; i++)
+        for (var i = 0; i <= steps; i++)
         {
-            DateTime curTime = start.AddMinutes(i * stepMin);
-            DateTime curUtc = curTime - tzOffset;
+            var curTime = start.AddMinutes(i * stepMin);
+            var curUtc = curTime - tzOffset;
             var (_, curAlt) = GetSunPosition(curUtc, lat, lon);
 
             if (!double.IsNaN(prevAlt))
@@ -831,6 +865,7 @@ public static class CelestialService
                     set = RefineSunAltitudeCrossing(lat, lon, prevTime, curTime, tzOffset, targetAlt, isRise: false);
                 }
             }
+
             prevAlt = curAlt;
             prevTime = curTime;
         }
@@ -846,8 +881,8 @@ public static class CelestialService
         WindowCelestialEvent? topoSunriseEvent,
         WindowCelestialEvent? topoSunsetEvent)
     {
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
-        DateTime targetDate = refTime.Date;
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
+        var targetDate = refTime.Date;
 
         var (astroDawn, astroDusk) = FindSunCrossingsForTarget(lat, lon, targetDate, tzOffset, -18.0);
         var (nautDawn, nautDusk) = FindSunCrossingsForTarget(lat, lon, targetDate, tzOffset, -12.0);
@@ -857,7 +892,7 @@ public static class CelestialService
 
         if (civDawn.HasValue && civDusk.HasValue)
         {
-            TimeSpan trailDuration = civDusk.Value - civDawn.Value;
+            var trailDuration = civDusk.Value - civDawn.Value;
             report.TrailLightWindowDisplay = $"{civDawn.Value:h:mm tt} – {civDusk.Value:h:mm tt}";
             report.TrailLightDurationDisplay = $"{trailDuration.Hours}h {trailDuration.Minutes}m";
             report.TrailLightNote = "Natural daylight sufficient for trail hiking without headlamps.";
@@ -903,7 +938,8 @@ public static class CelestialService
                 Name = "Mountain Sunrise",
                 TimeDisplay = topoSunriseEvent.TopoEvent.TimeText,
                 AngleDisplay = $"+{topoSunriseEvent.TopoEvent.Altitude:F1}°",
-                Note = $"First direct sun rays clear {topoSunriseEvent.TopoEvent.Altitude:F1}° ridge at {topoSunriseEvent.TopoEvent.AzimuthText}",
+                Note =
+                    $"First direct sun rays clear {topoSunriseEvent.TopoEvent.Altitude:F1}° ridge at {topoSunriseEvent.TopoEvent.AzimuthText}",
                 IsPast = topoSunriseEvent.TopoEvent.LocalTime < refTime,
                 IsTopographic = true
             };
@@ -916,7 +952,8 @@ public static class CelestialService
                 Name = "Mountain Sunset",
                 TimeDisplay = topoSunsetEvent.TopoEvent.TimeText,
                 AngleDisplay = $"+{topoSunsetEvent.TopoEvent.Altitude:F1}°",
-                Note = $"Direct sunlight drops behind {topoSunsetEvent.TopoEvent.Altitude:F1}° ridge at {topoSunsetEvent.TopoEvent.AzimuthText}",
+                Note =
+                    $"Direct sunlight drops behind {topoSunsetEvent.TopoEvent.Altitude:F1}° ridge at {topoSunsetEvent.TopoEvent.AzimuthText}",
                 IsPast = topoSunsetEvent.TopoEvent.LocalTime < refTime,
                 IsTopographic = true
             };
@@ -961,14 +998,14 @@ public static class CelestialService
         WindowCelestialEvent? topoSunsetEvent,
         TwilightReport? twilight)
     {
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
         var report = new PhotographyHoursReport();
 
         // 1. Morning Photography Windows (Civil Dawn to Sun +6°)
-        DateTime morningTargetDate = refTime.Date;
+        var morningTargetDate = refTime.Date;
         var (mRiseMinus4, _) = FindSunCrossingsForTarget(lat, lon, morningTargetDate, tzOffset, -4.0);
         var (mRisePlus6, _) = FindSunCrossingsForTarget(lat, lon, morningTargetDate, tzOffset, 6.0);
-        DateTime? mCivDawn = FindSunCrossingsForTarget(lat, lon, morningTargetDate, tzOffset, -6.0).Rise;
+        var mCivDawn = FindSunCrossingsForTarget(lat, lon, morningTargetDate, tzOffset, -6.0).Rise;
 
         // If morning golden hour has completely passed today, look forward to tomorrow morning
         if (mRisePlus6.HasValue && refTime > mRisePlus6.Value)
@@ -982,10 +1019,12 @@ public static class CelestialService
         // Morning Blue Hour Item
         if (mCivDawn.HasValue && mRiseMinus4.HasValue)
         {
-            string dayPfx = GetDayPrefix(mCivDawn.Value, refTime);
-            bool isActive = refTime >= mCivDawn.Value && refTime <= mRiseMinus4.Value;
-            bool isFuture = refTime < mCivDawn.Value;
-            string countdown = isActive ? "● Active Now" : (isFuture ? $"+ {FormatDuration(mCivDawn.Value - refTime)}" : "✓ Passed");
+            var dayPfx = GetDayPrefix(mCivDawn.Value, refTime);
+            var isActive = refTime >= mCivDawn.Value && refTime <= mRiseMinus4.Value;
+            var isFuture = refTime < mCivDawn.Value;
+            var countdown = isActive
+                ? "● Active Now"
+                : (isFuture ? $"+ {FormatDuration(mCivDawn.Value - refTime)}" : "✓ Passed");
 
             report.MorningBlue = new PhotographyWindowItem
             {
@@ -1013,18 +1052,21 @@ public static class CelestialService
         // Morning Golden Hour Item
         if (mRiseMinus4.HasValue && mRisePlus6.HasValue)
         {
-            string dayPfx = GetDayPrefix(mRiseMinus4.Value, refTime);
-            bool isActive = refTime >= mRiseMinus4.Value && refTime <= mRisePlus6.Value;
-            bool isFuture = refTime < mRiseMinus4.Value;
-            string countdown = isActive ? "● Active Now" : (isFuture ? $"+ {FormatDuration(mRiseMinus4.Value - refTime)}" : "✓ Passed");
+            var dayPfx = GetDayPrefix(mRiseMinus4.Value, refTime);
+            var isActive = refTime >= mRiseMinus4.Value && refTime <= mRisePlus6.Value;
+            var isFuture = refTime < mRiseMinus4.Value;
+            var countdown = isActive
+                ? "● Active Now"
+                : (isFuture ? $"+ {FormatDuration(mRiseMinus4.Value - refTime)}" : "✓ Passed");
 
-            string directSun = "Direct sun unobstructed by terrain";
+            var directSun = "Direct sun unobstructed by terrain";
             if (topoSunriseEvent?.TopoEvent != null)
             {
-                DateTime topoRise = topoSunriseEvent.TopoEvent.LocalTime;
+                var topoRise = topoSunriseEvent.TopoEvent.LocalTime;
                 if (topoRise < mRisePlus6.Value)
                 {
-                    directSun = $"Direct sun: {topoRise:h:mm} – {mRisePlus6.Value:h:mm tt} (clears {topoSunriseEvent.TopoEvent.Altitude:F1}° ridge)";
+                    directSun =
+                        $"Direct sun: {topoRise:h:mm} – {mRisePlus6.Value:h:mm tt} (clears {topoSunriseEvent.TopoEvent.Altitude:F1}° ridge)";
                 }
                 else
                 {
@@ -1059,10 +1101,10 @@ public static class CelestialService
         }
 
         // 2. Evening Photography Windows (Sun +6° to Civil Dusk)
-        DateTime eveningTargetDate = refTime.Date;
+        var eveningTargetDate = refTime.Date;
         var (_, eSetMinus4) = FindSunCrossingsForTarget(lat, lon, eveningTargetDate, tzOffset, -4.0);
         var (_, eSetPlus6) = FindSunCrossingsForTarget(lat, lon, eveningTargetDate, tzOffset, 6.0);
-        DateTime? eCivDusk = FindSunCrossingsForTarget(lat, lon, eveningTargetDate, tzOffset, -6.0).Set;
+        var eCivDusk = FindSunCrossingsForTarget(lat, lon, eveningTargetDate, tzOffset, -6.0).Set;
 
         // If evening blue hour has completely passed today, look forward to tomorrow evening
         if (eCivDusk.HasValue && refTime > eCivDusk.Value)
@@ -1076,18 +1118,21 @@ public static class CelestialService
         // Evening Golden Hour Item
         if (eSetPlus6.HasValue && eSetMinus4.HasValue)
         {
-            string dayPfx = GetDayPrefix(eSetPlus6.Value, refTime);
-            bool isActive = refTime >= eSetPlus6.Value && refTime <= eSetMinus4.Value;
-            bool isFuture = refTime < eSetPlus6.Value;
-            string countdown = isActive ? "● Active Now" : (isFuture ? $"+ {FormatDuration(eSetPlus6.Value - refTime)}" : "✓ Passed");
+            var dayPfx = GetDayPrefix(eSetPlus6.Value, refTime);
+            var isActive = refTime >= eSetPlus6.Value && refTime <= eSetMinus4.Value;
+            var isFuture = refTime < eSetPlus6.Value;
+            var countdown = isActive
+                ? "● Active Now"
+                : (isFuture ? $"+ {FormatDuration(eSetPlus6.Value - refTime)}" : "✓ Passed");
 
-            string directSun = "Direct sun unobstructed by terrain";
+            var directSun = "Direct sun unobstructed by terrain";
             if (topoSunsetEvent?.TopoEvent != null)
             {
-                DateTime topoSet = topoSunsetEvent.TopoEvent.LocalTime;
+                var topoSet = topoSunsetEvent.TopoEvent.LocalTime;
                 if (eSetPlus6.Value < topoSet)
                 {
-                    directSun = $"Direct sun: {eSetPlus6.Value:h:mm} – {topoSet:h:mm tt} (drops behind {topoSunsetEvent.TopoEvent.Altitude:F1}° ridge)";
+                    directSun =
+                        $"Direct sun: {eSetPlus6.Value:h:mm} – {topoSet:h:mm tt} (drops behind {topoSunsetEvent.TopoEvent.Altitude:F1}° ridge)";
                 }
                 else
                 {
@@ -1124,10 +1169,12 @@ public static class CelestialService
         // Evening Blue Hour Item
         if (eSetMinus4.HasValue && eCivDusk.HasValue)
         {
-            string dayPfx = GetDayPrefix(eSetMinus4.Value, refTime);
-            bool isActive = refTime >= eSetMinus4.Value && refTime <= eCivDusk.Value;
-            bool isFuture = refTime < eSetMinus4.Value;
-            string countdown = isActive ? "● Active Now" : (isFuture ? $"+ {FormatDuration(eSetMinus4.Value - refTime)}" : "✓ Passed");
+            var dayPfx = GetDayPrefix(eSetMinus4.Value, refTime);
+            var isActive = refTime >= eSetMinus4.Value && refTime <= eCivDusk.Value;
+            var isFuture = refTime < eSetMinus4.Value;
+            var countdown = isActive
+                ? "● Active Now"
+                : (isFuture ? $"+ {FormatDuration(eSetMinus4.Value - refTime)}" : "✓ Passed");
 
             report.EveningBlue = new PhotographyWindowItem
             {
@@ -1154,7 +1201,8 @@ public static class CelestialService
 
         if (topoSunriseEvent?.TopoEvent != null && topoSunsetEvent?.TopoEvent != null)
         {
-            report.TopoPhotoNote = $"Terrain ridges frame direct alpine light between {topoSunriseEvent.TopoEvent.TimeText} and {topoSunsetEvent.TopoEvent.TimeText}.";
+            report.TopoPhotoNote =
+                $"Terrain ridges frame direct alpine light between {topoSunriseEvent.TopoEvent.TimeText} and {topoSunsetEvent.TopoEvent.TimeText}.";
         }
         else
         {
@@ -1172,17 +1220,17 @@ public static class CelestialService
         WindowCelestialEvent? topoSunriseEvent,
         WindowCelestialEvent? topoSunsetEvent)
     {
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
-        DateTime targetDate = refTime.Date;
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
+        var targetDate = refTime.Date;
 
         // Sample between 10:00 AM and 3:00 PM for maximum solar elevation
-        DateTime scanStart = targetDate.AddHours(10);
-        DateTime scanEnd = targetDate.AddHours(15);
-        double maxAlt = -90.0;
-        DateTime bestNoonTime = targetDate.AddHours(12);
-        double bestAz = 180.0;
+        var scanStart = targetDate.AddHours(10);
+        var scanEnd = targetDate.AddHours(15);
+        var maxAlt = -90.0;
+        var bestNoonTime = targetDate.AddHours(12);
+        var bestAz = 180.0;
 
-        for (DateTime t = scanStart; t <= scanEnd; t = t.AddMinutes(1))
+        for (var t = scanStart; t <= scanEnd; t = t.AddMinutes(1))
         {
             var (az, alt) = GetSunPosition(t - tzOffset, lat, lon);
             if (alt > maxAlt)
@@ -1203,7 +1251,7 @@ public static class CelestialService
             bestNoonTime = targetDate.AddHours(12);
             bestAz = 180.0;
 
-            for (DateTime t = scanStart; t <= scanEnd; t = t.AddMinutes(1))
+            for (var t = scanStart; t <= scanEnd; t = t.AddMinutes(1))
             {
                 var (az, alt) = GetSunPosition(t - tzOffset, lat, lon);
                 if (alt > maxAlt)
@@ -1217,7 +1265,7 @@ public static class CelestialService
 
         var report = new SolarNoonReport();
         report.SolarNoonTime = bestNoonTime;
-        string dayPfx = GetDayPrefix(bestNoonTime, refTime);
+        var dayPfx = GetDayPrefix(bestNoonTime, refTime);
         report.NoonTimeDisplay = $"{dayPfx}{bestNoonTime:h:mm tt}";
         report.MaxElevationDisplay = $"{maxAlt:F1}° {GetCardinal(bestAz)}";
 
@@ -1241,19 +1289,19 @@ public static class CelestialService
         var (flatRiseToday, flatSetToday) = FindSunCrossingsForTarget(lat, lon, targetDate, tzOffset, -0.833);
         if (flatRiseToday.HasValue && flatSetToday.HasValue)
         {
-            TimeSpan flatDuration = flatSetToday.Value - flatRiseToday.Value;
+            var flatDuration = flatSetToday.Value - flatRiseToday.Value;
             report.FlatDaylightDisplay = $"{flatDuration.Hours}h {flatDuration.Minutes}m standard";
 
             if (topoSunriseEvent?.TopoEvent != null && topoSunsetEvent?.TopoEvent != null)
             {
-                DateTime topoRise = topoSunriseEvent.TopoEvent.LocalTime;
-                DateTime topoSet = topoSunsetEvent.TopoEvent.LocalTime;
+                var topoRise = topoSunriseEvent.TopoEvent.LocalTime;
+                var topoSet = topoSunsetEvent.TopoEvent.LocalTime;
                 if (topoSet > topoRise)
                 {
-                    TimeSpan topoDuration = topoSet - topoRise;
+                    var topoDuration = topoSet - topoRise;
                     report.TopoDaylightDisplay = $"{topoDuration.Hours}h {topoDuration.Minutes}m direct sun";
 
-                    int lostMinutes = (int)(flatDuration - topoDuration).TotalMinutes;
+                    var lostMinutes = (int)(flatDuration - topoDuration).TotalMinutes;
                     if (lostMinutes > 0)
                     {
                         report.TopoLostDisplay = $"-{lostMinutes}m direct sunlight lost to mountain ridges";
@@ -1276,16 +1324,16 @@ public static class CelestialService
             }
 
             // Yesterday's daylight comparison for seasonal day length trend
-            DateTime yesterday = targetDate.AddDays(-1);
+            var yesterday = targetDate.AddDays(-1);
             var (flatRiseYest, flatSetYest) = FindSunCrossingsForTarget(lat, lon, yesterday, tzOffset, -0.833);
             if (flatRiseYest.HasValue && flatSetYest.HasValue)
             {
-                TimeSpan yesterdayDuration = flatSetYest.Value - flatRiseYest.Value;
-                int diffSec = (int)(flatDuration - yesterdayDuration).TotalSeconds;
+                var yesterdayDuration = flatSetYest.Value - flatRiseYest.Value;
+                var diffSec = (int)(flatDuration - yesterdayDuration).TotalSeconds;
                 report.IsDayLengthening = diffSec >= 0;
-                int absSec = Math.Abs(diffSec);
-                int m = absSec / 60;
-                int s = absSec % 60;
+                var absSec = Math.Abs(diffSec);
+                var m = absSec / 60;
+                var s = absSec % 60;
                 report.DayChangeDisplay = report.IsDayLengthening
                     ? $"+{m}m {s}s longer than yesterday"
                     : $"-{m}m {s}s shorter than yesterday";
@@ -1312,46 +1360,46 @@ public static class CelestialService
         DateTime refTime,
         Func<double, double> getHorizonAltAtAz)
     {
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
 
         // Search upcoming night: if early morning (< 8 AM) and search from yesterday passed, scan tonight
-        DateTime searchStart = (refTime.Hour < 8) ? refTime.Date.AddDays(-1).AddHours(18) : refTime.Date.AddHours(18);
-        DateTime searchEnd = searchStart.AddHours(14); // Next morning 8:00 AM
+        var searchStart = (refTime.Hour < 8) ? refTime.Date.AddDays(-1).AddHours(18) : refTime.Date.AddHours(18);
+        var searchEnd = searchStart.AddHours(14); // Next morning 8:00 AM
 
         DateTime? winStart = null;
         DateTime? winEnd = null;
 
-        double maxAlt = -90.0;
-        DateTime peakTime = DateTime.MinValue;
-        double peakAz = 180.0;
-        double ridgeAtPeak = 0.0;
-        double peakMoonPhase = 0.0;
-        bool peakMoonBelowRidge = true;
+        var maxAlt = -90.0;
+        var peakTime = DateTime.MinValue;
+        var peakAz = 180.0;
+        var ridgeAtPeak = 0.0;
+        var peakMoonPhase = 0.0;
+        var peakMoonBelowRidge = true;
 
         const int stepMin = 5;
-        int steps = (int)((searchEnd - searchStart).TotalMinutes / stepMin);
+        var steps = (int)((searchEnd - searchStart).TotalMinutes / stepMin);
 
-        for (int i = 0; i <= steps; i++)
+        for (var i = 0; i <= steps; i++)
         {
-            DateTime curTime = searchStart.AddMinutes(i * stepMin);
-            DateTime curUtc = curTime - tzOffset;
+            var curTime = searchStart.AddMinutes(i * stepMin);
+            var curUtc = curTime - tzOffset;
 
             var (_, sunAlt) = GetSunPosition(curUtc, lat, lon);
             var (moonAz, moonAlt, moonPhase, _, _) = GetMoonPosition(curUtc, lat, lon);
             var (gcAz, gcAlt) = GetGalacticCenterPosition(curUtc, lat, lon);
 
-            double topoAltGc = getHorizonAltAtAz(gcAz);
-            double topoAltMoon = getHorizonAltAtAz(moonAz);
+            var topoAltGc = getHorizonAltAtAz(gcAz);
+            var topoAltMoon = getHorizonAltAtAz(moonAz);
 
             // Criteria:
             // 1. Dark sky: Sun below -12° (nautical/astronomical darkness)
             // 2. Galactic Center above the mountain ridge and above horizontal
             // 3. Moon below mountain ridge OR moon phase < 0.25 (thin crescent)
-            bool isDark = sunAlt <= -12.0;
-            bool isGcAboveRidge = gcAlt > topoAltGc && gcAlt > 0.0;
-            bool isMoonAcceptable = moonAlt < topoAltMoon || moonPhase < 0.25;
+            var isDark = sunAlt <= -12.0;
+            var isGcAboveRidge = gcAlt > topoAltGc && gcAlt > 0.0;
+            var isMoonAcceptable = moonAlt < topoAltMoon || moonPhase < 0.25;
 
-            bool isOptimal = isDark && isGcAboveRidge && isMoonAcceptable;
+            var isOptimal = isDark && isGcAboveRidge && isMoonAcceptable;
 
             if (isOptimal)
             {
@@ -1385,23 +1433,23 @@ public static class CelestialService
             peakMoonBelowRidge = true;
 
             steps = (int)((searchEnd - searchStart).TotalMinutes / stepMin);
-            for (int i = 0; i <= steps; i++)
+            for (var i = 0; i <= steps; i++)
             {
-                DateTime curTime = searchStart.AddMinutes(i * stepMin);
-                DateTime curUtc = curTime - tzOffset;
+                var curTime = searchStart.AddMinutes(i * stepMin);
+                var curUtc = curTime - tzOffset;
 
                 var (_, sunAlt) = GetSunPosition(curUtc, lat, lon);
                 var (moonAz, moonAlt, moonPhase, _, _) = GetMoonPosition(curUtc, lat, lon);
                 var (gcAz, gcAlt) = GetGalacticCenterPosition(curUtc, lat, lon);
 
-                double topoAltGc = getHorizonAltAtAz(gcAz);
-                double topoAltMoon = getHorizonAltAtAz(moonAz);
+                var topoAltGc = getHorizonAltAtAz(gcAz);
+                var topoAltMoon = getHorizonAltAtAz(moonAz);
 
-                bool isDark = sunAlt <= -12.0;
-                bool isGcAboveRidge = gcAlt > topoAltGc && gcAlt > 0.0;
-                bool isMoonAcceptable = moonAlt < topoAltMoon || moonPhase < 0.25;
+                var isDark = sunAlt <= -12.0;
+                var isGcAboveRidge = gcAlt > topoAltGc && gcAlt > 0.0;
+                var isMoonAcceptable = moonAlt < topoAltMoon || moonPhase < 0.25;
 
-                bool isOptimal = isDark && isGcAboveRidge && isMoonAcceptable;
+                var isOptimal = isDark && isGcAboveRidge && isMoonAcceptable;
 
                 if (isOptimal)
                 {
@@ -1425,15 +1473,17 @@ public static class CelestialService
 
         if (winStart.HasValue && winEnd.HasValue && (winEnd.Value - winStart.Value).TotalMinutes >= 15)
         {
-            TimeSpan duration = winEnd.Value - winStart.Value;
+            var duration = winEnd.Value - winStart.Value;
             report.IsVisibleTonight = true;
             report.WindowStartTime = winStart.Value;
             report.WindowEndTime = winEnd.Value;
 
-            string dayPfx = GetDayPrefix(winStart.Value, refTime);
-            report.WindowDisplay = $"{dayPfx}{winStart.Value:h:mm tt} – {winEnd.Value:h:mm tt} ({duration.Hours}h {duration.Minutes}m)";
-            report.PeakDisplay = $"Peak: {maxAlt:F1}° Alt at {peakTime:h:mm tt} ({Math.Round(peakAz)}° {GetCardinal(peakAz)})";
-            double clearance = maxAlt - ridgeAtPeak;
+            var dayPfx = GetDayPrefix(winStart.Value, refTime);
+            report.WindowDisplay =
+                $"{dayPfx}{winStart.Value:h:mm tt} – {winEnd.Value:h:mm tt} ({duration.Hours}h {duration.Minutes}m)";
+            report.PeakDisplay =
+                $"Peak: {maxAlt:F1}° Alt at {peakTime:h:mm tt} ({Math.Round(peakAz)}° {GetCardinal(peakAz)})";
+            var clearance = maxAlt - ridgeAtPeak;
             report.MountainClearanceDisplay = $"Clears southern ridge (+{ridgeAtPeak:F1}°) by +{clearance:F1}°";
 
             if (peakMoonBelowRidge)
@@ -1442,14 +1492,15 @@ public static class CelestialService
             }
             else
             {
-                report.MoonInterferenceDisplay = $"Moon: {Math.Round(peakMoonPhase * 100)}% thin crescent (Minimal glare)";
+                report.MoonInterferenceDisplay =
+                    $"Moon: {Math.Round(peakMoonPhase * 100)}% thin crescent (Minimal glare)";
             }
 
             report.StatusText = "Milky Way Core visible in dark skies";
             report.IsQualityPositive = true;
 
-            bool isActive = refTime >= winStart.Value && refTime <= winEnd.Value;
-            bool isFuture = refTime < winStart.Value;
+            var isActive = refTime >= winStart.Value && refTime <= winEnd.Value;
+            var isFuture = refTime < winStart.Value;
             report.IsActive = isActive;
             report.IsFuture = isFuture;
 
@@ -1474,7 +1525,8 @@ public static class CelestialService
             report.IsVisibleTonight = false;
             report.WindowDisplay = "No dark-sky window tonight";
 
-            DateTime fallbackNight = (refTime.Hour >= 12 ? refTime.Date.AddHours(22) : refTime.Date.AddDays(-1).AddHours(22));
+            var fallbackNight =
+                (refTime.Hour >= 12 ? refTime.Date.AddHours(22) : refTime.Date.AddDays(-1).AddHours(22));
             if (fallbackNight < refTime) fallbackNight = refTime.Date.AddHours(22);
             report.WindowStartTime = fallbackNight;
 
@@ -1504,7 +1556,7 @@ public static class CelestialService
 
     private static SeasonMarkerReport CalculateSeasonMarker(double lat, DateTime refTime)
     {
-        int year = refTime.Year;
+        var year = refTime.Year;
         // 0: March Equinox, 1: June Solstice, 2: Sept Equinox, 3: Dec Solstice
         var milestones = new List<(int Type, DateTime DateUtc)>
         {
@@ -1515,12 +1567,12 @@ public static class CelestialService
             (0, GetEquinoxSolsticeUtc(year + 1, 0))
         };
 
-        TimeSpan tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
+        var tzOffset = TimeZoneInfo.Local.GetUtcOffset(refTime);
 
-        (int Type, DateTime DateUtc) next = milestones[0];
+        var next = milestones[0];
         foreach (var m in milestones)
         {
-            DateTime localM = m.DateUtc + tzOffset;
+            var localM = m.DateUtc + tzOffset;
             if (localM.Date >= refTime.Date)
             {
                 next = m;
@@ -1528,11 +1580,11 @@ public static class CelestialService
             }
         }
 
-        DateTime nextLocal = next.DateUtc + tzOffset;
-        int daysUntil = (int)Math.Ceiling((nextLocal.Date - refTime.Date).TotalDays);
+        var nextLocal = next.DateUtc + tzOffset;
+        var daysUntil = (int)Math.Ceiling((nextLocal.Date - refTime.Date).TotalDays);
 
-        bool isNorth = lat >= 0;
-        string markerName = next.Type switch
+        var isNorth = lat >= 0;
+        var markerName = next.Type switch
         {
             0 => isNorth ? "Spring (Vernal) Equinox" : "Autumn Equinox",
             1 => isNorth ? "Summer Solstice" : "Winter Solstice",
@@ -1540,7 +1592,7 @@ public static class CelestialService
             _ => isNorth ? "Winter Solstice" : "Summer Solstice"
         };
 
-        string currentSeason = (refTime.Month, isNorth) switch
+        var currentSeason = (refTime.Month, isNorth) switch
         {
             (3 or 4 or 5, true) => "Spring",
             (6 or 7 or 8, true) => "Summer",
@@ -1552,7 +1604,7 @@ public static class CelestialService
             (_, false) => "Summer"
         };
 
-        string desc = next.Type switch
+        var desc = next.Type switch
         {
             0 => "Day and night are approximately equal in length; sun crosses celestial equator northwards.",
             1 => isNorth
@@ -1564,10 +1616,14 @@ public static class CelestialService
                 : "Longest day and shortest night of the year; maximum solar altitude."
         };
 
-        string trend = (next.Type, isNorth) switch
+        var trend = (next.Type, isNorth) switch
         {
-            (1 or 3, true) => next.Type == 3 ? "Days currently decreasing; daylight begins lengthening after this milestone." : "Days currently increasing; daylight begins shortening after this milestone.",
-            (1 or 3, false) => next.Type == 1 ? "Days currently decreasing; daylight begins lengthening after this milestone." : "Days currently increasing; daylight begins shortening after this milestone.",
+            (1 or 3, true) => next.Type == 3
+                ? "Days currently decreasing; daylight begins lengthening after this milestone."
+                : "Days currently increasing; daylight begins shortening after this milestone.",
+            (1 or 3, false) => next.Type == 1
+                ? "Days currently decreasing; daylight begins lengthening after this milestone."
+                : "Days currently increasing; daylight begins shortening after this milestone.",
             _ => "Solar elevation changing by ~1–2 minutes of daylight daily."
         };
 
@@ -1584,18 +1640,17 @@ public static class CelestialService
 
     private static DateTime GetEquinoxSolsticeUtc(int year, int eventType)
     {
-        double m = (year - 2000) / 1000.0;
-        double jde0 = eventType switch
+        var m = (year - 2000) / 1000.0;
+        var jde0 = eventType switch
         {
             0 => 2451623.80984 + 365242.37404 * m + 0.05169 * m * m - 0.00411 * m * m * m - 0.00057 * m * m * m * m,
             1 => 2451716.56767 + 365241.62603 * m + 0.00325 * m * m + 0.00888 * m * m * m - 0.00030 * m * m * m * m,
             2 => 2451810.21715 + 365242.01767 * m - 0.11575 * m * m + 0.00337 * m * m * m + 0.00078 * m * m * m * m,
             _ => 2451900.05952 + 365242.74049 * m - 0.06223 * m * m - 0.00823 * m * m * m + 0.00032 * m * m * m * m
         };
-        DateTime epoch = new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var epoch = new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         return epoch.AddDays(jde0 - 2451545.0);
     }
 
     #endregion
 }
-

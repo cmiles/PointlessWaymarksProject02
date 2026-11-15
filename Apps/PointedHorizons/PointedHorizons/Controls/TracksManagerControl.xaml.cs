@@ -11,7 +11,7 @@ using PointedHorizons.Services;
 
 namespace PointedHorizons.Controls;
 
-public partial class TracksManagerControl : UserControl
+public partial class TracksManagerControl
 {
     public event EventHandler<TrackFileInfo>? TrackZoomRequested;
 
@@ -25,37 +25,26 @@ public partial class TracksManagerControl : UserControl
         Loaded += TracksManagerControl_Loaded;
         SizeChanged += TracksManagerControl_SizeChanged;
 
-        ThemeManager.Current.ThemeChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(() => UpdateTheme(ThemeManager.Current.IsDark));
-        };
+        ThemeManager.Current.ThemeChanged += (_, _) => { Dispatcher.BeginInvoke(() => UpdateTheme()); };
 
-        TrackIndexService.TracksChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(RefreshView);
-        };
+        TrackIndexService.TracksChanged += (_, _) => { Dispatcher.BeginInvoke(RefreshView); };
 
-        TrackIndexService.ScanCompleted += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(RefreshView);
-        };
+        TrackIndexService.ScanCompleted += (_, _) => { Dispatcher.BeginInvoke(RefreshView); };
 
-        OfflineDataService.ConfigChanged += (s, e) =>
-        {
-            Dispatcher.BeginInvoke(RefreshFolderDisplay);
-        };
+        OfflineDataService.ConfigChanged += (_, _) => { Dispatcher.BeginInvoke(RefreshFolderDisplay); };
 
         if (TracksScrollViewer != null)
         {
-            TracksScrollViewer.MouseWheel += (s, e) =>
+            TracksScrollViewer.MouseWheel += (_, e) =>
             {
                 TracksScrollViewer.ScrollToVerticalOffset(TracksScrollViewer.VerticalOffset - (e.Delta / 2.0));
                 e.Handled = true;
             };
         }
+
         if (TracksListPanel != null)
         {
-            TracksListPanel.MouseWheel += (s, e) =>
+            TracksListPanel.MouseWheel += (_, e) =>
             {
                 if (TracksScrollViewer != null)
                 {
@@ -69,7 +58,7 @@ public partial class TracksManagerControl : UserControl
     private void TracksManagerControl_Loaded(object sender, RoutedEventArgs e)
     {
         OfflineDataService.EnsureSettingsLoaded();
-        UpdateTheme(ThemeManager.Current.IsDark);
+        UpdateTheme();
         RefreshFolderDisplay();
 
         if (ActualWidth > 0 && !_hasSizedOnce)
@@ -92,7 +81,7 @@ public partial class TracksManagerControl : UserControl
     {
         if (e.NewSize.Width > 0)
         {
-            bool newIsSmall = e.NewSize.Width < 680;
+            var newIsSmall = e.NewSize.Width < 680;
             if (newIsSmall != _isSmallScreen || !_hasSizedOnce)
             {
                 _hasSizedOnce = true;
@@ -109,34 +98,41 @@ public partial class TracksManagerControl : UserControl
         {
             RootContainer.Margin = _isSmallScreen ? new Thickness(8, 6, 8, 6) : new Thickness(16, 12, 16, 12);
         }
+
         if (HeaderCard != null)
         {
             HeaderCard.Padding = _isSmallScreen ? new Thickness(10, 8, 10, 8) : new Thickness(14, 10, 14, 10);
             HeaderCard.Margin = _isSmallScreen ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 0, 10);
         }
+
         if (ToolbarCard != null)
         {
             ToolbarCard.Padding = _isSmallScreen ? new Thickness(10, 8, 10, 8) : new Thickness(12, 8, 12, 8);
             ToolbarCard.Margin = _isSmallScreen ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 0, 10);
         }
+
         if (ListContainerBorder != null)
         {
             ListContainerBorder.Padding = _isSmallScreen ? new Thickness(3) : new Thickness(6);
         }
+
         if (TxtStatsSummary != null)
         {
             TxtStatsSummary.Visibility = _isSmallScreen ? Visibility.Collapsed : Visibility.Visible;
         }
+
         if (TxtStatsSummaryMobile != null)
         {
             TxtStatsSummaryMobile.Visibility = _isSmallScreen ? Visibility.Visible : Visibility.Collapsed;
         }
+
         if (ColStatsInSearch != null)
         {
             ColStatsInSearch.Width = _isSmallScreen ? new GridLength(0) : GridLength.Auto;
         }
 
-        if (FolderInputGrid != null && TxtGpxFolder != null && BtnBrowseFolder != null && BtnApplyFolder != null && BtnResetFolder != null)
+        if (FolderInputGrid != null && TxtGpxFolder != null && BtnBrowseFolder != null && BtnApplyFolder != null &&
+            BtnResetFolder != null)
         {
             if (_isSmallScreen)
             {
@@ -193,6 +189,7 @@ public partial class TracksManagerControl : UserControl
         {
             TxtStatsSummary.Text = text;
         }
+
         if (TxtStatsSummaryMobile != null)
         {
             TxtStatsSummaryMobile.Text = text;
@@ -204,10 +201,12 @@ public partial class TracksManagerControl : UserControl
         if (TxtGpxFolder != null)
         {
             TxtGpxFolder.Text = OfflineDataService.GpxDirectory;
-            bool canConfig = OfflineDataService.CanConfigurePaths;
+            var canConfig = OfflineDataService.CanConfigurePaths;
             TxtGpxFolder.IsReadOnly = !canConfig;
-            if (BtnResetFolder != null) BtnResetFolder.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
-            if (BtnApplyFolder != null) BtnApplyFolder.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            if (BtnResetFolder != null)
+                BtnResetFolder.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            if (BtnApplyFolder != null)
+                BtnApplyFolder.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -223,23 +222,23 @@ public partial class TracksManagerControl : UserControl
         TracksListPanel.Children.Clear();
 
         var allTracks = TrackIndexService.Tracks;
-        bool isDark = ThemeManager.Current.IsDark;
+        var isDark = ThemeManager.Current.IsDark;
 
         // Apply search query filter
         var filtered = allTracks.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(_filterQuery))
         {
-            string q = _filterQuery.Trim();
+            var q = _filterQuery.Trim();
             filtered = filtered.Where(t =>
-                (t.TrackName != null && t.TrackName.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
-                (t.FileName != null && t.FileName.Contains(q, StringComparison.OrdinalIgnoreCase)));
+                t.TrackName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                t.FileName.Contains(q, StringComparison.OrdinalIgnoreCase));
         }
 
         var list = filtered.ToList();
-        int visibleCount = allTracks.Count(t => t.IsVisibleOnMap);
-        double totalDistKm = allTracks.Sum(t => t.TotalDistanceKm);
+        var visibleCount = allTracks.Count(t => t.IsVisibleOnMap);
+        var totalDistKm = allTracks.Sum(t => t.TotalDistanceKm);
 
-        string statsText = TrackIndexService.IsScanning
+        var statsText = TrackIndexService.IsScanning
             ? "🔄 Scanning tracks folder..."
             : $"Files: {list.Count} / {allTracks.Count} | On Map: {visibleCount} | Dist: {totalDistKm:F1} km ({totalDistKm * 0.621371:F1} mi)";
         UpdateStatsText(statsText);
@@ -256,7 +255,9 @@ public partial class TracksManagerControl : UserControl
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = isDark ? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184)) : new SolidColorBrush(Color.FromArgb(255, 100, 116, 139))
+                Foreground = isDark
+                    ? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184))
+                    : new SolidColorBrush(Color.FromArgb(255, 100, 116, 139))
             };
             TracksListPanel.Children.Add(emptyText);
             return;
@@ -271,9 +272,16 @@ public partial class TracksManagerControl : UserControl
 
     private Border CreateTrackCard(TrackFileInfo track, bool isDark)
     {
-        var textPrimaryBrush = isDark ? new SolidColorBrush(Color.FromArgb(255, 241, 245, 249)) : new SolidColorBrush(Color.FromArgb(255, 15, 23, 42));
-        var textSecondaryBrush = isDark ? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184)) : new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
-        var statsHighlightBrush = isDark ? new SolidColorBrush(Color.FromArgb(255, 203, 213, 225)) : new SolidColorBrush(Color.FromArgb(255, 51, 65, 85));
+        var textPrimaryBrush = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 241, 245, 249))
+            : new SolidColorBrush(Color.FromArgb(255, 15, 23, 42));
+        var textSecondaryBrush = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184))
+            : new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
+        var statsHighlightBrush =
+            isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 203, 213, 225))
+                : new SolidColorBrush(Color.FromArgb(255, 51, 65, 85));
 
         var card = new Border
         {
@@ -281,8 +289,12 @@ public partial class TracksManagerControl : UserControl
             CornerRadius = new CornerRadius(8),
             Padding = _isSmallScreen ? new Thickness(10, 8, 10, 8) : new Thickness(12, 9, 12, 9),
             Margin = new Thickness(0, 0, 0, _isSmallScreen ? 6 : 8),
-            Background = isDark ? new SolidColorBrush(Color.FromArgb(255, 24, 33, 47)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
-            BorderBrush = isDark ? new SolidColorBrush(Color.FromArgb(255, 51, 65, 85)) : new SolidColorBrush(Color.FromArgb(255, 226, 232, 240))
+            Background = isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 24, 33, 47))
+                : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+            BorderBrush = isDark
+                ? new SolidColorBrush(Color.FromArgb(255, 51, 65, 85))
+                : new SolidColorBrush(Color.FromArgb(255, 226, 232, 240))
         };
 
         var grid = new Grid();
@@ -295,10 +307,7 @@ public partial class TracksManagerControl : UserControl
             Margin = _isSmallScreen ? new Thickness(0, 3, 8, 0) : new Thickness(0, 0, 10, 0)
         };
         ToolTipService.SetToolTip(chk, "Show or hide this track on the map");
-        chk.Click += (s, e) =>
-        {
-            TrackIndexService.SetTrackVisibility(track.Id, chk.IsChecked == true);
-        };
+        chk.Click += (_, _) => { TrackIndexService.SetTrackVisibility(track.Id, chk.IsChecked == true); };
 
         // Track Details Vertical StackPanel
         var detailsPanel = new StackPanel
@@ -341,7 +350,7 @@ public partial class TracksManagerControl : UserControl
         formatTag.Child = formatTagText;
         badgesStack.Children.Add(formatTag);
 
-        Color trackColor = ParseColorSafe(track.DisplayColor);
+        var trackColor = ParseColorSafe(track.DisplayColor);
         var colorBadge = new Border
         {
             Width = 12,
@@ -390,7 +399,7 @@ public partial class TracksManagerControl : UserControl
             FontWeight = FontWeights.SemiBold
         };
         ToolTipService.SetToolTip(btnZoom, "Zoom the main map to this track's bounds and make it visible");
-        btnZoom.Click += (s, e) =>
+        btnZoom.Click += (_, _) =>
         {
             track.IsVisibleOnMap = true;
             TrackIndexService.SetTrackVisibility(track.Id, true);
@@ -407,11 +416,12 @@ public partial class TracksManagerControl : UserControl
             grid.Children.Add(chk);
 
             // Row 3: Primary stats (Distance + Elevation) with wrapping
-            string primaryStats = $"📏 {track.TotalDistanceKm:F2} km ({track.TotalDistanceKm * 0.621371:F2} mi)";
+            var primaryStats = $"📏 {track.TotalDistanceKm:F2} km ({track.TotalDistanceKm * 0.621371:F2} mi)";
             if (track.TotalClimbM > 0 || track.TotalDescentM > 0)
             {
                 primaryStats += $"  ·  ⛰️ +{track.TotalClimbM:F0}m / -{track.TotalDescentM:F0}m";
             }
+
             var txtPrimaryStats = new TextBlock
             {
                 Text = primaryStats,
@@ -429,7 +439,8 @@ public partial class TracksManagerControl : UserControl
             {
                 secondaryParts.Add($"⏱️ {track.FormattedDuration}");
             }
-            DateTime dateVal = track.StartTimeUtc ?? track.LastModifiedUtc;
+
+            var dateVal = track.StartTimeUtc ?? track.LastModifiedUtc;
             secondaryParts.Add($"📅 {dateVal.ToLocalTime():yyyy-MM-dd HH:mm}");
             secondaryParts.Add($"📍 {track.PointCount:N0} pts");
 
@@ -472,11 +483,13 @@ public partial class TracksManagerControl : UserControl
             {
                 statItems.Add($"⛰️ +{track.TotalClimbM:F0}m / -{track.TotalDescentM:F0}m");
             }
+
             if (!string.IsNullOrEmpty(track.FormattedDuration) && track.FormattedDuration != "00:00")
             {
                 statItems.Add($"⏱️ {track.FormattedDuration}");
             }
-            DateTime dateVal = track.StartTimeUtc ?? track.LastModifiedUtc;
+
+            var dateVal = track.StartTimeUtc ?? track.LastModifiedUtc;
             statItems.Add($"📅 {dateVal.ToLocalTime():yyyy-MM-dd HH:mm}");
             statItems.Add($"📍 {track.PointCount:N0} pts");
 
@@ -504,7 +517,7 @@ public partial class TracksManagerControl : UserControl
 
     private static Brush GetFormatTagBrush(string format)
     {
-        return format?.ToUpperInvariant() switch
+        return format.ToUpperInvariant() switch
         {
             "GPX" => new SolidColorBrush(Color.FromArgb(255, 16, 185, 129)), // Emerald green
             "TCX" => new SolidColorBrush(Color.FromArgb(255, 139, 92, 246)), // Purple
@@ -518,12 +531,13 @@ public partial class TracksManagerControl : UserControl
         if (string.IsNullOrEmpty(hex)) return Color.FromArgb(255, 59, 130, 246);
         hex = hex.Trim().TrimStart('#');
         if (hex.Length == 6 &&
-            byte.TryParse(hex.Substring(0, 2), NumberStyles.HexNumber, null, out byte r) &&
-            byte.TryParse(hex.Substring(2, 2), NumberStyles.HexNumber, null, out byte g) &&
-            byte.TryParse(hex.Substring(4, 2), NumberStyles.HexNumber, null, out byte b))
+            byte.TryParse(hex.Substring(0, 2), NumberStyles.HexNumber, null, out var r) &&
+            byte.TryParse(hex.Substring(2, 2), NumberStyles.HexNumber, null, out var g) &&
+            byte.TryParse(hex.Substring(4, 2), NumberStyles.HexNumber, null, out var b))
         {
             return Color.FromArgb(255, r, g, b);
         }
+
         return Color.FromArgb(255, 59, 130, 246);
     }
 
@@ -547,8 +561,8 @@ public partial class TracksManagerControl : UserControl
     {
         try
         {
-            string current = TxtGpxFolder?.Text?.Trim() ?? string.Empty;
-            string? chosen = await FolderPickerService.PickFolderAsync(current);
+            var current = TxtGpxFolder?.Text?.Trim() ?? string.Empty;
+            var chosen = await FolderPickerService.PickFolderAsync(current);
             if (!string.IsNullOrWhiteSpace(chosen))
             {
                 if (TxtGpxFolder != null) TxtGpxFolder.Text = chosen;
@@ -565,7 +579,7 @@ public partial class TracksManagerControl : UserControl
 
     private async void BtnApplyFolder_Click(object sender, RoutedEventArgs e)
     {
-        string? newDir = TxtGpxFolder?.Text?.Trim();
+        var newDir = TxtGpxFolder?.Text?.Trim();
         if (string.IsNullOrEmpty(newDir)) return;
 
         OfflineDataService.SetCustomGpxDirectory(newDir);
@@ -595,30 +609,46 @@ public partial class TracksManagerControl : UserControl
 
     #endregion
 
-    public void UpdateTheme(bool isDark)
+    public void UpdateTheme(bool _ = false)
     {
-        SolidColorBrush cardBg = isDark ? new SolidColorBrush(Color.FromArgb(255, 30, 41, 59)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-        SolidColorBrush cardBorder = isDark ? new SolidColorBrush(Color.FromArgb(255, 51, 65, 85)) : new SolidColorBrush(Color.FromArgb(255, 226, 232, 240));
-        SolidColorBrush textPrimary = isDark ? new SolidColorBrush(Color.FromArgb(255, 241, 245, 249)) : new SolidColorBrush(Color.FromArgb(255, 15, 23, 42));
-        SolidColorBrush textSecondary = isDark ? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184)) : new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
-        SolidColorBrush inputBg = isDark ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
-        SolidColorBrush inputBorder = isDark ? new SolidColorBrush(Color.FromArgb(255, 71, 85, 105)) : new SolidColorBrush(Color.FromArgb(255, 203, 213, 225));
+        var isDark = ThemeManager.Current.IsDark;
+        var cardBg = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 30, 41, 59))
+            : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+        var cardBorder = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 51, 65, 85))
+            : new SolidColorBrush(Color.FromArgb(255, 226, 232, 240));
+        var textPrimary = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 241, 245, 249))
+            : new SolidColorBrush(Color.FromArgb(255, 15, 23, 42));
+        var textSecondary = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 148, 163, 184))
+            : new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
+        var inputBg = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 15, 23, 42))
+            : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
+        var inputBorder = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 71, 85, 105))
+            : new SolidColorBrush(Color.FromArgb(255, 203, 213, 225));
 
         if (HeaderCard != null)
         {
             HeaderCard.Background = cardBg;
             HeaderCard.BorderBrush = cardBorder;
         }
+
         if (ToolbarCard != null)
         {
             ToolbarCard.Background = cardBg;
             ToolbarCard.BorderBrush = cardBorder;
         }
+
         if (ListContainerBorder != null)
         {
             ListContainerBorder.Background = cardBg;
             ListContainerBorder.BorderBrush = cardBorder;
         }
+
         if (TxtHeaderTitle != null) TxtHeaderTitle.Foreground = textPrimary;
         if (TxtFolderLabel != null) TxtFolderLabel.Foreground = textSecondary;
         if (TxtFolderNote != null) TxtFolderNote.Foreground = textSecondary;
@@ -631,6 +661,7 @@ public partial class TracksManagerControl : UserControl
             TxtGpxFolder.Foreground = textPrimary;
             TxtGpxFolder.BorderBrush = inputBorder;
         }
+
         if (TxtSearchFilter != null)
         {
             TxtSearchFilter.Background = inputBg;

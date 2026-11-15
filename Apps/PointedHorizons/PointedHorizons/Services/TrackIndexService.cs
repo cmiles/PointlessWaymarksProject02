@@ -17,7 +17,7 @@ namespace PointedHorizons.Services;
 /// </summary>
 public static class TrackIndexService
 {
-    private static readonly List<TrackFileInfo> _tracks = new();
+    private static readonly List<TrackFileInfo> _tracks = [];
     private static readonly object _syncLock = new();
     private static bool _isScanning;
     private static bool _initialized;
@@ -31,7 +31,7 @@ public static class TrackIndexService
         {
             lock (_syncLock)
             {
-                return _tracks.ToList();
+                return [.. _tracks];
             }
         }
     }
@@ -44,7 +44,7 @@ public static class TrackIndexService
         {
             try
             {
-                string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 if (!string.IsNullOrEmpty(appData))
                 {
                     return Path.Combine(appData, "PointedHorizons", "gpx_track_index.json");
@@ -89,7 +89,7 @@ public static class TrackIndexService
             try
             {
                 OfflineDataService.EnsureDirectoriesExist();
-                string gpxDir = OfflineDataService.GpxDirectory;
+                var gpxDir = OfflineDataService.GpxDirectory;
 
                 // 1. Ensure any tracks previously saved to localStorage are exported as GPX files on disk
                 try
@@ -118,7 +118,7 @@ public static class TrackIndexService
                             {
                                 if (supportedExtensions.Contains(Path.GetExtension(f)))
                                 {
-                                    string fname = Path.GetFileName(f);
+                                    var fname = Path.GetFileName(f);
                                     if (seenFnames.Add(fname))
                                     {
                                         files.Add(f);
@@ -144,7 +144,7 @@ public static class TrackIndexService
                 if (!forceFullRescan)
                 {
                     var cache = LoadCacheFromDisk();
-                    if (cache != null && cache.CacheVersion >= 2 && cache.Entries != null)
+                    if (cache is { CacheVersion: >= 2, Entries: not null })
                     {
                         foreach (var entry in cache.Entries)
                         {
@@ -157,14 +157,14 @@ public static class TrackIndexService
                 }
 
                 var updatedTracks = new List<TrackFileInfo>();
-                bool cacheChanged = false;
+                var cacheChanged = false;
 
                 foreach (var file in files)
                 {
                     try
                     {
                         var fi = new FileInfo(file);
-                        string quickHash = TrackParserService.ComputeQuickFileHash(file, fi.Length, fi.LastWriteTimeUtc);
+                        var quickHash = TrackParserService.ComputeQuickFileHash(file, fi.Length, fi.LastWriteTimeUtc);
 
                         // Check cache hit
                         if (cachedMap.TryGetValue(file, out var cachedItem) &&
@@ -195,8 +195,8 @@ public static class TrackIndexService
                 // Sort by date newest first
                 updatedTracks.Sort((a, b) =>
                 {
-                    DateTime ta = a.StartTimeUtc ?? a.LastModifiedUtc;
-                    DateTime tb = b.StartTimeUtc ?? b.LastModifiedUtc;
+                    var ta = a.StartTimeUtc ?? a.LastModifiedUtc;
+                    var tb = b.StartTimeUtc ?? b.LastModifiedUtc;
                     return tb.CompareTo(ta);
                 });
 
@@ -226,18 +226,83 @@ public static class TrackIndexService
     }
 
     /// <summary>
+    /// Immediately parses a single track file and adds/updates it in the active track index,
+    /// saves cache to disk, and fires TracksChanged so the new track appears on the map instantly.
+    /// </summary>
+    public static async Task<TrackFileInfo?> AddOrUpdateTrackFileAsync(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)) return null;
+
+        try
+        {
+            var parsed = await TrackParserService.ParseTrackFileAsync(filePath);
+            if (parsed != null)
+            {
+                lock (_syncLock)
+                {
+                    _tracks.RemoveAll(t => string.Equals(t.FilePath, filePath, StringComparison.OrdinalIgnoreCase) || t.Id == parsed.Id);
+                    _tracks.Insert(0, parsed);
+                }
+
+                try
+                {
+                    SaveCacheToDisk(_tracks, OfflineDataService.GpxDirectory);
+                }
+                catch { }
+
+                TracksChanged?.Invoke(null, EventArgs.Empty);
+                return parsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrackIndexService] AddOrUpdateTrackFileAsync error: {ex.Message}");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Immediately adds or updates an in-memory TrackFileInfo in the active track index and fires TracksChanged.
+    /// </summary>
+    public static void AddOrUpdateTrack(TrackFileInfo track)
+    {
+        if (track == null) return;
+
+        lock (_syncLock)
+        {
+            _tracks.RemoveAll(t => (!string.IsNullOrEmpty(track.FilePath) && string.Equals(t.FilePath, track.FilePath, StringComparison.OrdinalIgnoreCase)) || t.Id == track.Id);
+            _tracks.Insert(0, track);
+        }
+
+        try
+        {
+            if (OfflineDataService.IsPmTilesSupported)
+            {
+                SaveCacheToDisk(_tracks, OfflineDataService.GpxDirectory);
+            }
+        }
+        catch { }
+
+        TracksChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Gets all active tracks whose bounding box overlaps the given coordinate viewport.
     /// </summary>
     public static List<TrackFileInfo> GetTracksInBounds(double minLon, double minLat, double maxLon, double maxLat, bool onlyVisible = true)
     {
         lock (_syncLock)
         {
-            return _tracks.Where(t =>
-                (!onlyVisible || t.IsVisibleOnMap) &&
-                t.HasValidBounds &&
-                t.MaxLon >= minLon && t.MinLon <= maxLon &&
-                t.MaxLat >= minLat && t.MinLat <= maxLat
-            ).ToList();
+            return
+            [
+                .. _tracks.Where(t =>
+                    (!onlyVisible || t.IsVisibleOnMap) &&
+                    t.HasValidBounds &&
+                    t.MaxLon >= minLon && t.MinLon <= maxLon &&
+                    t.MaxLat >= minLat && t.MinLat <= maxLat
+                )
+            ];
         }
     }
 
@@ -364,10 +429,10 @@ public static class TrackIndexService
     {
         try
         {
-            string path = CacheFilePath;
+            var path = CacheFilePath;
             if (File.Exists(path))
             {
-                string json = File.ReadAllText(path);
+                var json = File.ReadAllText(path);
                 return JsonSerializer.Deserialize<TrackIndexCache>(json);
             }
         }
@@ -379,8 +444,8 @@ public static class TrackIndexService
     {
         try
         {
-            string path = CacheFilePath;
-            string? dir = Path.GetDirectoryName(path);
+            var path = CacheFilePath;
+            var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
@@ -394,7 +459,7 @@ public static class TrackIndexService
                 Entries = tracks
             };
 
-            string json = JsonSerializer.Serialize(cache, new JsonSerializerOptions { WriteIndented = false });
+            var json = JsonSerializer.Serialize(cache, new JsonSerializerOptions { WriteIndented = false });
             File.WriteAllText(path, json);
         }
         catch (Exception ex)

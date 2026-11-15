@@ -1,25 +1,18 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
 using PointedHorizons.Services;
 
-namespace PointedHorizons
+namespace PointedHorizons;
+
+public sealed partial class App
 {
-    public sealed partial class App : Application
+    public App()
     {
-        public App()
-        {
-            this.InitializeComponent();
+        InitializeComponent();
 
-            ThemeManager.Current.Initialize();
-            OfflineDataService.Initialize();
-            LocalTileServer.StartServer();
+        ThemeManager.Current.Initialize();
+        OfflineDataService.Initialize();
+        LocalTileServer.StartServer();
 
-            var mainPage = new MainPage();
-            this.RootVisual = mainPage;
-        }
+        var mainPage = new MainPage();
+        RootVisual = mainPage;
     }
 }

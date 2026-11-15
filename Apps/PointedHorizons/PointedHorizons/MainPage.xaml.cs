@@ -11,7 +11,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons;
 
-public partial class MainPage : Page
+public partial class MainPage
 {
     private string _currentTab = "FullScreenMap";
     private bool _isSmallScreen;
@@ -43,10 +43,12 @@ public partial class MainPage : Page
         if (BtnTitleRecordTrack != null)
         {
             BtnTitleRecordTrack.PreviewMouseLeftButtonDown += BtnTitleRecordTrack_PointerDown;
-            BtnTitleRecordTrack.AddHandler(UIElement.MouseLeftButtonDownEvent, new MouseButtonEventHandler(BtnTitleRecordTrack_PointerDown), true);
+            BtnTitleRecordTrack.AddHandler(UIElement.MouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(BtnTitleRecordTrack_PointerDown), true);
 
             BtnTitleRecordTrack.PreviewMouseLeftButtonUp += BtnTitleRecordTrack_PointerUp;
-            BtnTitleRecordTrack.AddHandler(UIElement.MouseLeftButtonUpEvent, new MouseButtonEventHandler(BtnTitleRecordTrack_PointerUp), true);
+            BtnTitleRecordTrack.AddHandler(UIElement.MouseLeftButtonUpEvent,
+                new MouseButtonEventHandler(BtnTitleRecordTrack_PointerUp), true);
 
             BtnTitleRecordTrack.MouseLeave += BtnTitleRecordTrack_MouseLeave;
             BtnTitleRecordTrack.LostMouseCapture += BtnTitleRecordTrack_LostCapture;
@@ -56,10 +58,12 @@ public partial class MainPage : Page
         if (BtnTitleToggleGps != null)
         {
             BtnTitleToggleGps.PreviewMouseLeftButtonDown += BtnTitleToggleGps_PointerDown;
-            BtnTitleToggleGps.AddHandler(UIElement.MouseLeftButtonDownEvent, new MouseButtonEventHandler(BtnTitleToggleGps_PointerDown), true);
+            BtnTitleToggleGps.AddHandler(UIElement.MouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(BtnTitleToggleGps_PointerDown), true);
 
             BtnTitleToggleGps.PreviewMouseLeftButtonUp += BtnTitleToggleGps_PointerUp;
-            BtnTitleToggleGps.AddHandler(UIElement.MouseLeftButtonUpEvent, new MouseButtonEventHandler(BtnTitleToggleGps_PointerUp), true);
+            BtnTitleToggleGps.AddHandler(UIElement.MouseLeftButtonUpEvent,
+                new MouseButtonEventHandler(BtnTitleToggleGps_PointerUp), true);
 
             BtnTitleToggleGps.MouseLeave += BtnTitleToggleGps_MouseLeave;
             BtnTitleToggleGps.LostMouseCapture += BtnTitleToggleGps_LostCapture;
@@ -85,14 +89,18 @@ public partial class MainPage : Page
                     // Only show notification when the state actually transitions from a known prior state
                     if (_lastRecordingState.HasValue && _lastRecordingState.Value != isRecording)
                     {
-                        ShowTrackActionToast(isRecording ? "Track recording started" : "Track recording stopped and saved", isRecording ? "⏺️" : "⏹️");
+                        ShowTrackActionToast(
+                            isRecording ? "Track recording started" : "Track recording stopped and saved",
+                            isRecording ? "⏺️" : "⏹️");
                     }
+
                     _lastRecordingState = isRecording;
                 });
             };
             FullScreenMapControlView.GpsStateChanged += (s, e) => Dispatcher.BeginInvoke(UpdateTitleBarButtonsState);
             FullScreenMapControlView.GpsStatusChanged += (s, e) => Dispatcher.BeginInvoke(UpdateTitleBarButtonsState);
         }
+
         if (TracksControlView != null)
         {
             TracksControlView.TrackZoomRequested += (s, track) =>
@@ -101,10 +109,12 @@ public partial class MainPage : Page
                 FullScreenMapControlView?.ZoomToTrack(track);
             };
         }
+
         if (LeafletMap != null)
         {
             LeafletMap.ConfigurePmTilesRequested += (s, e) => ShowPmTilesModal();
         }
+
         if (PmTilesConfigModal != null)
         {
             PmTilesConfigModal.CloseRequested += (s, e) => HidePmTilesModal();
@@ -131,6 +141,7 @@ public partial class MainPage : Page
                 }
             };
         }
+
         if (OptionsScrollViewer != null)
         {
             OptionsScrollViewer.MouseWheel += (s, e) =>
@@ -139,6 +150,7 @@ public partial class MainPage : Page
                 e.Handled = true;
             };
         }
+
         if (OptionsPageContainer != null)
         {
             OptionsPageContainer.MouseWheel += (s, e) =>
@@ -154,21 +166,19 @@ public partial class MainPage : Page
 
     private void ThemeManager_ThemeChanged(object? sender, EventArgs e)
     {
-        Dispatcher.BeginInvoke(() =>
-        {
-            UpdateTheme(ThemeManager.Current.IsDark);
-        });
+        Dispatcher.BeginInvoke(() => { UpdateTheme(ThemeManager.Current.IsDark); });
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.IsDarkTheme))
+        switch (e.PropertyName)
         {
-            UpdateTheme(ViewModel.IsDarkTheme);
-        }
-        else if (e.PropertyName == nameof(MainViewModel.IsMetric))
-        {
-            UpdateUnitsButtonsTheme(ViewModel.IsDarkTheme);
+            case nameof(MainViewModel.IsDarkTheme):
+                UpdateTheme(ViewModel.IsDarkTheme);
+                break;
+            case nameof(MainViewModel.IsMetric):
+                UpdateUnitsButtonsTheme(ViewModel.IsDarkTheme);
+                break;
         }
     }
 
@@ -206,15 +216,17 @@ public partial class MainPage : Page
             GeoNamesSearchModal.LocationSelected += (s, loc) =>
             {
                 ViewModel.SetLocation(loc.Latitude, loc.Longitude, loc.TitleDisplay, panMap: true);
-                if (loc.ElevationM.HasValue && loc.ElevationM.Value > -500)
+                if (loc.ElevationM is > -500)
                 {
                     ViewModel.ObserverElevationM = loc.ElevationM.Value;
                 }
+
                 FullScreenMapControlView?.CenterOn(loc.Latitude, loc.Longitude);
                 if (_currentTab == "Tracks")
                 {
                     SwitchTab("FullScreenMap");
                 }
+
                 HideGeoNamesSearchModal();
             };
         }
@@ -227,16 +239,10 @@ public partial class MainPage : Page
 
         CelestialPageView?.PrepareAsPage();
 
-        GeoNamesService.ConfigurationChanged += (s, ev) =>
-        {
-            Dispatcher.BeginInvoke(UpdateGeoNamesConfigDisplay);
-        };
+        GeoNamesService.ConfigurationChanged += (s, ev) => { Dispatcher.BeginInvoke(UpdateGeoNamesConfigDisplay); };
         UpdateGeoNamesConfigDisplay();
 
-        MapTilerService.ApiKeyChanged += (s, ev) =>
-        {
-            Dispatcher.BeginInvoke(UpdateMapTilerConfigDisplay);
-        };
+        MapTilerService.ApiKeyChanged += (s, ev) => { Dispatcher.BeginInvoke(UpdateMapTilerConfigDisplay); };
         UpdateMapTilerConfigDisplay();
 
         // Check for application updates silently on startup (Photino and Android)
@@ -256,8 +262,8 @@ public partial class MainPage : Page
         if (width <= 0) return;
         _lastWindowWidth = width;
 
-        bool isSmall = width < 768 || (height > 0 && height < 600);
-        bool modeChanged = isSmall != _isSmallScreen;
+        var isSmall = width < 768 || height is > 0 and < 600;
+        var modeChanged = isSmall != _isSmallScreen;
         _isSmallScreen = isSmall;
 
         if (isSmall)
@@ -267,6 +273,7 @@ public partial class MainPage : Page
             {
                 TopHeaderBorder.Padding = new Thickness(10, 8, 10, 8);
             }
+
             if (AppBrandingPanel != null)
             {
                 if (width < 540)
@@ -289,6 +296,7 @@ public partial class MainPage : Page
             {
                 TabsBorder.Visibility = Visibility.Collapsed;
             }
+
             if (CompactNavBorder != null)
             {
                 CompactNavBorder.Visibility = Visibility.Visible;
@@ -303,6 +311,7 @@ public partial class MainPage : Page
                 BtnTitleRecordTrack.FontSize = 18;
                 if (IconTitleRecordTrack != null) IconTitleRecordTrack.IconSize = 22;
             }
+
             if (BtnTitleToggleGps != null)
             {
                 BtnTitleToggleGps.MinHeight = 44;
@@ -312,9 +321,9 @@ public partial class MainPage : Page
             }
 
             // Page choice button: Finger friendly on small screen mobile, sized to never collide with action buttons
-            double actionButtonsWidth = 124.0;
-            double brandingWidth = (AppBrandingPanel != null && AppBrandingPanel.Visibility == Visibility.Visible) ? 95.0 : 0.0;
-            double availableForNav = width - 20.0 - actionButtonsWidth - brandingWidth - 16.0;
+            var actionButtonsWidth = 124.0;
+            var brandingWidth = AppBrandingPanel is { Visibility: Visibility.Visible } ? 95.0 : 0.0;
+            var availableForNav = width - 20.0 - actionButtonsWidth - brandingWidth - 16.0;
 
             if (BtnCompactNav != null)
             {
@@ -335,14 +344,61 @@ public partial class MainPage : Page
             UpdateCompactNavContent(width);
 
             // Page Navigation dropdown panel & buttons: All uniform height (MinHeight=48)
-            if (BtnNavPageMap != null) { BtnNavPageMap.MinHeight = 48; BtnNavPageMap.Padding = new Thickness(14, 12, 14, 12); BtnNavPageMap.FontSize = 14.5; }
-            if (BtnNavPageCelestial != null) { BtnNavPageCelestial.MinHeight = 48; BtnNavPageCelestial.Padding = new Thickness(14, 12, 14, 12); BtnNavPageCelestial.FontSize = 14.5; }
-            if (BtnNavPageAimMap != null) { BtnNavPageAimMap.MinHeight = 48; BtnNavPageAimMap.Padding = new Thickness(14, 12, 14, 12); BtnNavPageAimMap.FontSize = 14.5; }
-            if (BtnNavPageHorizon != null) { BtnNavPageHorizon.MinHeight = 48; BtnNavPageHorizon.Padding = new Thickness(14, 12, 14, 12); BtnNavPageHorizon.FontSize = 14.5; }
-            if (BtnNavPageTracks != null) { BtnNavPageTracks.MinHeight = 48; BtnNavPageTracks.Padding = new Thickness(14, 12, 14, 12); BtnNavPageTracks.FontSize = 14.5; }
-            if (BtnNavPageOptions != null) { BtnNavPageOptions.MinHeight = 48; BtnNavPageOptions.Padding = new Thickness(14, 12, 14, 12); BtnNavPageOptions.FontSize = 14.5; }
-            if (BtnNavPageAbout != null) { BtnNavPageAbout.MinHeight = 48; BtnNavPageAbout.Padding = new Thickness(14, 12, 14, 12); BtnNavPageAbout.FontSize = 14.5; }
-            if (BtnCloseCompactNav != null) { BtnCloseCompactNav.MinHeight = 36; BtnCloseCompactNav.MinWidth = 36; BtnCloseCompactNav.FontSize = 14; }
+            if (BtnNavPageMap != null)
+            {
+                BtnNavPageMap.MinHeight = 48;
+                BtnNavPageMap.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageMap.FontSize = 14.5;
+            }
+
+            if (BtnNavPageCelestial != null)
+            {
+                BtnNavPageCelestial.MinHeight = 48;
+                BtnNavPageCelestial.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageCelestial.FontSize = 14.5;
+            }
+
+            if (BtnNavPageAimMap != null)
+            {
+                BtnNavPageAimMap.MinHeight = 48;
+                BtnNavPageAimMap.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageAimMap.FontSize = 14.5;
+            }
+
+            if (BtnNavPageHorizon != null)
+            {
+                BtnNavPageHorizon.MinHeight = 48;
+                BtnNavPageHorizon.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageHorizon.FontSize = 14.5;
+            }
+
+            if (BtnNavPageTracks != null)
+            {
+                BtnNavPageTracks.MinHeight = 48;
+                BtnNavPageTracks.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageTracks.FontSize = 14.5;
+            }
+
+            if (BtnNavPageOptions != null)
+            {
+                BtnNavPageOptions.MinHeight = 48;
+                BtnNavPageOptions.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageOptions.FontSize = 14.5;
+            }
+
+            if (BtnNavPageAbout != null)
+            {
+                BtnNavPageAbout.MinHeight = 48;
+                BtnNavPageAbout.Padding = new Thickness(14, 12, 14, 12);
+                BtnNavPageAbout.FontSize = 14.5;
+            }
+
+            if (BtnCloseCompactNav != null)
+            {
+                BtnCloseCompactNav.MinHeight = 36;
+                BtnCloseCompactNav.MinWidth = 36;
+                BtnCloseCompactNav.FontSize = 14;
+            }
 
             // Display toast notifications center screen
             if (TrackActionToast != null)
@@ -359,19 +415,64 @@ public partial class MainPage : Page
                 BtnRefresh.Padding = new Thickness(14, 8, 14, 8);
                 BtnRefresh.FontSize = 13;
             }
+
             if (SplitBarBorder != null)
             {
                 SplitBarBorder.Height = double.NaN;
             }
 
             // Application options buttons: Twice as big on mobile
-            if (BtnUnitFeet != null) { BtnUnitFeet.MinHeight = 44; BtnUnitFeet.Padding = new Thickness(12, 10, 12, 10); BtnUnitFeet.FontSize = 12.5; }
-            if (BtnUnitMeters != null) { BtnUnitMeters.MinHeight = 44; BtnUnitMeters.Padding = new Thickness(12, 10, 12, 10); BtnUnitMeters.FontSize = 12.5; }
-            if (BtnOpenPmTilesConfig != null) { BtnOpenPmTilesConfig.MinHeight = 48; BtnOpenPmTilesConfig.Padding = new Thickness(10, 12, 10, 12); BtnOpenPmTilesConfig.FontSize = 12.5; BtnOpenPmTilesConfig.HorizontalAlignment = HorizontalAlignment.Stretch; }
-            if (BtnToggleAppTheme != null) { BtnToggleAppTheme.MinHeight = 48; BtnToggleAppTheme.Padding = new Thickness(10, 12, 10, 12); BtnToggleAppTheme.FontSize = 12.5; BtnToggleAppTheme.HorizontalAlignment = HorizontalAlignment.Stretch; }
-            if (BtnSaveGeoNamesUsername != null) { BtnSaveGeoNamesUsername.MinHeight = 44; BtnSaveGeoNamesUsername.Padding = new Thickness(12, 8, 12, 8); BtnSaveGeoNamesUsername.FontSize = 12.5; }
-            if (BtnSaveMapTilerApiKey != null) { BtnSaveMapTilerApiKey.MinHeight = 44; BtnSaveMapTilerApiKey.Padding = new Thickness(12, 8, 12, 8); BtnSaveMapTilerApiKey.FontSize = 12.5; }
-            if (BtnCheckUpdates != null) { BtnCheckUpdates.MinHeight = 48; BtnCheckUpdates.Padding = new Thickness(10, 12, 10, 12); BtnCheckUpdates.FontSize = 12.5; BtnCheckUpdates.HorizontalAlignment = HorizontalAlignment.Stretch; }
+            if (BtnUnitFeet != null)
+            {
+                BtnUnitFeet.MinHeight = 44;
+                BtnUnitFeet.Padding = new Thickness(12, 10, 12, 10);
+                BtnUnitFeet.FontSize = 12.5;
+            }
+
+            if (BtnUnitMeters != null)
+            {
+                BtnUnitMeters.MinHeight = 44;
+                BtnUnitMeters.Padding = new Thickness(12, 10, 12, 10);
+                BtnUnitMeters.FontSize = 12.5;
+            }
+
+            if (BtnOpenPmTilesConfig != null)
+            {
+                BtnOpenPmTilesConfig.MinHeight = 48;
+                BtnOpenPmTilesConfig.Padding = new Thickness(10, 12, 10, 12);
+                BtnOpenPmTilesConfig.FontSize = 12.5;
+                BtnOpenPmTilesConfig.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
+
+            if (BtnToggleAppTheme != null)
+            {
+                BtnToggleAppTheme.MinHeight = 48;
+                BtnToggleAppTheme.Padding = new Thickness(10, 12, 10, 12);
+                BtnToggleAppTheme.FontSize = 12.5;
+                BtnToggleAppTheme.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
+
+            if (BtnSaveGeoNamesUsername != null)
+            {
+                BtnSaveGeoNamesUsername.MinHeight = 44;
+                BtnSaveGeoNamesUsername.Padding = new Thickness(12, 8, 12, 8);
+                BtnSaveGeoNamesUsername.FontSize = 12.5;
+            }
+
+            if (BtnSaveMapTilerApiKey != null)
+            {
+                BtnSaveMapTilerApiKey.MinHeight = 44;
+                BtnSaveMapTilerApiKey.Padding = new Thickness(12, 8, 12, 8);
+                BtnSaveMapTilerApiKey.FontSize = 12.5;
+            }
+
+            if (BtnCheckUpdates != null)
+            {
+                BtnCheckUpdates.MinHeight = 48;
+                BtnCheckUpdates.Padding = new Thickness(10, 12, 10, 12);
+                BtnCheckUpdates.FontSize = 12.5;
+                BtnCheckUpdates.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
 
             if (GridGeoNamesInput != null && TxtGeoNamesUsernameInput != null && BtnSaveGeoNamesUsername != null)
             {
@@ -419,10 +520,12 @@ public partial class MainPage : Page
             {
                 TopHeaderBorder.Padding = new Thickness(12, 8, 12, 8);
             }
+
             if (AppBrandingPanel != null)
             {
                 AppBrandingPanel.Visibility = Visibility.Visible;
             }
+
             if (TxtAppTitle != null)
             {
                 TxtAppTitle.Visibility = Visibility.Visible;
@@ -434,10 +537,12 @@ public partial class MainPage : Page
             {
                 TabsBorder.Visibility = Visibility.Visible;
             }
+
             if (CompactNavBorder != null)
             {
                 CompactNavBorder.Visibility = Visibility.Collapsed;
             }
+
             if (BtnCompactNav != null)
             {
                 BtnCompactNav.MinHeight = 0;
@@ -455,6 +560,7 @@ public partial class MainPage : Page
                 BtnTitleRecordTrack.FontSize = 13.5;
                 if (IconTitleRecordTrack != null) IconTitleRecordTrack.IconSize = 18;
             }
+
             if (BtnTitleToggleGps != null)
             {
                 BtnTitleToggleGps.MinHeight = 32;
@@ -470,22 +576,27 @@ public partial class MainPage : Page
             {
                 BtnTabMap.Content = "🗺️ Map";
             }
+
             if (BtnTabCelestial != null)
             {
                 BtnTabCelestial.Content = "☀️ Sun & Moon";
             }
+
             if (BtnTabAimMap != null)
             {
                 BtnTabAimMap.Visibility = Visibility.Collapsed;
             }
+
             if (BtnTabHorizon != null)
             {
                 BtnTabHorizon.Content = "🌄 Horizon View";
             }
+
             if (BtnTabTracks != null)
             {
                 BtnTabTracks.Content = "📁 Gpx Files";
             }
+
             if (BtnTabOptions != null)
             {
                 BtnTabOptions.Content = "⚙️ Options";
@@ -498,14 +609,61 @@ public partial class MainPage : Page
                 BtnRefresh.FontSize = 11;
             }
 
-            if (BtnNavPageMap != null) { BtnNavPageMap.MinHeight = 0; BtnNavPageMap.Padding = new Thickness(10, 7, 10, 7); BtnNavPageMap.FontSize = 11; }
-            if (BtnNavPageCelestial != null) { BtnNavPageCelestial.MinHeight = 0; BtnNavPageCelestial.Padding = new Thickness(10, 7, 10, 7); BtnNavPageCelestial.FontSize = 11; }
-            if (BtnNavPageAimMap != null) { BtnNavPageAimMap.MinHeight = 0; BtnNavPageAimMap.Padding = new Thickness(10, 7, 10, 7); BtnNavPageAimMap.FontSize = 11; }
-            if (BtnNavPageHorizon != null) { BtnNavPageHorizon.MinHeight = 0; BtnNavPageHorizon.Padding = new Thickness(10, 7, 10, 7); BtnNavPageHorizon.FontSize = 11; }
-            if (BtnNavPageTracks != null) { BtnNavPageTracks.MinHeight = 0; BtnNavPageTracks.Padding = new Thickness(10, 7, 10, 7); BtnNavPageTracks.FontSize = 11; }
-            if (BtnNavPageOptions != null) { BtnNavPageOptions.MinHeight = 0; BtnNavPageOptions.Padding = new Thickness(10, 7, 10, 7); BtnNavPageOptions.FontSize = 11; }
-            if (BtnNavPageAbout != null) { BtnNavPageAbout.MinHeight = 0; BtnNavPageAbout.Padding = new Thickness(10, 7, 10, 7); BtnNavPageAbout.FontSize = 11; }
-            if (BtnCloseCompactNav != null) { BtnCloseCompactNav.MinHeight = 0; BtnCloseCompactNav.MinWidth = 0; BtnCloseCompactNav.FontSize = 10; }
+            if (BtnNavPageMap != null)
+            {
+                BtnNavPageMap.MinHeight = 0;
+                BtnNavPageMap.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageMap.FontSize = 11;
+            }
+
+            if (BtnNavPageCelestial != null)
+            {
+                BtnNavPageCelestial.MinHeight = 0;
+                BtnNavPageCelestial.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageCelestial.FontSize = 11;
+            }
+
+            if (BtnNavPageAimMap != null)
+            {
+                BtnNavPageAimMap.MinHeight = 0;
+                BtnNavPageAimMap.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageAimMap.FontSize = 11;
+            }
+
+            if (BtnNavPageHorizon != null)
+            {
+                BtnNavPageHorizon.MinHeight = 0;
+                BtnNavPageHorizon.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageHorizon.FontSize = 11;
+            }
+
+            if (BtnNavPageTracks != null)
+            {
+                BtnNavPageTracks.MinHeight = 0;
+                BtnNavPageTracks.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageTracks.FontSize = 11;
+            }
+
+            if (BtnNavPageOptions != null)
+            {
+                BtnNavPageOptions.MinHeight = 0;
+                BtnNavPageOptions.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageOptions.FontSize = 11;
+            }
+
+            if (BtnNavPageAbout != null)
+            {
+                BtnNavPageAbout.MinHeight = 0;
+                BtnNavPageAbout.Padding = new Thickness(10, 7, 10, 7);
+                BtnNavPageAbout.FontSize = 11;
+            }
+
+            if (BtnCloseCompactNav != null)
+            {
+                BtnCloseCompactNav.MinHeight = 0;
+                BtnCloseCompactNav.MinWidth = 0;
+                BtnCloseCompactNav.FontSize = 10;
+            }
 
             if (TrackActionToast != null)
             {
@@ -519,13 +677,57 @@ public partial class MainPage : Page
                 SplitBarBorder.Height = 36;
             }
 
-            if (BtnUnitFeet != null) { BtnUnitFeet.MinHeight = 0; BtnUnitFeet.Padding = new Thickness(12, 5, 12, 5); BtnUnitFeet.FontSize = 11; }
-            if (BtnUnitMeters != null) { BtnUnitMeters.MinHeight = 0; BtnUnitMeters.Padding = new Thickness(12, 5, 12, 5); BtnUnitMeters.FontSize = 11; }
-            if (BtnOpenPmTilesConfig != null) { BtnOpenPmTilesConfig.MinHeight = 0; BtnOpenPmTilesConfig.Padding = new Thickness(8, 5, 8, 5); BtnOpenPmTilesConfig.FontSize = 11; BtnOpenPmTilesConfig.HorizontalAlignment = HorizontalAlignment.Left; }
-            if (BtnToggleAppTheme != null) { BtnToggleAppTheme.MinHeight = 0; BtnToggleAppTheme.Padding = new Thickness(8, 5, 8, 5); BtnToggleAppTheme.FontSize = 11; BtnToggleAppTheme.HorizontalAlignment = HorizontalAlignment.Left; }
-            if (BtnSaveGeoNamesUsername != null) { BtnSaveGeoNamesUsername.MinHeight = 0; BtnSaveGeoNamesUsername.Padding = new Thickness(10, 4, 10, 4); BtnSaveGeoNamesUsername.FontSize = 10; }
-            if (BtnSaveMapTilerApiKey != null) { BtnSaveMapTilerApiKey.MinHeight = 0; BtnSaveMapTilerApiKey.Padding = new Thickness(10, 4, 10, 4); BtnSaveMapTilerApiKey.FontSize = 10; }
-            if (BtnCheckUpdates != null) { BtnCheckUpdates.MinHeight = 0; BtnCheckUpdates.Padding = new Thickness(8, 5, 8, 5); BtnCheckUpdates.FontSize = 11; BtnCheckUpdates.HorizontalAlignment = HorizontalAlignment.Left; }
+            if (BtnUnitFeet != null)
+            {
+                BtnUnitFeet.MinHeight = 0;
+                BtnUnitFeet.Padding = new Thickness(12, 5, 12, 5);
+                BtnUnitFeet.FontSize = 11;
+            }
+
+            if (BtnUnitMeters != null)
+            {
+                BtnUnitMeters.MinHeight = 0;
+                BtnUnitMeters.Padding = new Thickness(12, 5, 12, 5);
+                BtnUnitMeters.FontSize = 11;
+            }
+
+            if (BtnOpenPmTilesConfig != null)
+            {
+                BtnOpenPmTilesConfig.MinHeight = 0;
+                BtnOpenPmTilesConfig.Padding = new Thickness(8, 5, 8, 5);
+                BtnOpenPmTilesConfig.FontSize = 11;
+                BtnOpenPmTilesConfig.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+
+            if (BtnToggleAppTheme != null)
+            {
+                BtnToggleAppTheme.MinHeight = 0;
+                BtnToggleAppTheme.Padding = new Thickness(8, 5, 8, 5);
+                BtnToggleAppTheme.FontSize = 11;
+                BtnToggleAppTheme.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+
+            if (BtnSaveGeoNamesUsername != null)
+            {
+                BtnSaveGeoNamesUsername.MinHeight = 0;
+                BtnSaveGeoNamesUsername.Padding = new Thickness(10, 4, 10, 4);
+                BtnSaveGeoNamesUsername.FontSize = 10;
+            }
+
+            if (BtnSaveMapTilerApiKey != null)
+            {
+                BtnSaveMapTilerApiKey.MinHeight = 0;
+                BtnSaveMapTilerApiKey.Padding = new Thickness(10, 4, 10, 4);
+                BtnSaveMapTilerApiKey.FontSize = 10;
+            }
+
+            if (BtnCheckUpdates != null)
+            {
+                BtnCheckUpdates.MinHeight = 0;
+                BtnCheckUpdates.Padding = new Thickness(8, 5, 8, 5);
+                BtnCheckUpdates.FontSize = 11;
+                BtnCheckUpdates.HorizontalAlignment = HorizontalAlignment.Left;
+            }
 
             if (GridGeoNamesInput != null && TxtGeoNamesUsernameInput != null && BtnSaveGeoNamesUsername != null)
             {
@@ -579,6 +781,7 @@ public partial class MainPage : Page
             {
                 _currentTab = "Horizon";
             }
+
             ApplyTabLayout();
         }
     }
@@ -674,10 +877,12 @@ public partial class MainPage : Page
                         RowHorizonTop.Height = new GridLength(0);
                         RowHorizonTop.MinHeight = 0;
                     }
+
                     if (RowDirectionsBar != null)
                     {
                         RowDirectionsBar.Height = new GridLength(0);
                     }
+
                     if (RowHorizonBottom != null)
                     {
                         RowHorizonBottom.Height = new GridLength(1, GridUnitType.Star);
@@ -700,10 +905,12 @@ public partial class MainPage : Page
                         RowHorizonTop.Height = new GridLength(1, GridUnitType.Star);
                         RowHorizonTop.MinHeight = 0;
                     }
+
                     if (RowDirectionsBar != null)
                     {
                         RowDirectionsBar.Height = GridLength.Auto;
                     }
+
                     if (RowHorizonBottom != null)
                     {
                         RowHorizonBottom.Height = new GridLength(0);
@@ -715,6 +922,7 @@ public partial class MainPage : Page
                         HorizonViewer.Visibility = Visibility.Visible;
                         HorizonViewer.Redraw();
                     }
+
                     if (SplitBarBorder != null) SplitBarBorder.Visibility = Visibility.Visible;
                     if (DirectionsBar != null) DirectionsBar.Redraw();
                     if (LeafletMap != null) LeafletMap.Visibility = Visibility.Collapsed;
@@ -728,10 +936,12 @@ public partial class MainPage : Page
                     RowHorizonTop.Height = new GridLength(1.1, GridUnitType.Star);
                     RowHorizonTop.MinHeight = 220;
                 }
+
                 if (RowDirectionsBar != null)
                 {
                     RowDirectionsBar.Height = GridLength.Auto;
                 }
+
                 if (RowHorizonBottom != null)
                 {
                     RowHorizonBottom.Height = new GridLength(1.0, GridUnitType.Star);
@@ -743,6 +953,7 @@ public partial class MainPage : Page
                     HorizonViewer.Visibility = Visibility.Visible;
                     HorizonViewer.Redraw();
                 }
+
                 if (SplitBarBorder != null) SplitBarBorder.Visibility = Visibility.Visible;
                 if (DirectionsBar != null) DirectionsBar.Redraw();
                 if (LeafletMap != null)
@@ -764,7 +975,7 @@ public partial class MainPage : Page
         if (BtnCompactNav == null) return;
 
         // If screen width is very compact (< 480px), use concise labels to ensure zero collision with action buttons
-        bool isVeryCompact = width > 0 && width < 480;
+        var isVeryCompact = width is > 0 and < 480;
 
         BtnCompactNav.Content = _currentTab switch
         {
@@ -790,12 +1001,13 @@ public partial class MainPage : Page
     private void BtnCompactNav_Click(object sender, RoutedEventArgs e)
     {
         if (CompactNavPanel == null) return;
-        bool willShow = CompactNavPanel.Visibility != Visibility.Visible;
+        var willShow = CompactNavPanel.Visibility != Visibility.Visible;
         CompactNavPanel.Visibility = willShow ? Visibility.Visible : Visibility.Collapsed;
         if (CompactNavBackdrop != null)
         {
             CompactNavBackdrop.Visibility = willShow ? Visibility.Visible : Visibility.Collapsed;
         }
+
         if (willShow)
         {
             UpdateCompactNavButtonsTheme(ThemeManager.Current.IsDark);
@@ -873,6 +1085,7 @@ public partial class MainPage : Page
             _longPressRecordTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
             _longPressRecordTimer.Tick += LongPressRecordTimer_Tick;
         }
+
         _longPressRecordTimer.Stop();
         _longPressRecordTimer.Start();
     }
@@ -896,7 +1109,7 @@ public partial class MainPage : Page
 
     private void BtnTitleRecordTrack_PointerUp(object sender, MouseButtonEventArgs e)
     {
-        if (_longPressRecordTimer != null && _longPressRecordTimer.IsEnabled)
+        if (_longPressRecordTimer is { IsEnabled: true })
         {
             _longPressRecordTimer.Stop();
         }
@@ -914,10 +1127,11 @@ public partial class MainPage : Page
 
     private void CancelRecordLongPress()
     {
-        if (_longPressRecordTimer != null && _longPressRecordTimer.IsEnabled)
+        if (_longPressRecordTimer is { IsEnabled: true })
         {
             _longPressRecordTimer.Stop();
         }
+
         _isRecordButtonPressed = false;
         if (BtnTitleRecordTrack != null)
         {
@@ -927,7 +1141,7 @@ public partial class MainPage : Page
 
     private void BtnTitleRecordTrack_Click(object sender, RoutedEventArgs e)
     {
-        if (_longPressRecordTimer != null && _longPressRecordTimer.IsEnabled)
+        if (_longPressRecordTimer is { IsEnabled: true })
         {
             _longPressRecordTimer.Stop();
         }
@@ -948,8 +1162,8 @@ public partial class MainPage : Page
         _isRecordButtonPressed = false;
 
         // Normal tap/click without holding: do NOT start/stop recording, prompt user to long press
-        bool isRecording = FullScreenMapControlView?.IsRecordingActive ?? false;
-        ShowTrackActionToast(isRecording ? "Long press to stop recording" : "Long press to start recording", "ℹ️");
+        var isRecording = FullScreenMapControlView?.IsRecordingActive ?? false;
+        ShowTrackActionToast(isRecording ? "Long press to stop recording" : "Long press to start recording");
     }
 
     private void BtnTitleToggleGps_PointerDown(object sender, MouseButtonEventArgs e)
@@ -968,6 +1182,7 @@ public partial class MainPage : Page
             _longPressGpsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
             _longPressGpsTimer.Tick += LongPressGpsTimer_Tick;
         }
+
         _longPressGpsTimer.Stop();
         _longPressGpsTimer.Start();
     }
@@ -993,13 +1208,13 @@ public partial class MainPage : Page
         }
 
         FullScreenMapControlView.ToggleGps();
-        bool isGpsNow = FullScreenMapControlView.IsGpsActive;
+        var isGpsNow = FullScreenMapControlView.IsGpsActive;
         ShowTrackActionToast(isGpsNow ? "GPS turned on" : "GPS turned off", "🛰️");
     }
 
     private void BtnTitleToggleGps_PointerUp(object sender, MouseButtonEventArgs e)
     {
-        if (_longPressGpsTimer != null && _longPressGpsTimer.IsEnabled)
+        if (_longPressGpsTimer is { IsEnabled: true })
         {
             _longPressGpsTimer.Stop();
         }
@@ -1017,10 +1232,11 @@ public partial class MainPage : Page
 
     private void CancelGpsLongPress()
     {
-        if (_longPressGpsTimer != null && _longPressGpsTimer.IsEnabled)
+        if (_longPressGpsTimer is { IsEnabled: true })
         {
             _longPressGpsTimer.Stop();
         }
+
         _isGpsButtonPressed = false;
         if (BtnTitleToggleGps != null)
         {
@@ -1030,7 +1246,7 @@ public partial class MainPage : Page
 
     private void BtnTitleToggleGps_Click(object sender, RoutedEventArgs e)
     {
-        if (_longPressGpsTimer != null && _longPressGpsTimer.IsEnabled)
+        if (_longPressGpsTimer is { IsEnabled: true })
         {
             _longPressGpsTimer.Stop();
         }
@@ -1049,13 +1265,13 @@ public partial class MainPage : Page
 
         _isGpsButtonPressed = false;
 
-        if (FullScreenMapControlView != null && FullScreenMapControlView.IsRecordingActive)
+        if (FullScreenMapControlView is { IsRecordingActive: true })
         {
             ShowTrackActionToast("GPS cannot be turned off while recording track", "⚠️");
             return;
         }
 
-        bool isGps = FullScreenMapControlView?.IsGpsActive ?? false;
+        var isGps = FullScreenMapControlView?.IsGpsActive ?? false;
         ShowTrackActionToast(isGps ? "Long press to turn off GPS" : "Long press to turn on GPS", "🛰️");
     }
 
@@ -1068,6 +1284,7 @@ public partial class MainPage : Page
         {
             TxtTrackActionToastIcon.Text = icon;
         }
+
         TrackActionToast.Visibility = Visibility.Visible;
 
         if (_toastTimer == null)
@@ -1086,15 +1303,16 @@ public partial class MainPage : Page
         {
             _toastTimer.Stop();
         }
+
         _toastTimer.Start();
     }
 
     private void UpdateTitleBarButtonsState()
     {
         var tm = ThemeManager.Current;
-        bool isRecording = FullScreenMapControlView?.IsRecordingActive ?? false;
-        bool isGps = FullScreenMapControlView?.IsGpsActive ?? false;
-        string gpsStatus = FullScreenMapControlView?.CurrentGpsStatusText ?? (isGps ? "GPS On" : "GPS Off");
+        var isRecording = FullScreenMapControlView?.IsRecordingActive ?? false;
+        var isGps = FullScreenMapControlView?.IsGpsActive ?? false;
+        var gpsStatus = FullScreenMapControlView?.CurrentGpsStatusText ?? (isGps ? "GPS On" : "GPS Off");
 
         // 1. Record Track Button
         if (BtnTitleRecordTrack != null)
@@ -1105,7 +1323,8 @@ public partial class MainPage : Page
                 BtnTitleRecordTrack.Background = new SolidColorBrush(Color.FromArgb(255, 220, 38, 38)); // Red-600
                 BtnTitleRecordTrack.BorderBrush = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68));
                 BtnTitleRecordTrack.Foreground = new SolidColorBrush(Colors.White);
-                ToolTipService.SetToolTip(BtnTitleRecordTrack, "Recording Track (Active) - Long press to stop recording");
+                ToolTipService.SetToolTip(BtnTitleRecordTrack,
+                    "Recording Track (Active) - Long press to stop recording");
             }
             else
             {
@@ -1114,6 +1333,7 @@ public partial class MainPage : Page
                     IconTitleRecordTrack.IsRecording = false;
                     BtnTitleRecordTrack.Content = IconTitleRecordTrack;
                 }
+
                 BtnTitleRecordTrack.Background = tm.ButtonInactiveBackground;
                 BtnTitleRecordTrack.BorderBrush = tm.ButtonInactiveBorder;
                 BtnTitleRecordTrack.Foreground = tm.TextPrimary;
@@ -1136,7 +1356,8 @@ public partial class MainPage : Page
                 BtnTitleToggleGps.BorderBrush = tm.ButtonActiveBorder;
                 BtnTitleToggleGps.Foreground = tm.ButtonActiveForeground;
                 BtnTitleToggleGps.Opacity = 0.95;
-                ToolTipService.SetToolTip(BtnTitleToggleGps, $"🛰️ {gpsStatus} (Track recording active - GPS cannot be turned off)");
+                ToolTipService.SetToolTip(BtnTitleToggleGps,
+                    $"🛰️ {gpsStatus} (Track recording active - GPS cannot be turned off)");
             }
             else if (isGps)
             {
@@ -1179,9 +1400,9 @@ public partial class MainPage : Page
     private void UpdateUnitsButtonsTheme(bool isDark)
     {
         var tm = ThemeManager.Current;
-        bool isMetric = ViewModel.IsMetric;
+        var isMetric = ViewModel.IsMetric;
 
-        void StyleUnitBtn(Button btn, bool active)
+        void StyleUnitBtn(Button? btn, bool active)
         {
             if (btn == null) return;
             btn.Background = active ? tm.ButtonActiveBackground : tm.ButtonInactiveBackground;
@@ -1241,11 +1462,12 @@ public partial class MainPage : Page
 
     private void UpdateGeoNamesConfigDisplay()
     {
-        bool isConfigured = GeoNamesService.IsConfigured;
+        var isConfigured = GeoNamesService.IsConfigured;
         if (TxtGeoNamesUsernameInput != null)
         {
             TxtGeoNamesUsernameInput.Text = GeoNamesService.Username ?? "";
         }
+
         if (TxtGeoNamesConfigStatus != null)
         {
             if (isConfigured)
@@ -1255,16 +1477,18 @@ public partial class MainPage : Page
             }
             else
             {
-                TxtGeoNamesConfigStatus.Text = "No username configured. Register free at geonames.org to enable location search.";
+                TxtGeoNamesConfigStatus.Text =
+                    "No username configured. Register free at geonames.org to enable location search.";
                 TxtGeoNamesConfigStatus.Foreground = ThemeManager.Current.TextMuted;
             }
         }
+
         GeoNamesSearchModal?.UpdateAccountInfo();
     }
 
     private void BtnSaveGeoNamesUsername_Click(object sender, RoutedEventArgs e)
     {
-        string username = TxtGeoNamesUsernameInput?.Text?.Trim() ?? "";
+        var username = TxtGeoNamesUsernameInput?.Text?.Trim() ?? "";
         GeoNamesService.Username = username;
         UpdateGeoNamesConfigDisplay();
         if (GeoNamesService.IsConfigured && TxtGeoNamesConfigStatus != null)
@@ -1276,32 +1500,35 @@ public partial class MainPage : Page
 
     private void UpdateMapTilerConfigDisplay()
     {
-        bool isConfigured = MapTilerService.IsConfigured;
+        var isConfigured = MapTilerService.IsConfigured;
         if (TxtMapTilerApiKeyInput != null)
         {
             TxtMapTilerApiKeyInput.Text = MapTilerService.ApiKey ?? "";
         }
+
         if (TxtMapTilerConfigStatus != null)
         {
             if (isConfigured)
             {
-                string key = MapTilerService.ApiKey ?? "";
-                string masked = key.Length > 8 ? $"{key.Substring(0, 4)}...{key.Substring(key.Length - 4)}" : key;
+                var key = MapTilerService.ApiKey ?? "";
+                var masked = key.Length > 8 ? $"{key.Substring(0, 4)}...{key.Substring(key.Length - 4)}" : key;
                 TxtMapTilerConfigStatus.Text = $"Active API key configured: {masked}";
                 TxtMapTilerConfigStatus.Foreground = ThemeManager.Current.Accent;
             }
             else
             {
-                TxtMapTilerConfigStatus.Text = "No API key configured. Sign up free at maptiler.com to enable weather overlays.";
+                TxtMapTilerConfigStatus.Text =
+                    "No API key configured. Sign up free at maptiler.com to enable weather overlays.";
                 TxtMapTilerConfigStatus.Foreground = ThemeManager.Current.TextMuted;
             }
         }
+
         FullScreenMapControlView?.UpdateMapTilerState();
     }
 
     private void BtnSaveMapTilerApiKey_Click(object sender, RoutedEventArgs e)
     {
-        string apiKey = TxtMapTilerApiKeyInput?.Text?.Trim() ?? "";
+        var apiKey = TxtMapTilerApiKeyInput?.Text?.Trim() ?? "";
         MapTilerService.ApiKey = apiKey;
         UpdateMapTilerConfigDisplay();
         if (MapTilerService.IsConfigured && TxtMapTilerConfigStatus != null)
@@ -1342,6 +1569,7 @@ public partial class MainPage : Page
             TopHeaderBorder.Background = tm.HeaderBackground;
             TopHeaderBorder.BorderBrush = tm.HeaderBorder;
         }
+
         if (TxtAppTitle != null)
         {
             TxtAppTitle.Foreground = tm.TextPrimary;
@@ -1369,6 +1597,7 @@ public partial class MainPage : Page
             SplitBarBorder.Background = tm.SplitBarBackground;
             SplitBarBorder.BorderBrush = tm.SplitBarBorder;
         }
+
         if (BtnRefresh != null)
         {
             BtnRefresh.Background = tm.ButtonInactiveBackground;
@@ -1377,8 +1606,12 @@ public partial class MainPage : Page
         }
 
         // 4. Options Full-Sized Page Card Styling
-        SolidColorBrush cardBg = isDark ? new SolidColorBrush(Color.FromArgb(255, 30, 41, 59)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-        SolidColorBrush cardBorder = isDark ? new SolidColorBrush(Color.FromArgb(255, 51, 65, 85)) : new SolidColorBrush(Color.FromArgb(255, 226, 232, 240));
+        var cardBg = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 30, 41, 59))
+            : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+        var cardBorder = isDark
+            ? new SolidColorBrush(Color.FromArgb(255, 51, 65, 85))
+            : new SolidColorBrush(Color.FromArgb(255, 226, 232, 240));
 
         void StyleOptionsCard(Border? card)
         {
@@ -1411,12 +1644,14 @@ public partial class MainPage : Page
             TxtGeoNamesUsernameInput.Foreground = tm.TextPrimary;
             TxtGeoNamesUsernameInput.BorderBrush = tm.ButtonInactiveBorder;
         }
+
         if (BtnSaveGeoNamesUsername != null)
         {
             BtnSaveGeoNamesUsername.Background = tm.ButtonInactiveBackground;
             BtnSaveGeoNamesUsername.BorderBrush = tm.ButtonInactiveBorder;
             BtnSaveGeoNamesUsername.Foreground = tm.TextPrimary;
         }
+
         if (TxtSectionMapTiler != null) TxtSectionMapTiler.Foreground = tm.TextPrimary;
         if (TxtMapTilerHelp != null) TxtMapTilerHelp.Foreground = tm.TextSecondary;
         if (TxtMapTilerApiKeyInput != null)
@@ -1425,12 +1660,14 @@ public partial class MainPage : Page
             TxtMapTilerApiKeyInput.Foreground = tm.TextPrimary;
             TxtMapTilerApiKeyInput.BorderBrush = tm.ButtonInactiveBorder;
         }
+
         if (BtnSaveMapTilerApiKey != null)
         {
             BtnSaveMapTilerApiKey.Background = tm.ButtonInactiveBackground;
             BtnSaveMapTilerApiKey.BorderBrush = tm.ButtonInactiveBorder;
             BtnSaveMapTilerApiKey.Foreground = tm.TextPrimary;
         }
+
         if (TxtSectionUpdates != null) TxtSectionUpdates.Foreground = tm.TextPrimary;
         if (TxtUpdatesHelp != null) TxtUpdatesHelp.Foreground = tm.TextSecondary;
         if (BtnCheckUpdates != null)
@@ -1461,11 +1698,13 @@ public partial class MainPage : Page
             BtnCompactNav.BorderBrush = tm.ButtonInactiveBorder;
             BtnCompactNav.Foreground = tm.TextPrimary;
         }
+
         if (CompactNavPanel != null)
         {
             CompactNavPanel.Background = tm.HeaderBackground;
             CompactNavPanel.BorderBrush = tm.HeaderBorder;
         }
+
         if (CompactNavDivider != null) CompactNavDivider.Background = tm.HeaderBorder;
         if (TxtCompactNavTitle != null) TxtCompactNavTitle.Foreground = tm.TextSecondary;
         if (BtnCloseCompactNav != null)

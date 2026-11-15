@@ -693,7 +693,7 @@
                                                 <StackPanel Orientation="Vertical">
                                                     <StackPanel x:Name="PanelTrailLightHeader" Orientation="Horizontal">
                                                         <TextBlock Text="🥾 " FontSize="11" VerticalAlignment="Center" />
-                                                        <TextBlock x:Name="TxtTrailLightTitle" Text="Trail Light (No Headlamp): " FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                        <TextBlock x:Name="TxtTrailLightTitle" Text="Trail Light: " FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
                                                         <TextBlock x:Name="TxtTrailLightWindow" Text="6:02 AM – 5:58 PM (11h 56m)" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
                                                     </StackPanel>
                                                     <TextBlock x:Name="TxtDesktopTrailLightNote" Text="Natural ambient light sufficient for trail hiking without artificial light." FontSize="9" Opacity="0.75" Margin="18,2,0,0" TextWrapping="Wrap" />

@@ -29,7 +29,7 @@
                         <TextBlock x:Name="HeaderTitleText" Text="{Binding UpdateWindowTitle, FallbackValue='Pointed Horizons Updates'}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </StackPanel>
 
-                    <Button x:Name="BtnCloseHeader" Grid.Column="1" Content="✕" Command="{Binding CloseUpdateWindowCommand}" Click="Dismiss_Click"
+                    <Button x:Name="BtnCloseHeader" Grid.Column="1" Content="✕" Command="{Binding CloseUpdateWindowCommand}"
                             IsEnabled="{Binding IsNotDownloadingUpdate}"
                             Width="26" Height="26" Padding="0" FontSize="11" FontWeight="Bold" Cursor="Hand"/>
                 </Grid>
@@ -168,13 +168,13 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- Later / Not Now -->
-                    <Button x:Name="BtnDismiss" Grid.Row="0" Grid.Column="0" Content="{Binding UpdateDismissButtonText, FallbackValue='Close'}" Command="{Binding CloseUpdateWindowCommand}" Click="Dismiss_Click"
+                    <Button x:Name="BtnDismiss" Grid.Row="0" Grid.Column="0" Content="{Binding UpdateDismissButtonText, FallbackValue='Close'}" Command="{Binding CloseUpdateWindowCommand}"
                             IsEnabled="{Binding IsNotDownloadingUpdate}" HorizontalAlignment="Left"
                             Padding="12,6" FontSize="11" FontWeight="SemiBold" Cursor="Hand"/>
 
                     <!-- Update Now -->
                     <Button x:Name="BtnUpdate" Grid.Row="0" Grid.Column="1" Content="{Binding UpdateActionButtonText, FallbackValue='Download &amp; Install Now'}" 
-                            Command="{Binding StartUpdateCommand}" Click="UpdateNow_Click"
+                            Command="{Binding StartUpdateCommand}"
                             IsEnabled="{Binding IsNotDownloadingUpdate}" HorizontalAlignment="Right"
                             Visibility="{Binding UpdateButtonVisibility, FallbackValue='Visible'}"
                             Padding="14,6" FontSize="11" FontWeight="Bold" Cursor="Hand"

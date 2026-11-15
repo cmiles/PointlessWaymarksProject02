@@ -3,7 +3,7 @@ using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 
 namespace PointedHorizons.MauiHybrid;
 
-public partial class MainPage : ContentPage
+public partial class MainPage
 {
     public MainPage()
     {
