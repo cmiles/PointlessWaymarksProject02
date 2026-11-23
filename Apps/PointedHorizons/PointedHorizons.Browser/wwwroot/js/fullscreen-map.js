@@ -18,6 +18,11 @@
     let recordedPoints = []; // Array of [lon, lat, ele]
     let allImportedTracks = []; // Array of { id, name, color, isVisible, minLon, maxLon, minLat, maxLat, coordinates }
     let activeTerrainSourceId = null;
+    let currentElevationFileName = null;
+    let currentElevationUrl = null;
+    let currentElevationSourceId = null;
+    let pendingElevationConfig = null;
+    const ELEVATION_SOURCE_ID = 'fs-elevation-dem-source';
 
     // Reset to North state & GPS auto-center coordination
     let isResettingNorth = false;
@@ -28,6 +33,7 @@
     let onPointerMovedCb = null;
     let onTrackClickedCb = null;
     let onEditWaypointCb = null;
+    let onZoomChangedCb = null;
 
     let currentSelectedBaseLayer = 'topo';
     try {
@@ -70,22 +76,43 @@
     }
     registerPmtiles();
 
-    function createPointerMarkerElement() {
-        const el = document.createElement('div');
-        el.className = 'ph-pointer-marker';
-        el.style.width = '32px';
-        el.style.height = '42px';
-        el.style.cursor = 'pointer';
-        el.style.pointerEvents = 'auto';
-        el.innerHTML = `
-            <svg viewBox="0 0 32 42" width="32" height="42" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));">
-                <path d="M16 0C7.163 0 0 7.163 0 16c0 12 16 26 16 26s16-14 16-26C32 7.163 24.837 0 16 0z" fill="#0284C7"/>
-                <path d="M16 2C8.268 2 2 8.268 2 16c0 10.5 14 23 14 23s14-12.5 14-23C30 8.268 23.732 2 16 2z" fill="#0EA5E9"/>
-                <circle cx="16" cy="16" r="6" fill="#FFFFFF"/>
-                <circle cx="16" cy="16" r="3" fill="#0369A1"/>
-            </svg>
-        `;
-        return el;
+    // Built-in POI custom symbols for default topo style (campsite tent, universal restroom, drinking water tap)
+    const RESTROOM_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#475569" stroke="#ffffff" stroke-width="2"/><circle cx="11.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M8.5 12 C8.5 11.5 9 11 9.5 11 H13.5 C14 11 14.5 11.5 14.5 12 V17.5 H13.5 V24 H10 V17.5 H8.5 Z" fill="#ffffff"/><line x1="16" y1="8" x2="16" y2="24" stroke="#94a3b8" stroke-width="1"/><circle cx="20.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M18.5 11 H22.5 C23 11 23.5 11.5 23.5 12 L24.5 18 H22.5 V24 H18.5 V18 H16.5 L17.5 12 C17.5 11.5 18 11 18.5 11 Z" fill="#ffffff"/></svg>';
+    const CAMPSITE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#15803d" stroke="#ffffff" stroke-width="2"/><path d="M16 7 L6 23 L10 23 L16 14 L22 23 L26 23 Z" fill="#ffffff"/><polygon points="16,14 12,23 20,23" fill="#15803d"/><line x1="16" y1="7" x2="16" y2="23" stroke="#ffffff" stroke-width="1.2"/></svg>';
+    const DRINKING_WATER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#0284c7" stroke="#ffffff" stroke-width="2"/><rect x="6" y="13" width="7" height="3" rx="0.5" fill="#ffffff"/><rect x="10" y="9" width="6" height="2.5" rx="0.5" fill="#ffffff"/><path d="M12 10 V13 H18 C19.5 13 21 14.5 21 16 V18 H18 V16 C18 15.5 17.5 15 17 15 H12" fill="#ffffff"/><path d="M19.5 20.5 C19.5 20.5 21.5 23 21.5 24 C21.5 25.1 20.6 26 19.5 26 C18.4 26 17.5 25.1 17.5 24 C17.5 23 19.5 20.5 19.5 20.5 Z" fill="#ffffff"/></svg>';
+
+    const CUSTOM_MAP_ICONS = {
+        'campsite': CAMPSITE_SVG,
+        'camp_site': CAMPSITE_SVG,
+        'toilets': RESTROOM_SVG,
+        'toilet': RESTROOM_SVG,
+        'restroom': RESTROOM_SVG,
+        'bathroom': RESTROOM_SVG,
+        'washroom': RESTROOM_SVG,
+        'wc': RESTROOM_SVG,
+        'drinking-water': DRINKING_WATER_SVG,
+        'drinking_water': DRINKING_WATER_SVG
+    };
+
+    function registerSingleIcon(targetMap, id) {
+        if (!targetMap || targetMap.hasImage(id) || !CUSTOM_MAP_ICONS[id]) return;
+        const svg = CUSTOM_MAP_ICONS[id];
+        const img = new Image(32, 32);
+        img.onload = () => {
+            if (!targetMap.hasImage(id)) {
+                try {
+                    targetMap.addImage(id, img, { pixelRatio: 1 });
+                } catch (e) { }
+            }
+        };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function registerCustomMapIcons(targetMap) {
+        if (!targetMap) return;
+        for (const id in CUSTOM_MAP_ICONS) {
+            registerSingleIcon(targetMap, id);
+        }
     }
 
     function createLiveLocationMarkerElement() {
@@ -119,6 +146,55 @@
             </style>
         `;
         return el;
+    }
+
+    function registerPingDiamondIcon(mapInstance) {
+        if (!mapInstance) return;
+        try {
+            if (typeof mapInstance.hasImage === 'function' && mapInstance.hasImage('ping-diamond-icon')) {
+                return;
+            }
+        } catch (e) { }
+
+        try {
+            const size = 32;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const center = size / 2;
+            const radius = 10;
+
+            // Outer diamond shape
+            ctx.beginPath();
+            ctx.moveTo(center, center - radius);
+            ctx.lineTo(center + radius, center);
+            ctx.lineTo(center, center + radius);
+            ctx.lineTo(center - radius, center);
+            ctx.closePath();
+
+            // Distinct Sky Blue / Azure fill
+            ctx.fillStyle = '#0284C7';
+            ctx.fill();
+
+            // Crisp white border
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+
+            // Center white accent dot
+            ctx.beginPath();
+            ctx.arc(center, center, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+
+            const imgData = ctx.getImageData(0, 0, size, size);
+            mapInstance.addImage('ping-diamond-icon', imgData);
+        } catch (err) {
+            console.warn("[FullScreenMap] Could not register ping diamond icon:", err);
+        }
     }
 
     function updateLocationMarkerMode() {
@@ -322,6 +398,11 @@
 
         attachCompassClickListener();
         map.on('load', attachCompassClickListener);
+        map.on('styleimagemissing', function (e) {
+            if (e.id === 'ping-diamond-icon') {
+                registerPingDiamondIcon(map);
+            }
+        });
 
         const syncCompassOrientation = () => {
             const container = map.getContainer ? map.getContainer() : mapContainerElement;
@@ -349,7 +430,7 @@
         });
     }
 
-    window.fullScreenMap.init = function (container, options, onPointerMoved, onTrackClicked, onEditWaypoint) {
+    window.fullScreenMap.init = function (container, options, onPointerMoved, onTrackClicked, onEditWaypoint, onZoomChanged) {
         if (typeof container === 'string') {
             container = document.getElementById(container);
         }
@@ -365,12 +446,30 @@
         if (!pendingPmTilesConfig && window._lastPmTilesConfig) {
             pendingPmTilesConfig = window._lastPmTilesConfig;
         }
+        if (options.elevationFileName && options.elevationUrl) {
+            pendingElevationConfig = { fileName: options.elevationFileName, url: options.elevationUrl };
+            currentElevationFileName = options.elevationFileName;
+            currentElevationUrl = options.elevationUrl;
+        } else if (!pendingElevationConfig && window._lastElevationConfig) {
+            pendingElevationConfig = window._lastElevationConfig;
+        } else if (!pendingElevationConfig) {
+            try {
+                const savedElev = localStorage.getItem('pointedhorizons_map_elevation_layer');
+                if (savedElev && !savedElev.startsWith('(') && savedElev.toLowerCase() !== 'none' && savedElev.trim().length > 0) {
+                    const u = `http://127.0.0.1:18234/pmtiles/${encodeURIComponent(savedElev.trim())}`;
+                    pendingElevationConfig = { fileName: savedElev.trim(), url: u };
+                    currentElevationFileName = savedElev.trim();
+                    currentElevationUrl = u;
+                }
+            } catch (e) { }
+        }
         currentPointerLat = options.lat != null ? options.lat : 32.2226;
         currentPointerLon = options.lon != null ? options.lon : -110.9747;
         const initialZoom = options.zoom != null ? options.zoom : 13;
         onPointerMovedCb = onPointerMoved;
         if (onTrackClicked) onTrackClickedCb = onTrackClicked;
         if (onEditWaypoint) onEditWaypointCb = onEditWaypoint;
+        if (onZoomChanged) onZoomChangedCb = onZoomChanged;
         if (options.isMetric != null) isMetricUnits = options.isMetric === true;
         if (options.isDark != null) isDarkMode = options.isDark === true;
 
@@ -645,6 +744,7 @@
                     id: "imported-waypoints-casing",
                     type: "circle",
                     source: "imported-waypoints-source",
+                    filter: ["!=", ["get", "isPing"], true],
                     paint: {
                         "circle-radius": 7,
                         "circle-color": "#FFFFFF",
@@ -655,11 +755,24 @@
                     id: "imported-waypoints-circle",
                     type: "circle",
                     source: "imported-waypoints-source",
+                    filter: ["!=", ["get", "isPing"], true],
                     paint: {
                         "circle-radius": 5,
                         "circle-color": ["coalesce", ["get", "color"], "#EF4444"],
                         "circle-stroke-width": 1.5,
                         "circle-stroke-color": "#FFFFFF"
+                    }
+                },
+                {
+                    id: "imported-waypoints-ping-diamond",
+                    type: "symbol",
+                    source: "imported-waypoints-source",
+                    filter: ["==", ["get", "isPing"], true],
+                    layout: {
+                        "icon-image": "ping-diamond-icon",
+                        "icon-size": 0.85,
+                        "icon-allow-overlap": true,
+                        "icon-ignore-placement": true
                     }
                 },
                 {
@@ -798,6 +911,11 @@
             attributionControl: true
         });
 
+        map.on('styleimagemissing', function (e) {
+            registerSingleIcon(map, e.id);
+        });
+        registerCustomMapIcons(map);
+
         // Add standard navigation controls (zoom in/out, compass)
         map.addControl(new window.maplibregl.NavigationControl({
             showCompass: true,
@@ -807,24 +925,8 @@
         // Setup Reset to North protection against GPS auto-center interruption
         setupResetToNorthHandler();
 
-        // Create Pointer Marker
-        const pEl = createPointerMarkerElement();
-        pointerMarker = new window.maplibregl.Marker({
-            element: pEl,
-            anchor: 'bottom',
-            draggable: true
-        })
-            .setLngLat([currentPointerLon, currentPointerLat])
-            .addTo(map);
-
-        pointerMarker.on('dragend', function () {
-            const lngLat = pointerMarker.getLngLat();
-            currentPointerLat = lngLat.lat;
-            currentPointerLon = lngLat.lng;
-            if (onPointerMovedCb) {
-                onPointerMovedCb(currentPointerLat, currentPointerLon);
-            }
-        });
+        // pointerMarker removed per user request (no blue teardrop marker)
+        pointerMarker = null;
 
         // Create Live Location Marker (hidden initially)
         const lEl = createLiveLocationMarkerElement();
@@ -846,7 +948,7 @@
         });
 
         // Waypoint layers cursor detection
-        const waypointLayers = ['imported-waypoints-hit', 'imported-waypoints-circle', 'imported-waypoints-label'];
+        const waypointLayers = ['imported-waypoints-hit', 'imported-waypoints-circle', 'imported-waypoints-ping-diamond', 'imported-waypoints-label'];
         waypointLayers.forEach(layerId => {
             map.on('mouseenter', layerId, () => {
                 if (!isRouteDrawingActive) map.getCanvas().style.cursor = 'pointer';
@@ -859,7 +961,7 @@
         // Map Click: Handle waypoint click, track selection, route drawing, or move pointer
         map.on('click', function (e) {
             // Don't process if user clicked on a control, marker, or profile card
-            if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest('.maplibregl-control-container, .ph-pointer-marker, .ph-route-marker, #ph-elevation-profile-card, .maplibregl-popup')) {
+            if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest('.maplibregl-control-container, .ph-route-marker, #ph-elevation-profile-card, .maplibregl-popup')) {
                 return;
             }
 
@@ -871,7 +973,7 @@
             // Check if user clicked on a waypoint feature (with 10px buffer for responsive targeting)
             const wptBbox = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
             const waypointFeatures = map.queryRenderedFeatures(wptBbox, {
-                layers: ['imported-waypoints-hit', 'imported-waypoints-circle', 'imported-waypoints-label']
+                layers: ['imported-waypoints-hit', 'imported-waypoints-circle', 'imported-waypoints-ping-diamond', 'imported-waypoints-label']
             });
 
             if (waypointFeatures && waypointFeatures.length > 0) {
@@ -935,8 +1037,33 @@
             refreshImportedTracksInView();
         });
 
+        map.on('zoom', function () {
+            if (onZoomChangedCb) {
+                onZoomChangedCb(map.getZoom());
+            }
+        });
+
+        map.on('zoomend', function () {
+            if (onZoomChangedCb) {
+                onZoomChangedCb(map.getZoom());
+            }
+        });
+
         map.on('load', async function () {
             isLoaded = true;
+            if (onZoomChangedCb) {
+                onZoomChangedCb(map.getZoom());
+            }
+            registerPingDiamondIcon(map);
+            registerCustomMapIcons(map);
+            const elevConfig = pendingElevationConfig || window._lastElevationConfig;
+            if (elevConfig && elevConfig.fileName && elevConfig.url) {
+                try {
+                    await window.fullScreenMap.setElevationLayer(elevConfig.fileName, elevConfig.url);
+                } catch (e) {
+                    console.warn("[FullScreenMap] Error applying pending elevation layer on load:", e);
+                }
+            }
             const configToApply = pendingPmTilesConfig || window._lastPmTilesConfig;
             if (configToApply) {
                 try {
@@ -947,6 +1074,16 @@
             }
             if (currentSelectedBaseLayer) {
                 await window.fullScreenMap.setBaseLayer(currentSelectedBaseLayer);
+            }
+            // Ensure 3D terrain mesh is active on initial load if an elevation source is present
+            const activeTerrain = currentElevationSourceId || activeTerrainSourceId;
+            if (activeTerrain && map.getSource(activeTerrain)) {
+                try {
+                    map.setTerrain({ source: activeTerrain, exaggeration: 1.25 });
+                    console.info("[FullScreenMap] Initial 3D terrain successfully attached on load:", activeTerrain);
+                } catch (e) {
+                    console.warn("[FullScreenMap] Error attaching initial terrain on load:", e);
+                }
             }
             if (map.getLayer('padus-layer')) {
                 map.setLayoutProperty('padus-layer', 'visibility', isPadUsVisible ? 'visible' : 'none');
@@ -960,12 +1097,51 @@
     window.fullScreenMap.centerOn = function (lat, lon, zoom) {
         if (!map) return;
         cancelResetNorth();
-        const targetZoom = zoom || map.getZoom();
-        map.flyTo({
-            center: [lon, lat],
-            zoom: Math.max(targetZoom, 13),
-            essential: true
-        });
+        isLiveTracking = false;
+        pendingAutoCenterCoords = null;
+        updateLocationMarkerMode();
+
+        const nLat = Number(lat);
+        const nLon = Number(lon);
+        if (isNaN(nLat) || isNaN(nLon)) {
+            console.warn("[FullScreenMap] centerOn received invalid coords:", lat, lon);
+            return;
+        }
+
+        const targetZoom = (typeof zoom === 'number' && !isNaN(zoom) && zoom > 0) ? zoom : Math.max(map.getZoom() || 13, 13);
+
+        currentPointerLat = nLat;
+        currentPointerLon = nLon;
+        if (pointerMarker) {
+            pointerMarker.setLngLat([nLon, nLat]);
+            if (!pointerMarker._map) {
+                pointerMarker.addTo(map);
+            }
+        }
+
+        try {
+            map.jumpTo({
+                center: [nLon, nLat],
+                zoom: targetZoom
+            });
+        } catch (e) {
+            console.warn("[FullScreenMap] centerOn jumpTo error:", e);
+            try {
+                map.setCenter([nLon, nLat]);
+                map.setZoom(targetZoom);
+            } catch (e2) { }
+        }
+
+        if (onZoomChangedCb && map) {
+            onZoomChangedCb(map.getZoom());
+        }
+
+        setTimeout(function () {
+            if (map) {
+                map.resize();
+                refreshImportedTracksInView();
+            }
+        }, 50);
     };
 
     window.fullScreenMap.centerOnCurrentLocation = function (lat, lon, movePointer) {
@@ -1207,6 +1383,7 @@
         activePmTileLayerIds = [];
 
         activePmTileSourceIds.forEach(sid => {
+            if (sid === ELEVATION_SOURCE_ID) return;
             if (map.getSource(sid)) {
                 try { map.removeSource(sid); } catch (e) { }
             }
@@ -1215,18 +1392,22 @@
 
         for (let i = 0; i < 30; i++) {
             const sid = `fs-pmtiles-source-${i}`;
+            if (sid === ELEVATION_SOURCE_ID) continue;
             if (map.getSource(sid)) {
                 try { map.removeSource(sid); } catch (e) { }
             }
         }
 
-        if (map && typeof map.getTerrain === 'function' && map.getTerrain()) {
+        // Only clear terrain if there is no dedicated elevation layer active
+        if (!currentElevationSourceId && map && typeof map.getTerrain === 'function' && map.getTerrain()) {
             try { map.setTerrain(null); } catch (e) { }
         }
         if (map && typeof map.setSky === 'function') {
             try { map.setSky(null); } catch (e) { }
         }
-        activeTerrainSourceId = null;
+        if (!currentElevationSourceId) {
+            activeTerrainSourceId = null;
+        }
     }
 
     const WEATHER_LAYER_OVERLAY_TYPES = ['temperature', 'clouds', 'precipitation', 'pressure', 'radar', 'wind'];
@@ -1337,9 +1518,9 @@
         const enabledLayers = configuredPmTiles.filter(l => l.isEnabled !== false);
         if (enabledLayers.length === 0) return;
 
-        // Try to parse style JSON if a style file was selected
+        // Try to parse style JSON if a style file was selected or styleJson provided
         let styleObj = null;
-        if (styleFileName) {
+        if (styleFileName || styleJson) {
             if (styleJson && typeof styleJson === 'string' && styleJson.trim().length > 0) {
                 try {
                     styleObj = JSON.parse(styleJson);
@@ -1369,7 +1550,7 @@
         const consumedFileNames = new Set();
 
         if (styleObj && styleObj.layers && styleObj.layers.length > 0) {
-            console.info("[FullScreenMap] Applying custom PMTiles style file:", styleFileName);
+            console.info("[FullScreenMap] Applying custom PMTiles style file:", styleFileName || "topo_style.json");
 
             // Register glyphs & sprite if specified in the style
             if (styleObj.glyphs && map.style) {
@@ -1387,6 +1568,7 @@
                     if (map.style.stylesheet) map.style.stylesheet.sprite = styleObj.sprite;
                 } catch (e) { }
             }
+            registerCustomMapIcons(map);
 
             // If style defines a zoom level (e.g. zoom: 13 for trail visibility),
             // respect it if current map zoom is below style zoom and map is not live-tracking
@@ -1633,27 +1815,27 @@
             }
 
             // Apply 3D terrain from style if defined, or from detected raster-dem source
-            if (styleObj.terrain && styleObj.terrain.source && map.getSource(styleObj.terrain.source)) {
+            if (currentElevationSourceId && map.getSource(currentElevationSourceId)) {
+                try {
+                    map.setTerrain({ source: currentElevationSourceId, exaggeration: 1.25 });
+                } catch (tErr) { }
+            } else if (styleObj.terrain && styleObj.terrain.source && map.getSource(styleObj.terrain.source)) {
                 activeTerrainSourceId = styleObj.terrain.source;
-                if (map.getPitch() > 20) {
-                    try {
-                        map.setTerrain({
-                            source: styleObj.terrain.source,
-                            exaggeration: styleObj.terrain.exaggeration != null ? styleObj.terrain.exaggeration : 1.25
-                        });
-                        console.info("[FullScreenMap] 3D Terrain enabled from style:", styleObj.terrain.source);
-                    } catch (tErr) {
-                        console.warn("[FullScreenMap] Error applying style terrain:", tErr);
-                    }
+                try {
+                    map.setTerrain({
+                        source: styleObj.terrain.source,
+                        exaggeration: styleObj.terrain.exaggeration != null ? styleObj.terrain.exaggeration : 1.25
+                    });
+                    console.info("[FullScreenMap] 3D Terrain enabled from style:", styleObj.terrain.source);
+                } catch (tErr) {
+                    console.warn("[FullScreenMap] Error applying style terrain:", tErr);
                 }
             } else if (activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
-                if (map.getPitch() > 20) {
-                    try {
-                        map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
-                        console.info("[FullScreenMap] 3D Terrain enabled from source:", activeTerrainSourceId);
-                    } catch (tErr) {
-                        console.warn("[FullScreenMap] Error applying terrain source:", tErr);
-                    }
+                try {
+                    map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
+                    console.info("[FullScreenMap] 3D Terrain enabled from source:", activeTerrainSourceId);
+                } catch (tErr) {
+                    console.warn("[FullScreenMap] Error applying terrain source:", tErr);
                 }
             }
         }
@@ -1762,8 +1944,8 @@
                             });
                             activePmTileSourceIds.push(sourceId);
                         }
-                        activeTerrainSourceId = sourceId;
-                        if (map.getPitch() > 20) {
+                        if (!currentElevationSourceId) {
+                            activeTerrainSourceId = sourceId;
                             try {
                                 map.setTerrain({ source: sourceId, exaggeration: 1.25 });
                             } catch (tErr) { }
@@ -2161,10 +2343,11 @@
             }
             ensureOverlayLayerPositions();
 
-            // If 3D pitch is active, ensure 3D terrain is applied
-            if (map.getPitch() > 20 && activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
+            // Ensure 3D terrain is applied
+            const activeTerrain = currentElevationSourceId || activeTerrainSourceId;
+            if (activeTerrain && map.getSource(activeTerrain)) {
                 try {
-                    map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
+                    map.setTerrain({ source: activeTerrain, exaggeration: 1.25 });
                 } catch (e) { }
             }
             return;
@@ -2192,8 +2375,93 @@
             if (map.getLayer('topo-layer')) map.setLayoutProperty('topo-layer', 'visibility', 'visible');
         }
         ensureOverlayLayerPositions();
+
+        // Ensure 3D terrain is applied across ANY base map!
+        const activeTerrainAny = currentElevationSourceId || activeTerrainSourceId;
+        if (activeTerrainAny && map.getSource(activeTerrainAny)) {
+            try {
+                map.setTerrain({ source: activeTerrainAny, exaggeration: 1.25 });
+            } catch (e) { }
+        }
+
         if (map && map.triggerRepaint) {
             map.triggerRepaint();
+        }
+    };
+
+    window.fullScreenMap.setElevationLayer = async function (fileName, url) {
+        if (window.fullScreenMap && window.fullScreenMap.isPmTilesSupported === false) {
+            if (map && map.getSource(ELEVATION_SOURCE_ID)) {
+                if (map.getTerrain()) {
+                    try { map.setTerrain(null); } catch (e) { }
+                }
+                try { map.removeSource(ELEVATION_SOURCE_ID); } catch (e) { }
+            }
+            currentElevationSourceId = null;
+            currentElevationFileName = null;
+            currentElevationUrl = null;
+            pendingElevationConfig = null;
+            window._lastElevationConfig = null;
+            return;
+        }
+
+        currentElevationFileName = fileName || null;
+        currentElevationUrl = url || null;
+        pendingElevationConfig = (fileName && url) ? { fileName: fileName, url: url } : null;
+        if (pendingElevationConfig) {
+            window._lastElevationConfig = pendingElevationConfig;
+        }
+
+        if (!map || !isLoaded) {
+            return;
+        }
+
+        const isNone = !fileName || fileName.trim().length === 0 || fileName.startsWith('(') || fileName.toLowerCase() === 'none';
+
+        if (isNone) {
+            if (map.getTerrain() && currentElevationSourceId === ELEVATION_SOURCE_ID) {
+                try { map.setTerrain(null); } catch (e) { }
+            }
+            if (map.getSource(ELEVATION_SOURCE_ID)) {
+                try { map.removeSource(ELEVATION_SOURCE_ID); } catch (e) { }
+            }
+            currentElevationSourceId = null;
+            pendingElevationConfig = null;
+            window._lastElevationConfig = null;
+            return;
+        }
+
+        registerPmtiles();
+
+        // If source already exists with the same URL, keep it, otherwise replace it
+        if (map.getSource(ELEVATION_SOURCE_ID)) {
+            if (map.getTerrain() && currentElevationSourceId === ELEVATION_SOURCE_ID) {
+                try { map.setTerrain(null); } catch (e) { }
+            }
+            try { map.removeSource(ELEVATION_SOURCE_ID); } catch (e) { }
+        }
+
+        try {
+            const cleanUrl = url.replace(/^pmtiles:\/\//i, '');
+            const fullUrl = `pmtiles://${cleanUrl}`;
+            map.addSource(ELEVATION_SOURCE_ID, {
+                type: 'raster-dem',
+                url: fullUrl,
+                tileSize: 256,
+                encoding: 'mapbox'
+            });
+            currentElevationSourceId = ELEVATION_SOURCE_ID;
+            activeTerrainSourceId = ELEVATION_SOURCE_ID;
+
+            // Apply 3D terrain mesh immediately so 3D relief is available across all maps
+            try {
+                map.setTerrain({ source: ELEVATION_SOURCE_ID, exaggeration: 1.25 });
+                console.info("[FullScreenMap] 3D Elevation Layer applied and active:", fileName);
+            } catch (tErr) {
+                console.warn("[FullScreenMap] Error applying terrain in setElevationLayer:", tErr);
+            }
+        } catch (err) {
+            console.warn("[FullScreenMap] Error adding elevation source:", err);
         }
     };
 
@@ -2220,6 +2488,9 @@
             { lat: initLat, lon: initLon, zoom: 13 },
             onPointerMovedCb
         );
+        if (pendingElevationConfig) {
+            window.fullScreenMap.setElevationLayer(pendingElevationConfig.fileName, pendingElevationConfig.url);
+        }
         const configToApply = pendingPmTilesConfig || window._lastPmTilesConfig;
         if (configToApply) {
             window.fullScreenMap.setPmTilesLayers(configToApply);
@@ -2308,47 +2579,61 @@
         const isCurrently3d = (force2d === true) ? true : (force2d === false ? false : (currentPitch > 20));
 
         if (isCurrently3d) {
-            // Toggling 3D OFF: remove terrain mesh and ease cleanly to flat 2D
-            recoverMapState(currentPointerLon, currentPointerLat, null);
+            // Toggling 3D OFF: ease smoothly to flat top-down 2D
+            cancelResetNorth();
+            map.easeTo({
+                pitch: 0,
+                duration: 800
+            });
             return false;
         } else {
             // Toggling 3D ON: enable terrain and pitch
-            // 1. Auto-discover terrain source if not yet set or missing
-            if (!activeTerrainSourceId || !map.getSource(activeTerrainSourceId)) {
-                try {
-                    const styleSources = (map.getStyle() && map.getStyle().sources) || {};
-                    for (const [sid, sDef] of Object.entries(styleSources)) {
-                        if (sDef && sDef.type === 'raster-dem') {
-                            activeTerrainSourceId = sid;
-                            break;
-                        }
-                    }
-                    if (!activeTerrainSourceId) {
+            // 1. Check dedicated elevation source first
+            let terrainSource = currentElevationSourceId;
+
+            // 2. If no dedicated elevation source, auto-discover terrain source if not yet set or missing
+            if (!terrainSource || !map.getSource(terrainSource)) {
+                if (activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
+                    terrainSource = activeTerrainSourceId;
+                } else {
+                    try {
+                        const styleSources = (map.getStyle() && map.getStyle().sources) || {};
                         for (const [sid, sDef] of Object.entries(styleSources)) {
-                            const sidLower = sid.toLowerCase();
-                            if (sidLower.includes('terrain') || sidLower.includes('dem') || sidLower.includes('elevation')) {
+                            if (sDef && sDef.type === 'raster-dem') {
+                                terrainSource = sid;
                                 activeTerrainSourceId = sid;
                                 break;
                             }
                         }
-                    }
-                } catch (e) { }
-            }
-
-            // 2. If still missing and in PMTiles mode, try loading pending PMTiles config
-            if ((!activeTerrainSourceId || !map.getSource(activeTerrainSourceId)) && currentSelectedBaseLayer === 'pmtiles') {
-                const cfg = pendingPmTilesConfig || window._lastPmTilesConfig;
-                if (cfg) {
-                    try {
-                        await window.fullScreenMap.setPmTilesLayers(cfg);
+                        if (!terrainSource) {
+                            for (const [sid, sDef] of Object.entries(styleSources)) {
+                                const sidLower = sid.toLowerCase();
+                                if (sidLower.includes('terrain') || sidLower.includes('dem') || sidLower.includes('elevation')) {
+                                    terrainSource = sid;
+                                    activeTerrainSourceId = sid;
+                                    break;
+                                }
+                            }
+                        }
                     } catch (e) { }
                 }
             }
 
-            // 3. Apply 3D terrain
-            if (activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
+            // 3. If still missing and in PMTiles mode, try loading pending PMTiles config
+            if ((!terrainSource || !map.getSource(terrainSource)) && currentSelectedBaseLayer === 'pmtiles') {
+                const cfg = pendingPmTilesConfig || window._lastPmTilesConfig;
+                if (cfg) {
+                    try {
+                        await window.fullScreenMap.setPmTilesLayers(cfg);
+                        terrainSource = currentElevationSourceId || activeTerrainSourceId;
+                    } catch (e) { }
+                }
+            }
+
+            // 4. Apply 3D terrain
+            if (terrainSource && map.getSource(terrainSource)) {
                 try {
-                    map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
+                    map.setTerrain({ source: terrainSource, exaggeration: 1.25 });
                 } catch (e) {
                     console.warn("[FullScreenMap] Error applying terrain in toggle3d:", e);
                 }
@@ -2408,10 +2693,11 @@
             ? Number(props.ele)
             : null;
         const time = props.time || "";
+        const isPing = props.isPing === true || props.isPing === "true";
 
         let html = '<div class="ph-waypoint-popup-content">';
         html += '<div class="ph-wpt-header">';
-        html += '<span class="ph-wpt-icon">📌</span>';
+        html += '<span class="ph-wpt-icon">' + (isPing ? '🔷' : '📌') + '</span>';
         html += '<span class="ph-wpt-title">' + escapeHtml(name) + '</span>';
         html += '</div>';
 
@@ -2565,11 +2851,15 @@
 
             // 3. Waypoints (<wpt>)
             if (t.waypoints && t.waypoints.length > 0) {
+                const isPingTrack = (t.fileName && t.fileName.toLowerCase().indexOf('ping') !== -1);
                 for (let w = 0; w < t.waypoints.length; w++) {
                     const wpt = t.waypoints[w];
                     if (!wpt || typeof wpt.lat !== 'number' || typeof wpt.lon !== 'number') continue;
                     if (wpt.lon >= minViewLon && wpt.lon <= maxViewLon &&
                         wpt.lat >= minViewLat && wpt.lat <= maxViewLat) {
+                        const isPingWpt = wpt.isPing === true || isPingTrack ||
+                            (wpt.sym && wpt.sym.toLowerCase().indexOf('ping') !== -1) ||
+                            (wpt.desc && wpt.desc.toLowerCase().indexOf('ping') !== -1);
                         visibleWaypoints.push({
                             type: "Feature",
                             properties: {
@@ -2580,7 +2870,8 @@
                                 sym: wpt.sym || "",
                                 ele: (wpt.ele !== undefined && wpt.ele !== null) ? wpt.ele : null,
                                 time: wpt.time || "",
-                                color: t.color || "#EF4444"
+                                color: isPingWpt ? "#0284C7" : (t.color || "#EF4444"),
+                                isPing: isPingWpt
                             },
                             geometry: {
                                 type: "Point",
@@ -2621,9 +2912,92 @@
         refreshImportedTracksInView();
     };
 
+    window.fullScreenMap.setTrackVisibility = function (trackId, isVisible) {
+        if (!allImportedTracks) return;
+        const bVis = isVisible === true || isVisible === 'true';
+        for (let i = 0; i < allImportedTracks.length; i++) {
+            if (allImportedTracks[i].id === trackId) {
+                allImportedTracks[i].isVisible = bVis;
+                break;
+            }
+        }
+        refreshImportedTracksInView();
+    };
+
+    window.fullScreenMap.setAllTracksVisibility = function (isVisible) {
+        if (!allImportedTracks) return;
+        const bVis = isVisible === true || isVisible === 'true';
+        for (let i = 0; i < allImportedTracks.length; i++) {
+            allImportedTracks[i].isVisible = bVis;
+        }
+        refreshImportedTracksInView();
+    };
+
+    window.fullScreenMap.addPingWaypoint = function (lat, lon, name, timeStr, ele) {
+        if (!map) return;
+        const nLat = Number(lat);
+        const nLon = Number(lon);
+        if (isNaN(nLat) || isNaN(nLon)) return;
+
+        registerPingDiamondIcon(map);
+
+        const wptName = name || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const wptTime = timeStr || new Date().toISOString();
+
+        // Find or create ping track in allImportedTracks
+        let pingTrack = allImportedTracks.find(t =>
+            (t.fileName && t.fileName.toLowerCase().indexOf('ping') !== -1) ||
+            (t.name && t.name.toLowerCase().indexOf('ping') !== -1)
+        );
+
+        if (!pingTrack) {
+            pingTrack = {
+                id: 'track_ping_live',
+                name: 'PointedHorizons GPS Pings',
+                fileName: 'PointedHorizonsPing.gpx',
+                isVisible: true,
+                waypoints: [],
+                coordinates: [],
+                routes: []
+            };
+            allImportedTracks.push(pingTrack);
+        }
+
+        // Only default to visible if not explicitly set to false by user
+        if (pingTrack.isVisible === undefined) {
+            pingTrack.isVisible = true;
+        }
+        if (!pingTrack.waypoints) pingTrack.waypoints = [];
+
+        // Add the new ping waypoint
+        pingTrack.waypoints.push({
+            id: 'wpt_ping_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+            name: wptName,
+            desc: 'GPS ping waypoint recorded at ' + wptName,
+            sym: 'Pin, Blue',
+            lat: nLat,
+            lon: nLon,
+            ele: (ele !== undefined && ele !== null) ? Number(ele) : null,
+            time: wptTime,
+            isPing: true
+        });
+
+        // Expand bounds so overlaps check passes
+        if (pingTrack.minLon === undefined || nLon < pingTrack.minLon) pingTrack.minLon = nLon;
+        if (pingTrack.maxLon === undefined || nLon > pingTrack.maxLon) pingTrack.maxLon = nLon;
+        if (pingTrack.minLat === undefined || nLat < pingTrack.minLat) pingTrack.minLat = nLat;
+        if (pingTrack.maxLat === undefined || nLat > pingTrack.maxLat) pingTrack.maxLat = nLat;
+
+        // Immediately update MapLibre features
+        refreshImportedTracksInView();
+    };
+
     window.fullScreenMap.zoomToTrack = function (minLon, minLat, maxLon, maxLat, trackId) {
         if (!map) return;
         cancelResetNorth();
+        isLiveTracking = false;
+        pendingAutoCenterCoords = null;
+        updateLocationMarkerMode();
         if (typeof minLon !== 'number' || typeof minLat !== 'number' ||
             typeof maxLon !== 'number' || typeof maxLat !== 'number' ||
             isNaN(minLon) || isNaN(minLat) || isNaN(maxLon) || isNaN(maxLat)) {
@@ -3649,6 +4023,20 @@
 
     window.fullScreenMap.getPointerCoordinatesJson = function () {
         return JSON.stringify({ lat: currentPointerLat, lng: currentPointerLon });
+    };
+
+    window.fullScreenMap.getZoom = function () {
+        return map ? map.getZoom() : 13;
+    };
+
+    window.fullScreenMap.setZoomChangedCallback = function (cb) {
+        onZoomChangedCb = cb;
+    };
+
+    window.fullScreenMap.reportCurrentZoom = function () {
+        if (map && onZoomChangedCb) {
+            onZoomChangedCb(map.getZoom());
+        }
     };
 })();
 

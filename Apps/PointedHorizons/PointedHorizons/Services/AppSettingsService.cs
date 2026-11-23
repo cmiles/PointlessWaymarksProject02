@@ -22,6 +22,28 @@ public static class AppSettingsService
     private const string MapTilerFilename = "maptiler_apikey.txt";
     private const string WeatherOverlaysFilename = "maptiler_weather_overlays.json";
 
+    private const string DropboxAccessTokenStorageKey = "pointedhorizons_dropbox_token";
+    private const string DropboxRefreshTokenStorageKey = "pointedhorizons_dropbox_refresh_token";
+    private const string DropboxAppKeyStorageKey = "pointedhorizons_dropbox_app_key";
+    private const string DropboxAccountInfoStorageKey = "pointedhorizons_dropbox_account";
+    private const string DropboxAutoSyncStorageKey = "pointedhorizons_dropbox_autosync";
+    private const string DropboxSyncTracksWaypointsStorageKey = "pointedhorizons_dropbox_sync_tracks_waypoints";
+    private const string DropboxSyncPingsStorageKey = "pointedhorizons_dropbox_sync_pings";
+    private const string RecordHourlyPingsStorageKey = "pointedhorizons_record_hourly_pings";
+    private const string DropboxPendingQueueStorageKey = "pointedhorizons_dropbox_pending";
+    private const string DropboxOAuthPortStorageKey = "pointedhorizons_dropbox_oauth_port";
+
+    private const string DropboxAccessTokenFilename = "dropbox_token.txt";
+    private const string DropboxRefreshTokenFilename = "dropbox_refresh_token.txt";
+    private const string DropboxAppKeyFilename = "dropbox_app_key.txt";
+    private const string DropboxAccountInfoFilename = "dropbox_account.txt";
+    private const string DropboxAutoSyncFilename = "dropbox_autosync.txt";
+    private const string DropboxSyncTracksWaypointsFilename = "dropbox_sync_tracks_waypoints.txt";
+    private const string DropboxSyncPingsFilename = "dropbox_sync_pings.txt";
+    private const string RecordHourlyPingsFilename = "record_hourly_pings.txt";
+    private const string DropboxPendingQueueFilename = "dropbox_pending.json";
+    private const string DropboxOAuthPortFilename = "dropbox_oauth_port.txt";
+
     private static readonly object _syncLock = new();
 
     #region GeoNames Username
@@ -297,6 +319,708 @@ public static class AppSettingsService
                 Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", $"{WeatherOverlayStoragePrefix}{key}", visible ? "true" : "false");
             }
             catch { }
+        }
+    }
+
+    #endregion
+
+    #region Dropbox Settings
+
+    public static string? LoadDropboxAccessToken()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAccessTokenFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (!string.IsNullOrWhiteSpace(text)) return text;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[AppSettingsService] LoadDropboxAccessToken disk error: {ex.Message}");
+            }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxAccessTokenStorageKey);
+                if (val is string s && !string.IsNullOrWhiteSpace(s))
+                {
+                    var trimmed = s.Trim();
+                    SaveDropboxAccessTokenToDisk(trimmed);
+                    return trimmed;
+                }
+            }
+            catch { }
+
+            return null;
+        }
+    }
+
+    public static void SaveDropboxAccessToken(string? token)
+    {
+        lock (_syncLock)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
+            SaveDropboxAccessTokenToDisk(trimmed);
+            try
+            {
+                if (string.IsNullOrEmpty(trimmed))
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", DropboxAccessTokenStorageKey);
+                }
+                else
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxAccessTokenStorageKey, trimmed);
+                }
+            }
+            catch { }
+        }
+    }
+
+    private static void SaveDropboxAccessTokenToDisk(string? token)
+    {
+        try
+        {
+            var dir = OfflineDataService.GetSettingsDirectory();
+            if (string.IsNullOrEmpty(dir)) return;
+
+            var file = Path.Combine(dir, DropboxAccessTokenFilename);
+            if (string.IsNullOrEmpty(token))
+            {
+                if (File.Exists(file)) File.Delete(file);
+            }
+            else
+            {
+                File.WriteAllText(file, token);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[AppSettingsService] SaveDropboxAccessTokenToDisk error: {ex.Message}");
+        }
+    }
+
+    public static string? LoadDropboxRefreshToken()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxRefreshTokenFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (!string.IsNullOrWhiteSpace(text)) return text;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxRefreshTokenStorageKey);
+                if (val is string s && !string.IsNullOrWhiteSpace(s)) return s.Trim();
+            }
+            catch { }
+
+            return null;
+        }
+    }
+
+    public static void SaveDropboxRefreshToken(string? token)
+    {
+        lock (_syncLock)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxRefreshTokenFilename);
+                    if (string.IsNullOrEmpty(trimmed))
+                    {
+                        if (File.Exists(file)) File.Delete(file);
+                    }
+                    else
+                    {
+                        File.WriteAllText(file, trimmed);
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                if (string.IsNullOrEmpty(trimmed))
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", DropboxRefreshTokenStorageKey);
+                }
+                else
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxRefreshTokenStorageKey, trimmed);
+                }
+            }
+            catch { }
+        }
+    }
+
+    public static string? LoadDropboxAppKey()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAppKeyFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (!string.IsNullOrWhiteSpace(text)) return text;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxAppKeyStorageKey);
+                if (val is string s && !string.IsNullOrWhiteSpace(s)) return s.Trim();
+            }
+            catch { }
+
+            return null;
+        }
+    }
+
+    public static void SaveDropboxAppKey(string? appKey)
+    {
+        lock (_syncLock)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(appKey) ? null : appKey.Trim();
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAppKeyFilename);
+                    if (string.IsNullOrEmpty(trimmed))
+                    {
+                        if (File.Exists(file)) File.Delete(file);
+                    }
+                    else
+                    {
+                        File.WriteAllText(file, trimmed);
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                if (string.IsNullOrEmpty(trimmed))
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", DropboxAppKeyStorageKey);
+                }
+                else
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxAppKeyStorageKey, trimmed);
+                }
+            }
+            catch { }
+        }
+    }
+
+    public static string? LoadDropboxAccountInfo()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAccountInfoFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (!string.IsNullOrWhiteSpace(text)) return text;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxAccountInfoStorageKey);
+                if (val is string s && !string.IsNullOrWhiteSpace(s)) return s.Trim();
+            }
+            catch { }
+
+            return null;
+        }
+    }
+
+    public static void SaveDropboxAccountInfo(string? accountInfo)
+    {
+        lock (_syncLock)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(accountInfo) ? null : accountInfo.Trim();
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAccountInfoFilename);
+                    if (string.IsNullOrEmpty(trimmed))
+                    {
+                        if (File.Exists(file)) File.Delete(file);
+                    }
+                    else
+                    {
+                        File.WriteAllText(file, trimmed);
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                if (string.IsNullOrEmpty(trimmed))
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.removeItem($0)", DropboxAccountInfoStorageKey);
+                }
+                else
+                {
+                    Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxAccountInfoStorageKey, trimmed);
+                }
+            }
+            catch { }
+        }
+    }
+
+    public static bool LoadDropboxAutoSync()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAutoSyncFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (bool.TryParse(text, out var b)) return b;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxAutoSyncStorageKey);
+                if (val is string s && bool.TryParse(s, out var b)) return b;
+            }
+            catch { }
+
+            return true; // Default auto-sync enabled
+        }
+    }
+
+    public static void SaveDropboxAutoSync(bool enabled)
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxAutoSyncFilename);
+                    File.WriteAllText(file, enabled.ToString());
+                }
+            }
+            catch { }
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxAutoSyncStorageKey, enabled ? "true" : "false");
+            }
+            catch { }
+        }
+    }
+
+    public static bool LoadDropboxSyncTracksWaypoints()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxSyncTracksWaypointsFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (bool.TryParse(text, out var b)) return b;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxSyncTracksWaypointsStorageKey);
+                if (val is string s && bool.TryParse(s, out var b)) return b;
+            }
+            catch { }
+
+            return LoadDropboxAutoSync();
+        }
+    }
+
+    public static void SaveDropboxSyncTracksWaypoints(bool enabled)
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxSyncTracksWaypointsFilename);
+                    File.WriteAllText(file, enabled.ToString());
+                }
+            }
+            catch { }
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxSyncTracksWaypointsStorageKey, enabled ? "true" : "false");
+            }
+            catch { }
+        }
+    }
+
+    public static bool LoadDropboxSyncPings()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxSyncPingsFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (bool.TryParse(text, out var b)) return b;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxSyncPingsStorageKey);
+                if (val is string s && bool.TryParse(s, out var b)) return b;
+            }
+            catch { }
+
+            return LoadDropboxAutoSync();
+        }
+    }
+
+    public static void SaveDropboxSyncPings(bool enabled)
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxSyncPingsFilename);
+                    File.WriteAllText(file, enabled.ToString());
+                }
+            }
+            catch { }
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxSyncPingsStorageKey, enabled ? "true" : "false");
+            }
+            catch { }
+        }
+    }
+
+    public static bool LoadRecordHourlyPingsEnabled()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, RecordHourlyPingsFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (bool.TryParse(text, out var b)) return b;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", RecordHourlyPingsStorageKey);
+                if (val is string s && bool.TryParse(s, out var b)) return b;
+            }
+            catch { }
+
+            return true; // Default enabled
+        }
+    }
+
+    public static void SaveRecordHourlyPingsEnabled(bool enabled)
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, RecordHourlyPingsFilename);
+                    File.WriteAllText(file, enabled.ToString());
+                }
+            }
+            catch { }
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", RecordHourlyPingsStorageKey, enabled ? "true" : "false");
+            }
+            catch { }
+        }
+    }
+
+    public static List<string> LoadDropboxPendingQueue()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxPendingQueueFilename);
+                    if (File.Exists(file))
+                    {
+                        var json = File.ReadAllText(file);
+                        var list = JsonSerializer.Deserialize<List<string>>(json);
+                        if (list != null) return list;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxPendingQueueStorageKey);
+                if (val is string s && !string.IsNullOrWhiteSpace(s))
+                {
+                    var list = JsonSerializer.Deserialize<List<string>>(s);
+                    if (list != null) return list;
+                }
+            }
+            catch { }
+
+            return [];
+        }
+    }
+
+    public static void SaveDropboxPendingQueue(List<string> pendingItems)
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(pendingItems);
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxPendingQueueFilename);
+                    File.WriteAllText(file, json);
+                }
+
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxPendingQueueStorageKey, json);
+            }
+            catch { }
+        }
+    }
+
+    public static int LoadDropboxOAuthPort()
+    {
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxOAuthPortFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (int.TryParse(text, out var p) && p > 1024 && p < 65535) return p;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", DropboxOAuthPortStorageKey);
+                if (val is string s && int.TryParse(s, out var p) && p > 1024 && p < 65535) return p;
+            }
+            catch { }
+
+            return 42475; // Safe default below Windows dynamic exclusion ranges (49152-65535)
+        }
+    }
+
+    public static void SaveDropboxOAuthPort(int port)
+    {
+        if (port <= 1024 || port >= 65535) return;
+        lock (_syncLock)
+        {
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, DropboxOAuthPortFilename);
+                    File.WriteAllText(file, port.ToString());
+                }
+            }
+            catch { }
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", DropboxOAuthPortStorageKey, port.ToString());
+            }
+            catch { }
+        }
+    }
+
+    #endregion
+
+    #region Map Elevation Layer (3D)
+
+    private const string MapElevationLayerStorageKey = "pointedhorizons_map_elevation_layer";
+    private const string MapElevationLayerFilename = "map_elevation_layer.txt";
+
+    /// <summary>
+    /// Loads the configured PMTiles elevation layer file name.
+    /// Returns null if never configured (allowing auto-detection), empty string if explicitly set to None,
+    /// or the configured PMTiles file name.
+    /// </summary>
+    public static string? LoadMapElevationLayer()
+    {
+        lock (_syncLock)
+        {
+            // 1. Try disk file first if supported (Windows & Android)
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, MapElevationLayerFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        return text;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[AppSettingsService] LoadMapElevationLayer disk error: {ex.Message}");
+            }
+
+            // 2. Fallback to localStorage (Browser or migration)
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", MapElevationLayerStorageKey);
+                if (val is string s)
+                {
+                    var trimmed = s.Trim();
+                    SaveMapElevationLayerToDisk(trimmed);
+                    return trimmed;
+                }
+            }
+            catch { }
+
+            return null; // Never configured yet
+        }
+    }
+
+    /// <summary>
+    /// Saves the selected PMTiles elevation layer file name (or empty string for None).
+    /// </summary>
+    public static void SaveMapElevationLayer(string? layerFileName)
+    {
+        lock (_syncLock)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(layerFileName) ? "" : layerFileName.Trim();
+            if (trimmed.StartsWith("(", StringComparison.Ordinal) || trimmed.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = "";
+            }
+
+            SaveMapElevationLayerToDisk(trimmed);
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", MapElevationLayerStorageKey, trimmed);
+            }
+            catch { }
+        }
+    }
+
+    private static void SaveMapElevationLayerToDisk(string? layerFileName)
+    {
+        try
+        {
+            var dir = OfflineDataService.GetSettingsDirectory();
+            if (string.IsNullOrEmpty(dir)) return;
+
+            var file = Path.Combine(dir, MapElevationLayerFilename);
+            File.WriteAllText(file, layerFileName ?? "");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[AppSettingsService] SaveMapElevationLayerToDisk error: {ex.Message}");
         }
     }
 

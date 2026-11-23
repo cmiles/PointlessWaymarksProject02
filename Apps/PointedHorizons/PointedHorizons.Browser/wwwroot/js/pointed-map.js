@@ -41,6 +41,45 @@
     }
     registerPmtiles();
 
+    // Built-in POI custom symbols for default topo style (campsite tent, universal restroom, drinking water tap)
+    const RESTROOM_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#475569" stroke="#ffffff" stroke-width="2"/><circle cx="11.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M8.5 12 C8.5 11.5 9 11 9.5 11 H13.5 C14 11 14.5 11.5 14.5 12 V17.5 H13.5 V24 H10 V17.5 H8.5 Z" fill="#ffffff"/><line x1="16" y1="8" x2="16" y2="24" stroke="#94a3b8" stroke-width="1"/><circle cx="20.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M18.5 11 H22.5 C23 11 23.5 11.5 23.5 12 L24.5 18 H22.5 V24 H18.5 V18 H16.5 L17.5 12 C17.5 11.5 18 11 18.5 11 Z" fill="#ffffff"/></svg>';
+    const CAMPSITE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#15803d" stroke="#ffffff" stroke-width="2"/><path d="M16 7 L6 23 L10 23 L16 14 L22 23 L26 23 Z" fill="#ffffff"/><polygon points="16,14 12,23 20,23" fill="#15803d"/><line x1="16" y1="7" x2="16" y2="23" stroke="#ffffff" stroke-width="1.2"/></svg>';
+    const DRINKING_WATER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#0284c7" stroke="#ffffff" stroke-width="2"/><rect x="6" y="13" width="7" height="3" rx="0.5" fill="#ffffff"/><rect x="10" y="9" width="6" height="2.5" rx="0.5" fill="#ffffff"/><path d="M12 10 V13 H18 C19.5 13 21 14.5 21 16 V18 H18 V16 C18 15.5 17.5 15 17 15 H12" fill="#ffffff"/><path d="M19.5 20.5 C19.5 20.5 21.5 23 21.5 24 C21.5 25.1 20.6 26 19.5 26 C18.4 26 17.5 25.1 17.5 24 C17.5 23 19.5 20.5 19.5 20.5 Z" fill="#ffffff"/></svg>';
+
+    const CUSTOM_MAP_ICONS = {
+        'campsite': CAMPSITE_SVG,
+        'camp_site': CAMPSITE_SVG,
+        'toilets': RESTROOM_SVG,
+        'toilet': RESTROOM_SVG,
+        'restroom': RESTROOM_SVG,
+        'bathroom': RESTROOM_SVG,
+        'washroom': RESTROOM_SVG,
+        'wc': RESTROOM_SVG,
+        'drinking-water': DRINKING_WATER_SVG,
+        'drinking_water': DRINKING_WATER_SVG
+    };
+
+    function registerSingleIcon(targetMap, id) {
+        if (!targetMap || targetMap.hasImage(id) || !CUSTOM_MAP_ICONS[id]) return;
+        const svg = CUSTOM_MAP_ICONS[id];
+        const img = new Image(32, 32);
+        img.onload = () => {
+            if (!targetMap.hasImage(id)) {
+                try {
+                    targetMap.addImage(id, img, { pixelRatio: 1 });
+                } catch (e) { }
+            }
+        };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function registerCustomMapIcons(targetMap) {
+        if (!targetMap) return;
+        for (const id in CUSTOM_MAP_ICONS) {
+            registerSingleIcon(targetMap, id);
+        }
+    }
+
     // Generous optimistic constant for human line-of-sight limit on Earth
     const SIGHT_LIMIT_KM = 300.0;
 
@@ -335,9 +374,9 @@
         const enabledLayers = configuredPmTiles.filter(l => l.isEnabled !== false);
         if (enabledLayers.length === 0) return;
 
-        // Try to parse style JSON if a style file was selected
+        // Try to parse style JSON if a style file was selected or styleJson provided
         let styleObj = null;
-        if (styleFileName) {
+        if (styleFileName || styleJson) {
             if (styleJson && typeof styleJson === 'string' && styleJson.trim().length > 0) {
                 try {
                     styleObj = JSON.parse(styleJson);
@@ -369,7 +408,7 @@
         const consumedFileNames = new Set();
 
         if (styleObj && styleObj.layers && styleObj.layers.length > 0) {
-            console.info("[PointedMap] Applying custom PMTiles style file:", styleFileName);
+            console.info("[PointedMap] Applying custom PMTiles style file:", styleFileName || "topo_style.json");
 
             // Register glyphs & sprite if specified in the style
             if (styleObj.glyphs && map.style) {
@@ -387,6 +426,7 @@
                     if (map.style.stylesheet) map.style.stylesheet.sprite = styleObj.sprite;
                 } catch (e) { }
             }
+            registerCustomMapIcons(map);
 
             // Process and add sources defined in styleObj
             const sources = styleObj.sources || {};
@@ -1237,6 +1277,11 @@
             touchPitch: true
         });
 
+        map.on('styleimagemissing', function (e) {
+            registerSingleIcon(map, e.id);
+        });
+        registerCustomMapIcons(map);
+
         // Navigation control (zoom buttons, compass, bottom right)
         if (!document.getElementById('ph-map-nav-ctrl-styles')) {
             const navStyle = document.createElement('style');
@@ -1398,6 +1443,7 @@
 
         map.on('load', async function () {
             isLoaded = true;
+            registerCustomMapIcons(map);
             updateArrowAndSector(true);
 
             const configToApply = pendingPmTilesConfig || window._lastPointedMapPmTilesConfig || window._lastPmTilesConfig;

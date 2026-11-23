@@ -27,7 +27,7 @@
     <Page Include="Themes\DarkTheme.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Controls\LeafletMapControl.xaml">
+    <Page Include="Controls\MapControl.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\HorizonViewControl.xaml">
@@ -77,6 +77,10 @@
 
   <ItemGroup>
     <Resource Include="IconImage.png" />
+    <EmbeddedResource Include="topo_style.json" />
+    <Content Include="topo_style.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

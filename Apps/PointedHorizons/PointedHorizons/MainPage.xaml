@@ -113,7 +113,7 @@
                     <RowDefinition x:Name="RowHorizonTop" Height="1.1*" MinHeight="220" />
                     <!-- Middle Split Bar: Moving Directions Bar & Refresh Button -->
                     <RowDefinition x:Name="RowDirectionsBar" Height="Auto" />
-                    <!-- Bottom Half: Leaflet Interactive Map -->
+                    <!-- Bottom Half: Interactive Map -->
                     <RowDefinition x:Name="RowHorizonBottom" Height="1*" MinHeight="200" />
                 </Grid.RowDefinitions>
 
@@ -139,8 +139,8 @@
                     </Grid>
                 </Border>
 
-                <!-- Bottom Leaflet Map Control (Observer Location & Aiming) -->
-                <controls:LeafletMapControl Grid.Row="2" x:Name="LeafletMap" />
+                <!-- Bottom Map Control (Observer Location & Aiming) -->
+                <controls:MapControl Grid.Row="2" x:Name="ViewMap" />
             </Grid>
 
             <!-- TAB 4: Tracks & GPX Files Manager -->
@@ -252,6 +252,137 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Card 6: Dropbox Sync -->
+                        <Border x:Name="CardOptionsDropbox" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,14">
+                            <StackPanel Orientation="Vertical">
+                                <TextBlock x:Name="TxtSectionDropbox" Text="☁️ DROPBOX SYNC" FontSize="11" FontWeight="Bold" Margin="0,0,0,4" />
+                                <TextBlock x:Name="TxtDropboxHelp" Text="Automatically sync newly recorded tracks, the waypoints file, and hourly GPS pings to Dropbox. Offline battery guards prevent retries until connectivity is restored."
+                                           FontSize="10.5" Opacity="0.8" Margin="0,0,0,10" TextWrapping="Wrap" />
+
+                                <!-- Status Panel -->
+                                <Border x:Name="BorderDropboxStatus" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                                    <StackPanel Orientation="Vertical">
+                                        <TextBlock x:Name="TxtDropboxStatusHeader" Text="Status: Not Connected" FontSize="11.5" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="TxtDropboxStatusDetail" Text="Enter an access token below to connect your Dropbox account." FontSize="10.5" Opacity="0.8" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Connect Input Panel (shown when not connected) -->
+                                <StackPanel x:Name="PanelDropboxConnect" Orientation="Vertical" Margin="0,0,0,6">
+                                    <!-- Primary 1-Click Login Button -->
+                                    <Button x:Name="BtnLoginDropboxOAuth" Content="☁️ Log In with Dropbox (1-Click)" Click="BtnLoginDropboxOAuth_Click"
+                                            Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Left"
+                                            Padding="16,8" Margin="0,0,0,10" FontSize="12" FontWeight="Bold" />
+
+                                    <!-- App Key (Client ID) Input -->
+                                    <Grid x:Name="GridDropboxAppKey" Margin="0,0,0,6" MaxWidth="500" HorizontalAlignment="Stretch">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock x:Name="TxtDropboxAppKeyLabel" Text="Dropbox App Key (Client ID):" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox x:Name="TxtDropboxAppKeyInput" Grid.Row="1" FontSize="11.5" Padding="8,5" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <!-- Dropdown Toggle for Dropbox App Setup Instructions -->
+                                    <Button x:Name="BtnToggleDropboxInstructions" Content="▶ How to Set Up a Dropbox App (Instructions &amp; Permissions)" Click="BtnToggleDropboxInstructions_Click"
+                                            Background="Transparent" BorderThickness="0" Padding="0,3" HorizontalAlignment="Left"
+                                            FontSize="10" FontWeight="SemiBold" Margin="0,2,0,6" Cursor="Hand" />
+
+                                    <Border x:Name="PanelDropboxInstructions" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10" MaxWidth="500" HorizontalAlignment="Stretch" Visibility="Collapsed">
+                                        <StackPanel Orientation="Vertical">
+                                            <TextBlock x:Name="TxtDropboxInstructTitle" Text="📋 Dropbox Developer Console Setup Guide" FontSize="11" FontWeight="Bold" Margin="0,0,0,6" />
+
+                                            <TextBlock x:Name="TxtDropboxStep1" Text="1. Go to the Dropbox App Console:" FontSize="9.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                            <TextBlock x:Name="TxtDropboxConsoleUrl" Text="https://www.dropbox.com/developers/apps" FontSize="9.5" FontWeight="Bold" Margin="8,0,0,6" />
+
+                                            <TextBlock x:Name="TxtDropboxStep2" Text="2. Click 'Create app':" FontSize="9.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                            <TextBlock x:Name="TxtDropboxStep2Detail" Text="• Choose 'Scoped access'&#x0a;• Choose 'App folder' (recommended)&#x0a;• Name your app (e.g. 'PointedHorizons-MyGPS')" FontSize="9" Margin="8,0,0,6" TextWrapping="Wrap" />
+
+                                            <TextBlock x:Name="TxtDropboxStep3" Text="3. CRITICAL: Permissions Tab (check before connecting):" FontSize="9.5" FontWeight="Bold" Margin="0,0,0,2" />
+                                            <TextBlock x:Name="TxtDropboxStep3Permissions" Text="✔ files.content.write  (Required to upload tracks, waypoints, &amp; pings)&#x0a;✔ files.content.read   (Required to view app files)&#x0a;✔ account_info.read    (Required to verify account)" FontSize="9" FontWeight="SemiBold" Margin="8,0,0,4" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="TxtDropboxStep3Note" Text="* If created without files.content.write, Dropbox will reject uploads until enabled." FontSize="8.5" Opacity="0.8" Margin="8,0,0,6" TextWrapping="Wrap" />
+
+                                            <TextBlock x:Name="TxtDropboxStep4" Text="4. Settings Tab → OAuth 2 Redirect URIs:" FontSize="9.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                            <TextBlock x:Name="TxtDropboxStep4Detail" Text="Add this exact Redirect URI and click 'Add':" FontSize="9" Margin="8,0,0,2" />
+                                            <TextBlock x:Name="TxtDropboxRedirectUriValue" Text="http://127.0.0.1:42475/oauth/callback" FontSize="10.5" FontWeight="Bold" Margin="8,0,0,6" />
+
+                                            <TextBlock x:Name="TxtDropboxStep5" Text="5. Copy your App key (Client ID) from Settings, paste it into the box above, and click 'Log In with Dropbox (1-Click)'." FontSize="9" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Expander Toggle for Manual Token -->
+                                    <Button x:Name="BtnToggleManualToken" Content="▼ Or enter an Access Token manually" Click="BtnToggleManualToken_Click"
+                                            Background="Transparent" BorderThickness="0" Padding="0,3" HorizontalAlignment="Left"
+                                            FontSize="10" Opacity="0.8" Cursor="Hand" />
+
+                                    <StackPanel x:Name="PanelManualTokenInput" Orientation="Vertical" Visibility="Collapsed" Margin="0,6,0,4">
+                                        <TextBlock x:Name="TxtDropboxTokenLabel" Text="Dropbox Access Token:" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <Grid x:Name="GridDropboxInput" Margin="0,0,0,4" MaxWidth="500" HorizontalAlignment="Stretch">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition x:Name="RowDropboxInput" Height="Auto" />
+                                                <RowDefinition x:Name="RowDropboxBtn" Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="ColDropboxInput" Width="*" />
+                                                <ColumnDefinition x:Name="ColDropboxBtn" Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtDropboxTokenInput" Grid.Row="0" Grid.Column="0" FontSize="11.5" Padding="8,5" VerticalAlignment="Center" />
+                                            <Button x:Name="BtnConnectDropbox" Grid.Row="0" Grid.Column="1" Content="Save Token" Click="BtnConnectDropbox_Click"
+                                                    Style="{StaticResource PillButtonStyle}" Margin="8,0,0,0" Padding="12,5" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <TextBlock x:Name="TxtDropboxTokenHint" Text="Tip: The 1-click login opens your default browser to authorize PointedHorizons and automatically sets up refresh tokens without copying or pasting."
+                                               FontSize="9.5" Opacity="0.75" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <!-- Connected Actions Panel (shown when connected) -->
+                                <StackPanel x:Name="PanelDropboxActions" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,8">
+                                    <Button x:Name="BtnSyncDropboxNow" Content="🔄 Sync Pending Now" Click="BtnSyncDropboxNow_Click"
+                                            Style="{StaticResource PillButtonStyle}" Padding="14,7" Margin="0,0,8,0" FontSize="11.5" FontWeight="SemiBold" />
+                                    <Button x:Name="BtnDisconnectDropbox" Content="Disconnect" Click="BtnDisconnectDropbox_Click"
+                                            Style="{StaticResource PillButtonStyle}" Padding="14,7" FontSize="11.5" FontWeight="SemiBold" />
+                                </StackPanel>
+
+                                <!-- Auto-sync Toggles -->
+                                <StackPanel x:Name="PanelDropboxSyncToggles" Orientation="Vertical" Margin="0,4,0,0">
+                                    <CheckBox x:Name="ChkDropboxSyncTracksWaypoints" Content="Sync New Tracks and Waypoints"
+                                              IsChecked="True" FontSize="11" Margin="0,2,0,4" Click="ChkDropboxSyncTracksWaypoints_Click" />
+                                    <CheckBox x:Name="ChkDropboxSyncPings" Content="Sync New Hourly Pings"
+                                              IsChecked="True" FontSize="11" Margin="0,0,0,0" Click="ChkDropboxSyncPings_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 7: Activity & Error Log -->
+                        <Border x:Name="CardOptionsErrors" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,14">
+                            <StackPanel Orientation="Vertical">
+                                <TextBlock x:Name="TxtSectionErrors" Text="📋 ACTIVITY &amp; ERROR LOG" FontSize="11" FontWeight="Bold" Margin="0,0,0,4" />
+                                <TextBlock x:Name="TxtErrorsHelp" Text="Recent error events from the last 24 hours to assist with troubleshooting background operations and sync."
+                                           FontSize="10.5" Opacity="0.8" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+                                <Grid x:Name="GridErrorLogSection" Margin="0,2,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition x:Name="RowErrorLogInfo" Height="Auto" />
+                                        <RowDefinition x:Name="RowErrorLogBtn" Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition x:Name="ColErrorLogInfo" Width="*" />
+                                        <ColumnDefinition x:Name="ColErrorLogBtn" Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel x:Name="PanelErrorLogInfo" Grid.Row="0" Grid.Column="0" Orientation="Vertical" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtErrorLogStatus" Text="No errors in the last 24 hours" FontSize="11" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="TxtErrorLogDetail" Text="All background services running smoothly." FontSize="10" Opacity="0.75" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <Button x:Name="BtnViewErrorLog" Grid.Row="0" Grid.Column="1" Content="📋 View Error Log" Click="BtnViewErrorLog_Click"
+                                            Style="{StaticResource PillButtonStyle}" Padding="14,6" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Card 5: Updates -->
                         <Border x:Name="CardOptionsUpdates" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,24">
                             <StackPanel Orientation="Vertical">
@@ -353,10 +484,73 @@
             <controls:AppUpdateWindowControl HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" />
         </Grid>
 
+        <!-- Application Error Log Modal Dialog Overlay -->
+        <Border x:Name="ErrorLogModalBackdrop" Grid.Row="0" Grid.RowSpan="2" Background="#66000000"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
+                MouseLeftButtonDown="BtnCloseErrorLog_Click" />
+
+        <Border x:Name="ErrorLogModal" Grid.Row="0" Grid.RowSpan="2"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Margin="16" MaxWidth="620" MaxHeight="520"
+                CornerRadius="12" BorderThickness="1.5" Visibility="Collapsed">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Border x:Name="ErrorLogHeader" Grid.Row="0" CornerRadius="11,11,0,0" Padding="16,12" BorderThickness="0,0,0,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="📋" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TxtErrorLogModalTitle" Text="Application Error Log (Last 24 Hours)" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button x:Name="BtnCloseErrorLogHeader" Grid.Column="1" Content="✕" Click="BtnCloseErrorLog_Click"
+                                Width="26" Height="26" Padding="0" FontSize="11" FontWeight="Bold" Cursor="Hand" />
+                    </Grid>
+                </Border>
+
+                <!-- Scrollable Log Content -->
+                <ScrollViewer x:Name="ErrorLogScrollViewer" Grid.Row="1" Padding="16,12"
+                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="PanelErrorLogItems" Orientation="Vertical">
+                        <!-- Populated programmatically -->
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Footer Actions -->
+                <Border x:Name="ErrorLogFooter" Grid.Row="2" CornerRadius="0,0,11,11" Padding="14,10" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="BtnCopyErrorLog" Grid.Column="0" Content="📋 Copy Log" Click="BtnCopyErrorLog_Click"
+                                Style="{StaticResource PillButtonStyle}" Padding="12,5" FontSize="11" FontWeight="SemiBold" Cursor="Hand" />
+
+                        <Button x:Name="BtnClearErrorLog" Grid.Column="2" Content="🗑️ Clear Log" Click="BtnClearErrorLog_Click"
+                                Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" Padding="12,5" FontSize="11" FontWeight="SemiBold" Cursor="Hand" />
+
+                        <Button x:Name="BtnCloseErrorLogFooter" Grid.Column="3" Content="Close" Click="BtnCloseErrorLog_Click"
+                                Style="{StaticResource PillButtonStyle}" Padding="14,5" FontSize="11" FontWeight="SemiBold" Cursor="Hand" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
         <!-- On-Screen Notification Toast Overlay (Record Track long-press prompt & status confirmations) -->
         <Border x:Name="TrackActionToast" Canvas.ZIndex="999" Grid.Row="0" Grid.RowSpan="2"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                Margin="0"
+                Margin="16" MaxWidth="380"
                 Background="#EE1E293B" BorderBrush="#FF475569" BorderThickness="1"
                 CornerRadius="20" Padding="16,10"
                 Visibility="Collapsed" IsHitTestVisible="False">

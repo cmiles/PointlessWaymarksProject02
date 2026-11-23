@@ -1,11 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OpenSilver;
 using PointedHorizons.Services;
 using PointedHorizons.ViewModels;
 
@@ -110,9 +112,9 @@ public partial class MainPage
             };
         }
 
-        if (LeafletMap != null)
+        if (ViewMap != null)
         {
-            LeafletMap.ConfigurePmTilesRequested += (s, e) => ShowPmTilesModal();
+            ViewMap.ConfigurePmTilesRequested += (s, e) => ShowPmTilesModal();
         }
 
         if (PmTilesConfigModal != null)
@@ -223,11 +225,12 @@ public partial class MainPage
                     ViewModel.ObserverElevationM = loc.ElevationM.Value;
                 }
 
-                FullScreenMapControlView?.CenterOn(loc.Latitude, loc.Longitude);
-                if (_currentTab == "Tracks")
+                if (_currentTab != "FullScreenMap")
                 {
                     SwitchTab("FullScreenMap");
                 }
+
+                FullScreenMapControlView?.CenterOn(loc.Latitude, loc.Longitude);
 
                 HideGeoNamesSearchModal();
             };
@@ -246,6 +249,15 @@ public partial class MainPage
 
         MapTilerService.ApiKeyChanged += (s, ev) => { Dispatcher.BeginInvoke(UpdateMapTilerConfigDisplay); };
         UpdateMapTilerConfigDisplay();
+
+        DropboxSyncService.Initialize();
+        DropboxSyncService.ConfigurationChanged += (s, ev) => { Dispatcher.BeginInvoke(UpdateDropboxConfigDisplay); };
+        DropboxSyncService.SyncStatusChanged += (s, msg) => { Dispatcher.BeginInvoke(UpdateDropboxConfigDisplay); };
+        UpdateDropboxConfigDisplay();
+
+        AppErrorLogService.Initialize();
+        AppErrorLogService.ErrorsChanged += (s, ev) => { Dispatcher.BeginInvoke(UpdateErrorLogDisplay); };
+        UpdateErrorLogDisplay();
 
         // Check for application updates silently on startup (Photino and Android)
         if (!OperatingSystem.IsBrowser())
@@ -502,6 +514,71 @@ public partial class MainPage
                 Grid.SetColumnSpan(BtnSaveMapTilerApiKey, 2);
                 BtnSaveMapTilerApiKey.Margin = new Thickness(0, 0, 0, 0);
                 BtnSaveMapTilerApiKey.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
+
+            if (GridErrorLogSection != null && PanelErrorLogInfo != null && BtnViewErrorLog != null)
+            {
+                Grid.SetRow(PanelErrorLogInfo, 0);
+                Grid.SetColumn(PanelErrorLogInfo, 0);
+                Grid.SetColumnSpan(PanelErrorLogInfo, 2);
+                PanelErrorLogInfo.Margin = new Thickness(0, 0, 0, 8);
+
+                Grid.SetRow(BtnViewErrorLog, 1);
+                Grid.SetColumn(BtnViewErrorLog, 0);
+                Grid.SetColumnSpan(BtnViewErrorLog, 2);
+                BtnViewErrorLog.Margin = new Thickness(0, 0, 0, 0);
+                BtnViewErrorLog.HorizontalAlignment = HorizontalAlignment.Stretch;
+                BtnViewErrorLog.MinHeight = 44;
+            }
+
+            if (BtnLoginDropboxOAuth != null)
+            {
+                BtnLoginDropboxOAuth.MinHeight = 44;
+                BtnLoginDropboxOAuth.Padding = new Thickness(14, 10, 14, 10);
+                BtnLoginDropboxOAuth.FontSize = 12.5;
+                BtnLoginDropboxOAuth.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
+
+            if (BtnConnectDropbox != null)
+            {
+                BtnConnectDropbox.MinHeight = 44;
+                BtnConnectDropbox.Padding = new Thickness(12, 8, 12, 8);
+                BtnConnectDropbox.FontSize = 12.5;
+            }
+
+            if (BtnSyncDropboxNow != null)
+            {
+                BtnSyncDropboxNow.MinHeight = 44;
+                BtnSyncDropboxNow.Padding = new Thickness(12, 8, 12, 8);
+                BtnSyncDropboxNow.FontSize = 12;
+            }
+
+            if (BtnDisconnectDropbox != null)
+            {
+                BtnDisconnectDropbox.MinHeight = 44;
+                BtnDisconnectDropbox.Padding = new Thickness(12, 8, 12, 8);
+                BtnDisconnectDropbox.FontSize = 12;
+            }
+
+            if (BtnViewErrorLog != null)
+            {
+                BtnViewErrorLog.MinHeight = 44;
+                BtnViewErrorLog.Padding = new Thickness(12, 8, 12, 8);
+                BtnViewErrorLog.FontSize = 12;
+            }
+
+            if (GridDropboxInput != null && TxtDropboxTokenInput != null && BtnConnectDropbox != null)
+            {
+                Grid.SetRow(TxtDropboxTokenInput, 0);
+                Grid.SetColumn(TxtDropboxTokenInput, 0);
+                Grid.SetColumnSpan(TxtDropboxTokenInput, 2);
+                TxtDropboxTokenInput.Margin = new Thickness(0, 0, 0, 8);
+
+                Grid.SetRow(BtnConnectDropbox, 1);
+                Grid.SetColumn(BtnConnectDropbox, 0);
+                Grid.SetColumnSpan(BtnConnectDropbox, 2);
+                BtnConnectDropbox.Margin = new Thickness(0, 0, 0, 0);
+                BtnConnectDropbox.HorizontalAlignment = HorizontalAlignment.Stretch;
             }
 
             if (OptionsPageContainer != null)
@@ -764,6 +841,71 @@ public partial class MainPage
                 BtnSaveMapTilerApiKey.HorizontalAlignment = HorizontalAlignment.Left;
             }
 
+            if (GridErrorLogSection != null && PanelErrorLogInfo != null && BtnViewErrorLog != null)
+            {
+                Grid.SetRow(PanelErrorLogInfo, 0);
+                Grid.SetColumn(PanelErrorLogInfo, 0);
+                Grid.SetColumnSpan(PanelErrorLogInfo, 1);
+                PanelErrorLogInfo.Margin = new Thickness(0, 0, 0, 0);
+
+                Grid.SetRow(BtnViewErrorLog, 0);
+                Grid.SetColumn(BtnViewErrorLog, 1);
+                Grid.SetColumnSpan(BtnViewErrorLog, 1);
+                BtnViewErrorLog.Margin = new Thickness(8, 0, 0, 0);
+                BtnViewErrorLog.HorizontalAlignment = HorizontalAlignment.Right;
+                BtnViewErrorLog.MinHeight = 0;
+            }
+
+            if (BtnLoginDropboxOAuth != null)
+            {
+                BtnLoginDropboxOAuth.MinHeight = 0;
+                BtnLoginDropboxOAuth.Padding = new Thickness(16, 8, 16, 8);
+                BtnLoginDropboxOAuth.FontSize = 12;
+                BtnLoginDropboxOAuth.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+
+            if (BtnConnectDropbox != null)
+            {
+                BtnConnectDropbox.MinHeight = 0;
+                BtnConnectDropbox.Padding = new Thickness(10, 4, 10, 4);
+                BtnConnectDropbox.FontSize = 11;
+            }
+
+            if (BtnSyncDropboxNow != null)
+            {
+                BtnSyncDropboxNow.MinHeight = 0;
+                BtnSyncDropboxNow.Padding = new Thickness(10, 4, 10, 4);
+                BtnSyncDropboxNow.FontSize = 11;
+            }
+
+            if (BtnDisconnectDropbox != null)
+            {
+                BtnDisconnectDropbox.MinHeight = 0;
+                BtnDisconnectDropbox.Padding = new Thickness(10, 4, 10, 4);
+                BtnDisconnectDropbox.FontSize = 11;
+            }
+
+            if (BtnViewErrorLog != null)
+            {
+                BtnViewErrorLog.MinHeight = 0;
+                BtnViewErrorLog.Padding = new Thickness(14, 6, 14, 6);
+                BtnViewErrorLog.FontSize = 11;
+            }
+
+            if (GridDropboxInput != null && TxtDropboxTokenInput != null && BtnConnectDropbox != null)
+            {
+                Grid.SetRow(TxtDropboxTokenInput, 0);
+                Grid.SetColumn(TxtDropboxTokenInput, 0);
+                Grid.SetColumnSpan(TxtDropboxTokenInput, 1);
+                TxtDropboxTokenInput.Margin = new Thickness(0, 0, 0, 0);
+
+                Grid.SetRow(BtnConnectDropbox, 0);
+                Grid.SetColumn(BtnConnectDropbox, 1);
+                Grid.SetColumnSpan(BtnConnectDropbox, 1);
+                BtnConnectDropbox.Margin = new Thickness(8, 0, 0, 0);
+                BtnConnectDropbox.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+
             if (OptionsPageContainer != null)
             {
                 OptionsPageContainer.Margin = new Thickness(16, 20, 16, 20);
@@ -786,6 +928,22 @@ public partial class MainPage
         CelestialPageView?.SetCompactMode(isSmall);
         FullScreenMapControlView?.UpdateResponsiveLayout(width, height);
         PmTilesConfigModal?.SetCompactMode(isSmall);
+
+        if (ErrorLogModal != null)
+        {
+            if (isSmall)
+            {
+                ErrorLogModal.Margin = new Thickness(10);
+                ErrorLogModal.MaxWidth = double.PositiveInfinity;
+                ErrorLogModal.MaxHeight = Math.Max(260, height - 32);
+            }
+            else
+            {
+                ErrorLogModal.Margin = new Thickness(16);
+                ErrorLogModal.MaxWidth = 620;
+                ErrorLogModal.MaxHeight = 520;
+            }
+        }
 
         if (modeChanged)
         {
@@ -903,19 +1061,19 @@ public partial class MainPage
 
                     if (HorizonViewer != null) HorizonViewer.Visibility = Visibility.Collapsed;
                     if (SplitBarBorder != null) SplitBarBorder.Visibility = Visibility.Collapsed;
-                    if (LeafletMap != null)
+                    if (ViewMap != null)
                     {
-                        LeafletMap.Visibility = Visibility.Visible;
-                        LeafletMap.ResizeMap();
-                        LeafletMap.SyncMapFromViewModel(panTo: true);
+                        ViewMap.Visibility = Visibility.Visible;
+                        ViewMap.ResizeMap();
+                        ViewMap.SyncMapFromViewModel(panTo: true);
 
                         Dispatcher.BeginInvoke(async () =>
                         {
                             await System.Threading.Tasks.Task.Delay(100);
-                            if (_currentTab == "HorizonMap" && LeafletMap != null)
+                            if (_currentTab == "HorizonMap" && ViewMap != null)
                             {
-                                LeafletMap.ResizeMap();
-                                LeafletMap.SyncMapFromViewModel(panTo: true);
+                                ViewMap.ResizeMap();
+                                ViewMap.SyncMapFromViewModel(panTo: true);
                             }
                         });
                     }
@@ -959,7 +1117,7 @@ public partial class MainPage
                             }
                         });
                     }
-                    if (LeafletMap != null) LeafletMap.Visibility = Visibility.Collapsed;
+                    if (ViewMap != null) ViewMap.Visibility = Visibility.Collapsed;
                 }
             }
             else
@@ -990,11 +1148,11 @@ public partial class MainPage
 
                 if (SplitBarBorder != null) SplitBarBorder.Visibility = Visibility.Visible;
                 if (DirectionsBar != null) DirectionsBar.Redraw();
-                if (LeafletMap != null)
+                if (ViewMap != null)
                 {
-                    LeafletMap.Visibility = Visibility.Visible;
-                    LeafletMap.ResizeMap();
-                    LeafletMap.SyncMapFromViewModel(panTo: false);
+                    ViewMap.Visibility = Visibility.Visible;
+                    ViewMap.ResizeMap();
+                    ViewMap.SyncMapFromViewModel(panTo: false);
                 }
             }
         }
@@ -1573,6 +1731,547 @@ public partial class MainPage
         }
     }
 
+    private void UpdateDropboxConfigDisplay()
+    {
+        var isConfigured = DropboxSyncService.IsConfigured;
+        if (TxtDropboxStatusHeader != null)
+        {
+            if (isConfigured)
+            {
+                TxtDropboxStatusHeader.Text = $"Status: Connected as {DropboxSyncService.AccountInfo ?? "Dropbox Account"}";
+                TxtDropboxStatusHeader.Foreground = ThemeManager.Current.Accent;
+            }
+            else
+            {
+                TxtDropboxStatusHeader.Text = "Status: Not Connected";
+                TxtDropboxStatusHeader.Foreground = ThemeManager.Current.TextMuted;
+            }
+        }
+
+        if (TxtDropboxStatusDetail != null)
+        {
+            if (isConfigured)
+            {
+                var pendingCount = DropboxSyncService.PendingCount;
+                if (DropboxSyncService.IsCircuitBreakerTripped)
+                {
+                    TxtDropboxStatusDetail.Text = $"Connection paused (offline or server error). {pendingCount} item(s) pending sync when online.";
+                }
+                else if (DropboxSyncService.LastSyncUtc.HasValue)
+                {
+                    TxtDropboxStatusDetail.Text = $"Last synced: {DropboxSyncService.LastSyncUtc.Value.ToLocalTime():g} · {pendingCount} item(s) pending";
+                }
+                else if (!string.IsNullOrEmpty(DropboxSyncService.LastStatusMessage))
+                {
+                    TxtDropboxStatusDetail.Text = $"{DropboxSyncService.LastStatusMessage} · {pendingCount} item(s) pending";
+                }
+                else
+                {
+                    TxtDropboxStatusDetail.Text = $"Ready to sync · {pendingCount} item(s) pending";
+                }
+            }
+            else
+            {
+                TxtDropboxStatusDetail.Text = "Enter an access token below to connect your Dropbox account.";
+            }
+        }
+
+        if (PanelDropboxConnect != null)
+        {
+            PanelDropboxConnect.Visibility = isConfigured ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        if (TxtDropboxAppKeyInput != null && string.IsNullOrEmpty(TxtDropboxAppKeyInput.Text))
+        {
+            TxtDropboxAppKeyInput.Text = DropboxSyncService.AppKey ?? "";
+        }
+
+        if (TxtDropboxRedirectUriValue != null)
+        {
+            TxtDropboxRedirectUriValue.Text = DropboxSyncService.OAuthRedirectUri;
+        }
+
+        if (PanelDropboxActions != null)
+        {
+            PanelDropboxActions.Visibility = isConfigured ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (ChkDropboxSyncTracksWaypoints != null)
+        {
+            ChkDropboxSyncTracksWaypoints.IsChecked = DropboxSyncService.AutoSyncTracksAndWaypoints;
+        }
+        if (ChkDropboxSyncPings != null)
+        {
+            ChkDropboxSyncPings.IsChecked = DropboxSyncService.AutoSyncHourlyPings;
+        }
+    }
+
+    private async void BtnLoginDropboxOAuth_Click(object sender, RoutedEventArgs e)
+    {
+        var appKey = TxtDropboxAppKeyInput?.Text?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(appKey))
+        {
+            appKey = DropboxSyncService.AppKey ?? "";
+        }
+
+        if (string.IsNullOrWhiteSpace(appKey))
+        {
+            if (TxtDropboxStatusDetail != null)
+            {
+                TxtDropboxStatusDetail.Text = "Please enter your Dropbox App Key (Client ID) in the field below to launch 1-click login.";
+                TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Colors.OrangeRed);
+            }
+            return;
+        }
+
+        // Save app key so user doesn't have to retype it
+        AppSettingsService.SaveDropboxAppKey(appKey);
+        DropboxSyncService.AppKey = appKey;
+
+        if (BtnLoginDropboxOAuth != null)
+        {
+            BtnLoginDropboxOAuth.IsEnabled = false;
+            BtnLoginDropboxOAuth.Content = "⏳ Waiting for browser...";
+        }
+
+        if (TxtDropboxStatusDetail != null)
+        {
+            TxtDropboxStatusDetail.Text = "Browser opened. Click 'Allow' in Dropbox to complete authorization.";
+            TxtDropboxStatusDetail.Foreground = ThemeManager.Current.Accent;
+        }
+
+        try
+        {
+            var res = await DropboxSyncService.StartOAuthPkceFlowAsync(appKey);
+            if (res.Success)
+            {
+                UpdateDropboxConfigDisplay();
+            }
+            else
+            {
+                if (TxtDropboxStatusDetail != null)
+                {
+                    TxtDropboxStatusDetail.Text = $"Authorization failed: {res.ErrorMessage}";
+                    TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (TxtDropboxStatusDetail != null)
+            {
+                TxtDropboxStatusDetail.Text = $"Error: {ex.Message}";
+                TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+        finally
+        {
+            if (BtnLoginDropboxOAuth != null)
+            {
+                BtnLoginDropboxOAuth.IsEnabled = true;
+                BtnLoginDropboxOAuth.Content = "☁️ Log In with Dropbox (1-Click)";
+            }
+        }
+    }
+
+    private void BtnToggleDropboxInstructions_Click(object sender, RoutedEventArgs e)
+    {
+        if (PanelDropboxInstructions == null) return;
+        var isVisible = PanelDropboxInstructions.Visibility == Visibility.Visible;
+        PanelDropboxInstructions.Visibility = isVisible ? Visibility.Collapsed : Visibility.Visible;
+        if (BtnToggleDropboxInstructions != null)
+        {
+            BtnToggleDropboxInstructions.Content = isVisible
+                ? "▶ How to Set Up a Dropbox App (Instructions & Permissions)"
+                : "▲ Hide Dropbox App Setup Instructions";
+        }
+    }
+
+    private void BtnToggleManualToken_Click(object sender, RoutedEventArgs e)
+    {
+        if (PanelManualTokenInput == null) return;
+        var isVisible = PanelManualTokenInput.Visibility == Visibility.Visible;
+        PanelManualTokenInput.Visibility = isVisible ? Visibility.Collapsed : Visibility.Visible;
+        if (BtnToggleManualToken != null)
+        {
+            BtnToggleManualToken.Content = isVisible
+                ? "▼ Or enter an Access Token manually"
+                : "▲ Hide manual Access Token entry";
+        }
+    }
+
+    private async void BtnConnectDropbox_Click(object sender, RoutedEventArgs e)
+    {
+        var token = TxtDropboxTokenInput?.Text?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            if (TxtDropboxStatusDetail != null)
+            {
+                TxtDropboxStatusDetail.Text = "Please paste a valid Dropbox access token first.";
+                TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Colors.Red);
+            }
+            return;
+        }
+
+        if (BtnConnectDropbox != null)
+        {
+            BtnConnectDropbox.IsEnabled = false;
+            BtnConnectDropbox.Content = "Connecting...";
+        }
+
+        try
+        {
+            var res = await DropboxSyncService.ConnectWithTokenAsync(token);
+            if (res.Success)
+            {
+                if (TxtDropboxTokenInput != null) TxtDropboxTokenInput.Text = "";
+                UpdateDropboxConfigDisplay();
+            }
+            else
+            {
+                if (TxtDropboxStatusDetail != null)
+                {
+                    TxtDropboxStatusDetail.Text = $"Connection failed: {res.ErrorMessage}";
+                    TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Colors.Red);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (TxtDropboxStatusDetail != null)
+            {
+                TxtDropboxStatusDetail.Text = $"Error connecting: {ex.Message}";
+                TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Colors.Red);
+            }
+        }
+        finally
+        {
+            if (BtnConnectDropbox != null)
+            {
+                BtnConnectDropbox.IsEnabled = true;
+                BtnConnectDropbox.Content = "Connect";
+            }
+        }
+    }
+
+    private void BtnDisconnectDropbox_Click(object sender, RoutedEventArgs e)
+    {
+        DropboxSyncService.Disconnect();
+        UpdateDropboxConfigDisplay();
+    }
+
+    private async void BtnSyncDropboxNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (BtnSyncDropboxNow != null)
+        {
+            BtnSyncDropboxNow.IsEnabled = false;
+            BtnSyncDropboxNow.Content = "⏳ Syncing...";
+        }
+
+        try
+        {
+            var res = await DropboxSyncService.ProcessPendingQueueAsync(forceAll: true);
+            UpdateDropboxConfigDisplay();
+            if (BtnSyncDropboxNow != null)
+            {
+                if (res.Success)
+                {
+                    BtnSyncDropboxNow.Content = "✓ Done";
+                    await Task.Delay(2000);
+                }
+                else
+                {
+                    BtnSyncDropboxNow.Content = "⚠️ Sync Error";
+                    if (TxtDropboxStatusDetail != null)
+                    {
+                        TxtDropboxStatusDetail.Text = $"Sync error: {res.ErrorMessage}";
+                        TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68));
+                    }
+                    await Task.Delay(3500);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppErrorLogService.LogError("Dropbox", $"Sync button error: {ex.Message}", ex);
+            if (TxtDropboxStatusDetail != null)
+            {
+                TxtDropboxStatusDetail.Text = $"Sync error: {ex.Message}";
+                TxtDropboxStatusDetail.Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68));
+            }
+        }
+        finally
+        {
+            if (BtnSyncDropboxNow != null)
+            {
+                BtnSyncDropboxNow.Content = "🔄 Sync Pending Now";
+                BtnSyncDropboxNow.IsEnabled = true;
+            }
+        }
+    }
+
+    private void ChkDropboxSyncTracksWaypoints_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = ChkDropboxSyncTracksWaypoints?.IsChecked == true;
+        DropboxSyncService.AutoSyncTracksAndWaypoints = enabled;
+        AppSettingsService.SaveDropboxSyncTracksWaypoints(enabled);
+        UpdateDropboxConfigDisplay();
+    }
+
+    private void ChkDropboxSyncPings_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = ChkDropboxSyncPings?.IsChecked == true;
+        DropboxSyncService.AutoSyncHourlyPings = enabled;
+        AppSettingsService.SaveDropboxSyncPings(enabled);
+        UpdateDropboxConfigDisplay();
+    }
+
+    #region Error Log Modal and Card
+
+    private void UpdateErrorLogDisplay()
+    {
+        var count = AppErrorLogService.GetRecentErrorCount();
+        var tm = ThemeManager.Current;
+
+        if (count == 0)
+        {
+            if (TxtErrorLogStatus != null)
+            {
+                TxtErrorLogStatus.Text = "No errors in the last 24 hours";
+                TxtErrorLogStatus.Foreground = tm.TextPrimary;
+            }
+            if (TxtErrorLogDetail != null)
+            {
+                TxtErrorLogDetail.Text = "All background services running smoothly.";
+                TxtErrorLogDetail.Foreground = tm.TextSecondary;
+            }
+            if (BtnViewErrorLog != null)
+            {
+                BtnViewErrorLog.Content = "📋 View Error Log";
+            }
+        }
+        else
+        {
+            if (TxtErrorLogStatus != null)
+            {
+                TxtErrorLogStatus.Text = $"⚠️ {count} error{(count > 1 ? "s" : "")} recorded in the last 24 hours";
+                TxtErrorLogStatus.Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68));
+            }
+            if (TxtErrorLogDetail != null)
+            {
+                TxtErrorLogDetail.Text = "Review error details to troubleshoot background sync or operations.";
+                TxtErrorLogDetail.Foreground = tm.TextSecondary;
+            }
+            if (BtnViewErrorLog != null)
+            {
+                BtnViewErrorLog.Content = $"📋 View Error Log ({count})";
+            }
+        }
+    }
+
+    private void BtnViewErrorLog_Click(object sender, RoutedEventArgs e)
+    {
+        ShowErrorLogModal();
+    }
+
+    public void ShowErrorLogModal()
+    {
+        PopulateErrorLogModalItems();
+        if (ErrorLogModalBackdrop != null) ErrorLogModalBackdrop.Visibility = Visibility.Visible;
+        if (ErrorLogModal != null) ErrorLogModal.Visibility = Visibility.Visible;
+        ErrorLogScrollViewer?.ScrollToTop();
+    }
+
+    public void HideErrorLogModal()
+    {
+        if (ErrorLogModalBackdrop != null) ErrorLogModalBackdrop.Visibility = Visibility.Collapsed;
+        if (ErrorLogModal != null) ErrorLogModal.Visibility = Visibility.Collapsed;
+    }
+
+    private void BtnCloseErrorLog_Click(object sender, RoutedEventArgs e)
+    {
+        HideErrorLogModal();
+    }
+
+    private void BtnClearErrorLog_Click(object sender, RoutedEventArgs e)
+    {
+        AppErrorLogService.Clear();
+        PopulateErrorLogModalItems();
+        UpdateErrorLogDisplay();
+    }
+
+    private async void BtnCopyErrorLog_Click(object sender, RoutedEventArgs e)
+    {
+        var logText = AppErrorLogService.ExportLogAsText();
+        try
+        {
+            await System.Windows.Clipboard.SetTextAsync(logText);
+        }
+        catch { }
+
+        try
+        {
+            Interop.ExecuteJavaScriptVoid(@"
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText($0);
+                }
+            ", logText);
+        }
+        catch { }
+
+        if (BtnCopyErrorLog != null)
+        {
+            var origContent = BtnCopyErrorLog.Content;
+            BtnCopyErrorLog.Content = "✓ Copied!";
+            await Task.Delay(2000);
+            BtnCopyErrorLog.Content = origContent;
+        }
+    }
+
+    private void PopulateErrorLogModalItems()
+    {
+        if (PanelErrorLogItems == null) return;
+        PanelErrorLogItems.Children.Clear();
+
+        var tm = ThemeManager.Current;
+        var errors = AppErrorLogService.GetRecentErrors();
+
+        if (errors.Count == 0)
+        {
+            var emptyPanel = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 40, 0, 40)
+            };
+
+            var icon = new TextBlock
+            {
+                Text = "✓",
+                FontSize = 36,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 34, 197, 94)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+
+            var title = new TextBlock
+            {
+                Text = "No errors recorded in the last 24 hours.",
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = tm.TextPrimary,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+
+            var subtitle = new TextBlock
+            {
+                Text = "Background synchronization and operations are running normally.",
+                FontSize = 11,
+                Foreground = tm.TextSecondary,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+
+            emptyPanel.Children.Add(icon);
+            emptyPanel.Children.Add(title);
+            emptyPanel.Children.Add(subtitle);
+            PanelErrorLogItems.Children.Add(emptyPanel);
+            return;
+        }
+
+        foreach (var entry in errors)
+        {
+            var itemBorder = new Border
+            {
+                Background = tm.ButtonInactiveBackground,
+                BorderBrush = tm.ButtonInactiveBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+
+            var itemStack = new StackPanel { Orientation = Orientation.Vertical };
+
+            // Header row: Category Badge & Timestamp
+            var headerGrid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var categoryBadge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(50, 239, 68, 68)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(120, 239, 68, 68)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 2, 6, 2),
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            categoryBadge.Child = new TextBlock
+            {
+                Text = entry.Category.ToUpperInvariant(),
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
+            };
+            Grid.SetColumn(categoryBadge, 0);
+            headerGrid.Children.Add(categoryBadge);
+
+            var timeBlock = new TextBlock
+            {
+                Text = entry.FormattedTime,
+                FontSize = 9.5,
+                Foreground = tm.TextSecondary,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(timeBlock, 1);
+            headerGrid.Children.Add(timeBlock);
+
+            itemStack.Children.Add(headerGrid);
+
+            // Message text
+            var msgBlock = new TextBlock
+            {
+                Text = entry.Message,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = tm.TextPrimary,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            itemStack.Children.Add(msgBlock);
+
+            // Details block (if present)
+            if (entry.HasDetails)
+            {
+                var detailsBorder = new Border
+                {
+                    Background = tm.HeaderBackground,
+                    BorderBrush = tm.HeaderBorder,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(8, 6, 8, 6),
+                    Margin = new Thickness(0, 6, 0, 0)
+                };
+                detailsBorder.Child = new TextBlock
+                {
+                    Text = entry.Details,
+                    FontSize = 9.5,
+                    Foreground = tm.TextSecondary,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontFamily = new FontFamily("Consolas, Courier New, monospace")
+                };
+                itemStack.Children.Add(detailsBorder);
+            }
+
+            itemBorder.Child = itemStack;
+            PanelErrorLogItems.Children.Add(itemBorder);
+        }
+    }
+
+    #endregion
+
     private void SetupOptionsInputAutoScroll()
     {
         if (TxtMapTilerApiKeyInput != null)
@@ -1588,6 +2287,22 @@ public partial class MainPage
             TxtGeoNamesUsernameInput.GotFocus += (s, e) =>
             {
                 ScrollOptionsCardIntoView(CardOptionsGeoNames);
+            };
+        }
+
+        if (TxtDropboxTokenInput != null)
+        {
+            TxtDropboxTokenInput.GotFocus += (s, e) =>
+            {
+                ScrollOptionsCardIntoView(CardOptionsDropbox);
+            };
+        }
+
+        if (TxtDropboxAppKeyInput != null)
+        {
+            TxtDropboxAppKeyInput.GotFocus += (s, e) =>
+            {
+                ScrollOptionsCardIntoView(CardOptionsDropbox);
             };
         }
     }
@@ -1634,8 +2349,8 @@ public partial class MainPage
 
         FullScreenMapControlView?.UpdatePmTilesLayers();
         FullScreenMapControlView?.SetBaseLayer("pmtiles");
-        LeafletMap?.UpdatePmTilesLayers();
-        LeafletMap?.SetBaseLayer("pmtiles");
+        ViewMap?.UpdatePmTilesLayers();
+        ViewMap?.SetBaseLayer("pmtiles");
         ViewModel.StatusMessage = "Applied offline PMTiles map layer(s).";
     }
 
@@ -1706,6 +2421,8 @@ public partial class MainPage
         StyleOptionsCard(CardOptionsTheme);
         StyleOptionsCard(CardOptionsGeoNames);
         StyleOptionsCard(CardOptionsMapTiler);
+        StyleOptionsCard(CardOptionsDropbox);
+        StyleOptionsCard(CardOptionsErrors);
         StyleOptionsCard(CardOptionsUpdates);
 
         if (TxtOptionsPageTitle != null) TxtOptionsPageTitle.Foreground = tm.TextPrimary;
@@ -1746,6 +2463,143 @@ public partial class MainPage
             BtnSaveMapTilerApiKey.Background = tm.ButtonInactiveBackground;
             BtnSaveMapTilerApiKey.BorderBrush = tm.ButtonInactiveBorder;
             BtnSaveMapTilerApiKey.Foreground = tm.TextPrimary;
+        }
+
+        if (TxtSectionDropbox != null) TxtSectionDropbox.Foreground = tm.TextPrimary;
+        if (TxtDropboxHelp != null) TxtDropboxHelp.Foreground = tm.TextSecondary;
+        if (BorderDropboxStatus != null)
+        {
+            BorderDropboxStatus.Background = tm.ButtonInactiveBackground;
+            BorderDropboxStatus.BorderBrush = tm.ButtonInactiveBorder;
+        }
+        if (TxtDropboxStatusHeader != null)
+        {
+            TxtDropboxStatusHeader.Foreground = DropboxSyncService.IsConfigured ? tm.Accent : tm.TextMuted;
+        }
+        if (TxtDropboxStatusDetail != null) TxtDropboxStatusDetail.Foreground = tm.TextSecondary;
+        if (BtnLoginDropboxOAuth != null)
+        {
+            BtnLoginDropboxOAuth.Background = tm.Accent;
+            BtnLoginDropboxOAuth.BorderBrush = tm.Accent;
+            BtnLoginDropboxOAuth.Foreground = new SolidColorBrush(Colors.White);
+        }
+        if (TxtDropboxAppKeyLabel != null) TxtDropboxAppKeyLabel.Foreground = tm.TextPrimary;
+        if (TxtDropboxAppKeyInput != null)
+        {
+            TxtDropboxAppKeyInput.Background = tm.ButtonInactiveBackground;
+            TxtDropboxAppKeyInput.Foreground = tm.TextPrimary;
+            TxtDropboxAppKeyInput.BorderBrush = tm.ButtonInactiveBorder;
+        }
+        if (BtnToggleDropboxInstructions != null)
+        {
+            BtnToggleDropboxInstructions.Foreground = tm.Accent;
+        }
+        if (PanelDropboxInstructions != null)
+        {
+            PanelDropboxInstructions.Background = tm.ButtonInactiveBackground;
+            PanelDropboxInstructions.BorderBrush = tm.ButtonInactiveBorder;
+        }
+        if (TxtDropboxInstructTitle != null) TxtDropboxInstructTitle.Foreground = tm.TextPrimary;
+        if (TxtDropboxStep1 != null) TxtDropboxStep1.Foreground = tm.TextPrimary;
+        if (TxtDropboxConsoleUrl != null) TxtDropboxConsoleUrl.Foreground = tm.Accent;
+        if (TxtDropboxStep2 != null) TxtDropboxStep2.Foreground = tm.TextPrimary;
+        if (TxtDropboxStep2Detail != null) TxtDropboxStep2Detail.Foreground = tm.TextSecondary;
+        if (TxtDropboxStep3 != null) TxtDropboxStep3.Foreground = tm.TextPrimary;
+        if (TxtDropboxStep3Permissions != null) TxtDropboxStep3Permissions.Foreground = tm.Accent;
+        if (TxtDropboxStep3Note != null) TxtDropboxStep3Note.Foreground = tm.TextSecondary;
+        if (TxtDropboxStep4 != null) TxtDropboxStep4.Foreground = tm.TextPrimary;
+        if (TxtDropboxStep4Detail != null) TxtDropboxStep4Detail.Foreground = tm.TextSecondary;
+        if (TxtDropboxRedirectUriValue != null) TxtDropboxRedirectUriValue.Foreground = tm.Accent;
+        if (TxtDropboxStep5 != null) TxtDropboxStep5.Foreground = tm.TextPrimary;
+
+        if (BtnToggleManualToken != null)
+        {
+            BtnToggleManualToken.Foreground = tm.TextSecondary;
+        }
+        if (TxtDropboxTokenLabel != null) TxtDropboxTokenLabel.Foreground = tm.TextPrimary;
+        if (TxtDropboxTokenHint != null) TxtDropboxTokenHint.Foreground = tm.TextSecondary;
+        if (TxtDropboxTokenInput != null)
+        {
+            TxtDropboxTokenInput.Background = tm.ButtonInactiveBackground;
+            TxtDropboxTokenInput.Foreground = tm.TextPrimary;
+            TxtDropboxTokenInput.BorderBrush = tm.ButtonInactiveBorder;
+        }
+        if (BtnConnectDropbox != null)
+        {
+            BtnConnectDropbox.Background = tm.ButtonInactiveBackground;
+            BtnConnectDropbox.BorderBrush = tm.ButtonInactiveBorder;
+            BtnConnectDropbox.Foreground = tm.TextPrimary;
+        }
+        if (BtnSyncDropboxNow != null)
+        {
+            BtnSyncDropboxNow.Background = tm.ButtonInactiveBackground;
+            BtnSyncDropboxNow.BorderBrush = tm.ButtonInactiveBorder;
+            BtnSyncDropboxNow.Foreground = tm.TextPrimary;
+        }
+        if (BtnDisconnectDropbox != null)
+        {
+            BtnDisconnectDropbox.Background = tm.ButtonInactiveBackground;
+            BtnDisconnectDropbox.BorderBrush = tm.ButtonInactiveBorder;
+            BtnDisconnectDropbox.Foreground = tm.TextPrimary;
+        }
+        if (ChkDropboxSyncTracksWaypoints != null) ChkDropboxSyncTracksWaypoints.Foreground = tm.TextPrimary;
+        if (ChkDropboxSyncPings != null) ChkDropboxSyncPings.Foreground = tm.TextPrimary;
+
+        if (TxtSectionErrors != null) TxtSectionErrors.Foreground = tm.TextPrimary;
+        if (TxtErrorsHelp != null) TxtErrorsHelp.Foreground = tm.TextSecondary;
+        if (TxtErrorLogDetail != null) TxtErrorLogDetail.Foreground = tm.TextSecondary;
+        if (BtnViewErrorLog != null)
+        {
+            BtnViewErrorLog.Background = tm.ButtonInactiveBackground;
+            BtnViewErrorLog.BorderBrush = tm.ButtonInactiveBorder;
+            BtnViewErrorLog.Foreground = tm.TextPrimary;
+        }
+
+        if (ErrorLogModal != null)
+        {
+            ErrorLogModal.Background = cardBg;
+            ErrorLogModal.BorderBrush = cardBorder;
+        }
+        if (ErrorLogHeader != null)
+        {
+            ErrorLogHeader.Background = tm.HeaderBackground;
+            ErrorLogHeader.BorderBrush = tm.HeaderBorder;
+        }
+        if (TxtErrorLogModalTitle != null) TxtErrorLogModalTitle.Foreground = tm.TextPrimary;
+        if (BtnCloseErrorLogHeader != null)
+        {
+            BtnCloseErrorLogHeader.Background = tm.ButtonInactiveBackground;
+            BtnCloseErrorLogHeader.BorderBrush = tm.ButtonInactiveBorder;
+            BtnCloseErrorLogHeader.Foreground = tm.TextPrimary;
+        }
+        if (ErrorLogFooter != null)
+        {
+            ErrorLogFooter.Background = tm.HeaderBackground;
+            ErrorLogFooter.BorderBrush = tm.HeaderBorder;
+        }
+        if (BtnCopyErrorLog != null)
+        {
+            BtnCopyErrorLog.Background = tm.ButtonInactiveBackground;
+            BtnCopyErrorLog.BorderBrush = tm.ButtonInactiveBorder;
+            BtnCopyErrorLog.Foreground = tm.TextPrimary;
+        }
+        if (BtnClearErrorLog != null)
+        {
+            BtnClearErrorLog.Background = tm.ButtonInactiveBackground;
+            BtnClearErrorLog.BorderBrush = tm.ButtonInactiveBorder;
+            BtnClearErrorLog.Foreground = tm.TextSecondary;
+        }
+        if (BtnCloseErrorLogFooter != null)
+        {
+            BtnCloseErrorLogFooter.Background = tm.Accent;
+            BtnCloseErrorLogFooter.BorderBrush = tm.Accent;
+            BtnCloseErrorLogFooter.Foreground = new SolidColorBrush(Colors.White);
+        }
+
+        UpdateErrorLogDisplay();
+        if (ErrorLogModal?.Visibility == Visibility.Visible)
+        {
+            PopulateErrorLogModalItems();
         }
 
         if (TxtSectionUpdates != null) TxtSectionUpdates.Foreground = tm.TextPrimary;

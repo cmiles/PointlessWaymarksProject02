@@ -412,8 +412,8 @@ public class MainViewModel : INotifyPropertyChanged
     {
         _locationPresetName = "Custom Location";
         OnPropertyChanged(nameof(LocationPresetName));
-        _latitude = Math.Clamp(lat, 24.0, 50.5);
-        _longitude = Math.Clamp(lon, -126.0, -66.0);
+        _latitude = Math.Clamp(lat, -90.0, 90.0);
+        _longitude = Math.Clamp(lon, -180.0, 180.0);
         OnPropertyChanged(nameof(Latitude));
         OnPropertyChanged(nameof(Longitude));
         OnPropertyChanged(nameof(CoordinatesDisplay));
@@ -426,8 +426,8 @@ public class MainViewModel : INotifyPropertyChanged
         _locationPresetName = locationName;
         OnPropertyChanged(nameof(LocationPresetName));
 
-        _latitude = Math.Clamp(lat, 24.0, 50.5);
-        _longitude = Math.Clamp(lon, -126.0, -66.0);
+        _latitude = Math.Clamp(lat, -90.0, 90.0);
+        _longitude = Math.Clamp(lon, -180.0, 180.0);
         OnPropertyChanged(nameof(Latitude));
         OnPropertyChanged(nameof(Longitude));
         OnPropertyChanged(nameof(CoordinatesDisplay));
@@ -1289,7 +1289,7 @@ public class MainViewModel : INotifyPropertyChanged
             var downloadedPath = await AppUpdateService.DownloadAndExecuteInstallerAsync(
                 AvailableRelease,
                 progress,
-                status => DownloadOperationStatus = status
+                status => RunOnUIThread(() => DownloadOperationStatus = status)
             );
 
             if (AppUpdateService.IsAndroidPlatform)
@@ -1308,6 +1308,7 @@ public class MainViewModel : INotifyPropertyChanged
             IsDownloadingUpdate = false;
             IsUpdateFailed = true;
             UpdateErrorMessage = ex.Message;
+            UpdateActionButtonText = "Retry Download";
             System.Diagnostics.Debug.WriteLine($"[Update] Error during update installation: {ex.Message}");
         }
     }

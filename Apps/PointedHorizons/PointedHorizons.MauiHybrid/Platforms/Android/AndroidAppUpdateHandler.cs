@@ -1,8 +1,6 @@
 #nullable enable
 using System;
 using System.IO;
-using System.Net.Http;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Android.Content;
@@ -14,8 +12,6 @@ namespace PointedHorizons.MauiHybrid;
 
 public static class AndroidAppUpdateHandler
 {
-    private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(60) };
-
     public static void Initialize()
     {
         AppUpdateService.AndroidDownloader = DownloadAndSaveApkAsync;
@@ -48,56 +44,17 @@ public static class AndroidAppUpdateHandler
 
         var appContext = Android.App.Application.Context;
 
-        // 1. Download to temporary cache file first to verify SHA-1 and ensure progress tracking
+        // 1. Download with multi-connection parallel acceleration and resumable retries to cache directory
         var cacheDir = appContext.CacheDir?.AbsolutePath ?? Path.GetTempPath();
-        var tempFilePath = Path.Combine(cacheDir, $"update_{Guid.NewGuid():N}_{fileName}");
+        var tempFilePath = Path.Combine(cacheDir, $"update_{fileName}");
 
-        statusCallback?.Invoke("Connecting to update server...");
-
-        using (var response = await _httpClient.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-        {
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-            statusCallback?.Invoke(totalBytes > 0
-                ? $"Downloading APK ({totalBytes / (1024.0 * 1024.0):F1} MB)..."
-                : "Downloading APK...");
-
-            await using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
-            {
-                var buffer = new byte[81920];
-                long totalRead = 0;
-                int bytesRead;
-
-                while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
-                {
-                    await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
-                    totalRead += bytesRead;
-
-                    var percent = totalBytes > 0 ? ((double)totalRead / totalBytes * 100.0) : 0.0;
-                    progress?.Report((totalRead, totalBytes, percent));
-                }
-
-                // Checksum validation
-                if (!string.IsNullOrWhiteSpace(release.InstallerFileSha1))
-                {
-                    statusCallback?.Invoke("Verifying APK integrity (SHA-1)...");
-                    fileStream.Position = 0;
-                    using var sha1 = SHA1.Create();
-                    var hash = sha1.ComputeHash(fileStream);
-                    var calculatedHex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
-                    var expectedHex = release.InstallerFileSha1.Replace("-", "").Trim().ToUpperInvariant();
-
-                    if (!string.Equals(calculatedHex, expectedHex, StringComparison.OrdinalIgnoreCase))
-                    {
-                        try { File.Delete(tempFilePath); } catch { }
-                        throw new InvalidOperationException(
-                            $"Package checksum verification failed.\nExpected: {expectedHex}\nComputed: {calculatedHex}");
-                    }
-                }
-            }
-        }
+        await ResilientDownloader.DownloadFileAsync(
+            release.InstallerUrl,
+            tempFilePath,
+            release.InstallerFileSha1,
+            progress,
+            statusCallback,
+            cancellationToken);
 
         string? publicDownloadResult = null;
         Android.Net.Uri? mediaStoreUri = null;
@@ -137,12 +94,12 @@ public static class AndroidAppUpdateHandler
                     mediaStoreUri = resolver.Insert(MediaStore.Downloads.ExternalContentUri!, values);
                     if (mediaStoreUri != null)
                     {
-                        await using (var src = File.OpenRead(tempFilePath))
+                        await using (var src = new FileStream(tempFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 262144, useAsync: true))
                         await using (var dest = resolver.OpenOutputStream(mediaStoreUri))
                         {
                             if (dest != null)
                             {
-                                await src.CopyToAsync(dest, 81920, cancellationToken);
+                                await src.CopyToAsync(dest, 262144, cancellationToken);
                                 await dest.FlushAsync(cancellationToken);
                             }
                         }
@@ -246,12 +203,6 @@ public static class AndroidAppUpdateHandler
             statusCallback?.Invoke($"APK saved to: {finalPath}");
         }
 
-        // Clean up temporary download file if different from finalPath
-        if (!string.Equals(tempFilePath, finalPath, StringComparison.OrdinalIgnoreCase))
-        {
-            try { File.Delete(tempFilePath); } catch { }
-        }
-
         // 5. Attempt to launch package installer intent
         try
         {
@@ -286,3 +237,4 @@ public static class AndroidAppUpdateHandler
         return finalPath;
     }
 }
+

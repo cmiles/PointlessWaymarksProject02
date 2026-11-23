@@ -89,7 +89,22 @@
 
                     <Border x:Name="Divider2" Height="1" Margin="0,0,0,10" />
 
-                    <!-- SECTION 2: Layered PMTiles Management -->
+                    <!-- SECTION 2: Style File Selection -->
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TxtSectionStyle" Text="MAP STYLE FILE (Optional)" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TxtStyleFoundCount" Grid.Column="1" Text="" FontSize="10" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock x:Name="TxtStyleInstructions" Text="Select a MapLibre JSON style file located in the PMTiles folder to apply custom layer rendering, colors, and styling." FontSize="10" Margin="0,0,0,6" TextWrapping="Wrap" />
+
+                    <ComboBox x:Name="CmbStyleFile" Margin="0,2,0,12" Height="28" VerticalAlignment="Center" FontSize="11" />
+
+                    <Border x:Name="Divider3" Height="1" Margin="0,0,0,10" />
+
+                    <!-- SECTION 3: Layered PMTiles Management -->
                     <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -109,21 +124,6 @@
 
                     <!-- Layers Container List -->
                     <StackPanel x:Name="LayersListPanel" Orientation="Vertical" Margin="0,0,0,12" />
-
-                    <Border x:Name="Divider3" Height="1" Margin="0,0,0,10" />
-
-                    <!-- SECTION 3: Style File Selection -->
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="TxtSectionStyle" Text="MAP STYLE FILE (Optional)" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
-                        <TextBlock x:Name="TxtStyleFoundCount" Grid.Column="1" Text="" FontSize="10" VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock x:Name="TxtStyleInstructions" Text="Select a MapLibre JSON style file located in the PMTiles folder to apply custom layer rendering, colors, and styling." FontSize="10" Margin="0,0,0,6" TextWrapping="Wrap" />
-
-                    <ComboBox x:Name="CmbStyleFile" Margin="0,2,0,12" Height="28" VerticalAlignment="Center" FontSize="11" />
 
                     <Border x:Name="Divider4" Height="1" Margin="0,0,0,10" />
 

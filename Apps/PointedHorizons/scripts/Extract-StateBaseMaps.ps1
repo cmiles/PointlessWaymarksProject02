@@ -1,63 +1,103 @@
 <#
 .SYNOPSIS
-    Extracts offline vector PMTiles basemaps for any contiguous US State or all states using Protomaps and Docker.
+    Generates offline vector PMTiles basemaps and generates contours, hillshade, and 3D terrain-RGB for any contiguous US State or all states.
 
 .DESCRIPTION
-    Automates extracting state-level PMTiles vector basemaps from daily planet builds (https://build.protomaps.com).
-    Uses HTTP range requests through protomaps/go-pmtiles inside Docker so only the data within each state's
-    bounding box is downloaded.
+    Generates state-level PMTiles vector basemaps with two available modes:
+
+    1. Mode "Build" (Default & Recommended):
+       Builds state-level PMTiles vector basemaps directly from Geofabrik OpenStreetMap (.osm.pbf) extracts
+       using a custom Protomaps Planetiler pipeline in Docker (image: protomaps-basemap-outdoor).
+       Outdoor hiking, running, and mountain biking features (trails, paths, cycleways, tracks/dirt roads,
+       trailheads, campsites, toilets, drinking water, peaks, shelters, picnic sites) are rendered starting
+       at minzoom 8 so topo_style.json has complete control over their styling and visibility at wider zoom
+       levels. Urban residential sidewalks are included starting at minzoom 11.
+       Source .osm.pbf extracts and auxiliary data (Natural Earth, water polygons, daylight landcover,
+       Wikidata QRank) are cached in OsmDir (defaults to M:\PointlessWaymarksPublications\osm\sources)
+       for fast repeated builds.
+
+    2. Mode "Extract":
+       Extracts state-level PMTiles vector basemaps from daily planet builds (https://build.protomaps.com)
+       using HTTP range requests through protomaps/go-pmtiles inside Docker.
+       Note: Upstream planet builds omit trails below zoom 13 and campgrounds/amenities below zoom 14.
+
+    Unless -BaseMapOnly is specified, both modes automatically trigger ContoursAndShading.ps1 to generate:
+      1. [state]_contours.pmtiles    (40-ft / 12.192m vector contour lines)
+      2. [state]_hillshade.pmtiles   (Web Mercator raster hillshade)
+      3. [state]_terrain_rgb.pmtiles (Mapbox Terrain-RGB encoded elevation for 3D terrain)
+
+    Ensures all generated files are saved into OutputDir (defaults to M:\PointlessWaymarksPublications\pmtiles)
+    and any files in the executing directory are automatically moved and cleaned up.
 
 .PARAMETER States
     One or more state names or 2-letter postal codes (e.g. -States "Arizona", -States "AZ","UT","CO","NM").
     Use -States "All" to process all 48 contiguous US states + DC.
 
+.PARAMETER Mode
+    Operation mode: "Build" (default) or "Extract".
+    - "Build" downloads Geofabrik .osm.pbf extracts and compiles custom PMTiles with trails, dirt roads,
+      trailheads, campgrounds, toilets, drinking water, and peaks at minzoom 8, and sidewalks at minzoom 11.
+    - "Extract" clips directly from daily planet builds on build.protomaps.com via HTTP range requests.
+
 .PARAMETER OutputDir
-    Directory where .pmtiles files will be saved. Defaults to the current directory ($PWD).
+    Directory where .pmtiles files will be saved. Defaults to "M:\PointlessWaymarksPublications\pmtiles".
+
+.PARAMETER OsmDir
+    Directory for caching OpenStreetMap .osm.pbf files and auxiliary data (Natural Earth, water polygons,
+    landcover, QRank). Defaults to "M:\PointlessWaymarksPublications\osm".
+
+.PARAMETER DemDir
+    Source directory containing .hgt DEM files for ContoursAndShading.ps1. Defaults to "M:\PointlessWaymarksPublications\dem".
+
+.PARAMETER BaseMapOnly
+    When specified, builds or extracts only the vector basemap and skips contour, hillshade, and 3D terrain-RGB generation.
 
 .PARAMETER Date
-    Protomaps build date in yyyyMMdd format. Defaults to today, automatically falling back to yesterday
-    if today's build is not yet published.
+    (Extract mode only) Protomaps build date in yyyyMMdd format. Defaults to today, automatically falling back
+    to yesterday if today's build is not yet published.
 
 .PARAMETER SourceUrl
-    Optional custom PMTiles source URL. Overrides the -Date parameter.
+    (Extract mode only) Optional custom PMTiles source URL. Overrides the -Date parameter.
 
 .PARAMETER MaxZoom
     Optional maximum zoom level limit (e.g. 14 or 15). By default extracts all available zooms.
 
 .PARAMETER Threads
-    Number of parallel download threads. Default is 4.
+    Number of parallel download threads (used in Extract mode). Default is 4.
 
 .PARAMETER Overwrite
-    Force re-downloading and overwriting existing .pmtiles files. Otherwise, existing files are skipped.
+    Force re-building / re-downloading and overwriting existing .pmtiles files. Otherwise, existing files are skipped.
 
 .PARAMETER DryRun
-    Queries the remote archive and calculates tile count / transfer size without downloading.
+    Queries / verifies targets without downloading or building.
 
 .PARAMETER Combined
-    When specifying multiple states, extracts a single combined bounding-box PMTiles archive rather than separate files.
+    (Extract mode only) When specifying multiple states, extracts a single combined bounding-box PMTiles archive
+    rather than separate files.
 
 .PARAMETER List
     Prints all supported states, postal codes, and bounding boxes, then exits.
 
 .EXAMPLE
     .\Extract-StateBaseMaps.ps1 -States "Arizona"
-    Extracts arizona_basemap.pmtiles into the current directory.
+    Builds arizona_basemap.pmtiles (with trails & dirt roads visible at zoom 8+) and generates contours,
+    hillshade, and terrain-rgb in M:\PointlessWaymarksPublications\pmtiles.
 
 .EXAMPLE
     .\Extract-StateBaseMaps.ps1 -States "AZ", "UT", "CO", "NM"
-    Extracts each of the Four Corners states as individual files.
+    Builds outdoor vector basemaps, contours, hillshade, and terrain-rgb for each of the Four Corners states.
 
 .EXAMPLE
-    .\Extract-StateBaseMaps.ps1 -States "AZ", "UT" -Combined
-    Extracts a single combined PMTiles file (az_ut_basemap.pmtiles) covering the union of Arizona and Utah.
+    .\Extract-StateBaseMaps.ps1 -States "UT", "NM", "NV" -BaseMapOnly
+    Builds only the vector basemaps for Utah, New Mexico, and Nevada, skipping contours and hillshades.
 
 .EXAMPLE
-    .\Extract-StateBaseMaps.ps1 -States "All" -OutputDir "M:\PointlessWaymarksPublications\pmtiles"
-    Extracts all 48 contiguous US states + DC into the specified directory.
+    .\Extract-StateBaseMaps.ps1 -States "Arizona" -Mode Extract
+    Extracts arizona_basemap.pmtiles directly from upstream build.protomaps.com daily build via range requests.
 
 .EXAMPLE
     .\Extract-StateBaseMaps.ps1 -States "Washington" -DryRun
-    Shows estimated tile count and download size without downloading.
+    Shows planned actions and parameters without downloading or building.
 #>
 
 [CmdletBinding()]
@@ -66,7 +106,17 @@ param(
     [string[]]$States,
 
     [Parameter(Mandatory = $false)]
-    [string]$OutputDir = $PWD,
+    [ValidateSet("Build", "Extract")]
+    [string]$Mode = "Build",
+
+    [Parameter(Mandatory = $false)]
+    [string]$OutputDir = "M:\PointlessWaymarksPublications\pmtiles",
+
+    [Parameter(Mandatory = $false)]
+    [string]$OsmDir = "M:\PointlessWaymarksPublications\osm",
+
+    [Parameter(Mandatory = $false)]
+    [string]$DemDir = "M:\PointlessWaymarksPublications\dem",
 
     [Parameter(Mandatory = $false)]
     [string]$Date,
@@ -88,6 +138,9 @@ param(
 
     [Parameter(Mandatory = $false)]
     [switch]$Combined,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$BaseMapOnly,
 
     [Parameter(Mandatory = $false)]
     [switch]$List
@@ -186,16 +239,87 @@ catch {
     return
 }
 
+# In Build mode, ensure custom protomaps-basemap-outdoor Docker image exists
+if ($Mode -eq "Build" -and -not $DryRun) {
+    $imageExists = & docker images -q protomaps-basemap-outdoor 2>$null
+    if (-not $imageExists) {
+        $dockerfileDir = Join-Path $PSScriptRoot "planetiler-basemap"
+        if (Test-Path (Join-Path $dockerfileDir "Dockerfile")) {
+            Write-Host "Docker image 'protomaps-basemap-outdoor' not found." -ForegroundColor Yellow
+            Write-Host "Building Docker image from $dockerfileDir..." -ForegroundColor Cyan
+            & docker build -t protomaps-basemap-outdoor "$dockerfileDir"
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "Error: Failed to build protomaps-basemap-outdoor Docker image." -ForegroundColor Red
+                return
+            }
+            Write-Host "Successfully built protomaps-basemap-outdoor Docker image.`n" -ForegroundColor Green
+        }
+        else {
+            Write-Host "Error: Docker image 'protomaps-basemap-outdoor' is required for Build mode, but Dockerfile not found at '$dockerfileDir'." -ForegroundColor Red
+            return
+        }
+    }
+}
+
 # -----------------------------------------------------------------------------
-# 3. Resolve Output Directory
+# 3. Resolve Directories
 # -----------------------------------------------------------------------------
 if (-not (Test-Path $OutputDir)) {
-    New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+    try {
+        New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+    }
+    catch {
+        Write-Host "Warning: Could not create output directory '$OutputDir'. Falling back to current directory ($PWD)." -ForegroundColor Yellow
+        $OutputDir = $PWD
+    }
 }
 $absOutputDir = (Resolve-Path $OutputDir).Path
 
+if (-not (Test-Path $OsmDir)) {
+    try {
+        New-Item -ItemType Directory -Path $OsmDir -Force | Out-Null
+    }
+    catch {
+        Write-Host "Warning: Could not create OSM directory '$OsmDir'. Falling back to output directory ($absOutputDir)." -ForegroundColor Yellow
+        $OsmDir = $absOutputDir
+    }
+}
+$absOsmDir = (Resolve-Path $OsmDir).Path
+$osmSourcesDir = Join-Path $absOsmDir "sources"
+if (-not (Test-Path $osmSourcesDir)) {
+    New-Item -ItemType Directory -Path $osmSourcesDir -Force | Out-Null
+}
+
+# Safety function: Ensures all target .pmtiles in executing directory are moved to output directory
+function Move-HostBasemapFilesToOutputDir {
+    param(
+        [string]$TargetDir,
+        [string[]]$TargetFileNames
+    )
+    if (-not (Test-Path $TargetDir) -or -not $TargetFileNames) { return }
+    $targetResolved = (Resolve-Path $TargetDir).Path
+
+    $searchDirs = @($PWD.Path)
+    if ($PSScriptRoot -and (Test-Path $PSScriptRoot)) {
+        $searchDirs += (Resolve-Path $PSScriptRoot).Path
+    }
+    $searchDirs = $searchDirs | Select-Object -Unique
+
+    foreach ($sDir in $searchDirs) {
+        if ($sDir -eq $targetResolved) { continue }
+        foreach ($name in $TargetFileNames) {
+            $sourceFile = Join-Path $sDir $name
+            if (Test-Path $sourceFile) {
+                $destFile = Join-Path $targetResolved $name
+                Write-Host "  -> Moving $name from executing directory ($sDir) to output directory: $destFile" -ForegroundColor Cyan
+                Move-Item -Path $sourceFile -Destination $destFile -Force
+            }
+        }
+    }
+}
+
 # -----------------------------------------------------------------------------
-# 4. Resolve Protomaps Source Build URL
+# 4. Resolve Protomaps Source Build URL (Extract Mode Only)
 # -----------------------------------------------------------------------------
 function Resolve-ProtomapsSourceUrl {
     param([string]$explicitUrl, [string]$explicitDate)
@@ -226,8 +350,15 @@ function Resolve-ProtomapsSourceUrl {
     }
 }
 
-$resolvedSourceUrl = Resolve-ProtomapsSourceUrl -explicitUrl $SourceUrl -explicitDate $Date
-Write-Host "Source Build URL: $resolvedSourceUrl" -ForegroundColor Cyan
+if ($Mode -eq "Extract") {
+    $resolvedSourceUrl = Resolve-ProtomapsSourceUrl -explicitUrl $SourceUrl -explicitDate $Date
+    Write-Host "Mode            : Extract (from daily global planet build)" -ForegroundColor Cyan
+    Write-Host "Source Build URL: $resolvedSourceUrl" -ForegroundColor Cyan
+}
+else {
+    Write-Host "Mode            : Build (direct from Geofabrik OpenStreetMap extracts with outdoor minzoom 8)" -ForegroundColor Cyan
+    Write-Host "OSM Sources Dir : $osmSourcesDir" -ForegroundColor Cyan
+}
 Write-Host "Output Directory: $absOutputDir" -ForegroundColor Cyan
 
 # -----------------------------------------------------------------------------
@@ -313,12 +444,12 @@ else {
 }
 
 if ($selectedEntries.Count -eq 0) {
-    Write-Host "Error: No valid states selected for extraction." -ForegroundColor Red
+    Write-Host "Error: No valid states selected for processing." -ForegroundColor Red
     return
 }
 
 # -----------------------------------------------------------------------------
-# 6. Extraction Execution
+# 6. Extraction & Build Execution
 # -----------------------------------------------------------------------------
 
 # Helper function to sanitize name into snake_case filename
@@ -326,113 +457,207 @@ function Get-SnakeCaseName ([string]$str) {
     return ($str.ToLowerInvariant() -replace '[^a-z0-9]+', '_').Trim('_')
 }
 
+$targetBasemapNames = [System.Collections.Generic.List[string]]::new()
+if ($Combined -and $selectedEntries.Count -gt 1 -and $Mode -eq "Extract") {
+    $nameParts = @()
+    foreach ($item in $selectedEntries) {
+        $nameParts += $item.Code.ToLowerInvariant()
+    }
+    $targetBasemapNames.Add((($nameParts -join "_") + "_basemap.pmtiles"))
+}
+else {
+    foreach ($item in $selectedEntries) {
+        $targetBasemapNames.Add(((Get-SnakeCaseName $item.Name) + "_basemap.pmtiles"))
+    }
+}
+
+# Safeguard 1: Move any previously created basemap files from the executing directory to the output directory
+Move-HostBasemapFilesToOutputDir -TargetDir $absOutputDir -TargetFileNames $targetBasemapNames
+
 $results = [System.Collections.Generic.List[PSCustomObject]]::new()
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
-if ($Combined -and $selectedEntries.Count -gt 1) {
-    # Combine bounding boxes into a single envelope
-    $minLons = @(); $minLats = @(); $maxLons = @(); $maxLats = @()
-    $nameParts = @()
-    foreach ($item in $selectedEntries) {
-        $pts = $item.BBox.Split(',') | ForEach-Object { [double]$_ }
-        $minLons += $pts[0]; $minLats += $pts[1]; $maxLons += $pts[2]; $maxLats += $pts[3]
-        $nameParts += $item.Code.ToLowerInvariant()
-    }
-
-    $combinedBbox = "{0},{1},{2},{3}" -f `
-        (($minLons | Measure-Object -Minimum).Minimum), `
-        (($minLats | Measure-Object -Minimum).Minimum), `
-        (($maxLons | Measure-Object -Maximum).Maximum), `
-        (($maxLats | Measure-Object -Maximum).Maximum)
-
-    $combinedName = ($nameParts -join "_") + "_basemap.pmtiles"
-    $destFile = Join-Path $absOutputDir $combinedName
-
-    Write-Host "`n=== Extracting Combined Region: $($selectedEntries.Name -join ', ') ===" -ForegroundColor Cyan
-    Write-Host "Bounding Box: $combinedBbox"
-    Write-Host "Target File : $combinedName"
-
-    $dockerArgs = @(
-        "run", "--rm",
-        "-v", "${absOutputDir}:/data",
-        "protomaps/go-pmtiles", "extract",
-        $resolvedSourceUrl,
-        "/data/$combinedName",
-        "--bbox=$combinedBbox",
-        "--download-threads=$Threads"
-    )
-    if ($MaxZoom -gt 0) { $dockerArgs += "--maxzoom=$MaxZoom" }
-    if ($DryRun) { $dockerArgs += "--dry-run" }
-
-    if ((Test-Path $destFile) -and -not $Overwrite -and -not $DryRun) {
-        Write-Host "Skipping: $combinedName already exists (use -Overwrite to replace)." -ForegroundColor Yellow
-        $results.Add([PSCustomObject]@{ Target = $combinedName; Status = "Skipped (Exists)"; SizeMB = [math]::Round((Get-Item $destFile).Length / 1MB, 1) })
-    }
-    else {
-        & docker @dockerArgs
-        if ($LASTEXITCODE -eq 0) {
-            $size = if (Test-Path $destFile) { [math]::Round((Get-Item $destFile).Length / 1MB, 1) } else { 0 }
-            $results.Add([PSCustomObject]@{ Target = $combinedName; Status = "Success"; SizeMB = $size })
+try {
+    if ($Combined -and $selectedEntries.Count -gt 1) {
+        if ($Mode -eq "Build") {
+            Write-Host "`nNotice: -Combined across multiple states is designed for -Mode Extract against the global planet archive." -ForegroundColor Yellow
+            Write-Host "        In Build mode, building individual state vector maps with full outdoor zoom level 8...`n" -ForegroundColor Yellow
         }
         else {
-            $results.Add([PSCustomObject]@{ Target = $combinedName; Status = "Failed"; SizeMB = 0 })
+            # Mode = "Extract" with Combined bounding box
+            $minLons = @(); $minLats = @(); $maxLons = @(); $maxLats = @()
+            $nameParts = @()
+            foreach ($item in $selectedEntries) {
+                $pts = $item.BBox.Split(',') | ForEach-Object { [double]$_ }
+                $minLons += $pts[0]; $minLats += $pts[1]; $maxLons += $pts[2]; $maxLats += $pts[3]
+                $nameParts += $item.Code.ToLowerInvariant()
+            }
+
+            $combinedBbox = "{0},{1},{2},{3}" -f `
+                (($minLons | Measure-Object -Minimum).Minimum), `
+                (($minLats | Measure-Object -Minimum).Minimum), `
+                (($maxLons | Measure-Object -Maximum).Maximum), `
+                (($maxLats | Measure-Object -Maximum).Maximum)
+
+            $combinedName = ($nameParts -join "_") + "_basemap.pmtiles"
+            $destFile = Join-Path $absOutputDir $combinedName
+
+            Write-Host "`n=== Extracting Combined Region: $($selectedEntries.Name -join ', ') ===" -ForegroundColor Cyan
+            Write-Host "Bounding Box: $combinedBbox"
+            Write-Host "Target File : $combinedName"
+
+            $dockerArgs = @(
+                "run", "--rm",
+                "-v", "${absOutputDir}:/data",
+                "protomaps/go-pmtiles", "extract",
+                $resolvedSourceUrl,
+                "/data/$combinedName",
+                "--bbox=$combinedBbox",
+                "--download-threads=$Threads"
+            )
+            if ($MaxZoom -gt 0) { $dockerArgs += "--maxzoom=$MaxZoom" }
+            if ($DryRun) { $dockerArgs += "--dry-run" }
+
+            if ((Test-Path $destFile) -and -not $Overwrite -and -not $DryRun) {
+                Write-Host "Skipping: $combinedName already exists (use -Overwrite to replace)." -ForegroundColor Yellow
+                $results.Add([PSCustomObject]@{ Target = $combinedName; Status = "Skipped (Exists)"; SizeMB = [math]::Round((Get-Item $destFile).Length / 1MB, 1) })
+            }
+            else {
+                & docker @dockerArgs
+                if ($LASTEXITCODE -eq 0) {
+                    $size = if (Test-Path $destFile) { [math]::Round((Get-Item $destFile).Length / 1MB, 1) } else { 0 }
+                    $results.Add([PSCustomObject]@{ Target = $combinedName; Status = "Success"; SizeMB = $size })
+                }
+                else {
+                    $results.Add([PSCustomObject]@{ Target = $combinedName; Status = "Failed"; SizeMB = 0 })
+                }
+            }
+        }
+    }
+
+    # Process states individually (all states in Build mode, or non-combined in Extract mode)
+    if (-not ($Combined -and $selectedEntries.Count -gt 1 -and $Mode -eq "Extract")) {
+        $totalCount = $selectedEntries.Count
+        $idx = 0
+
+        foreach ($item in $selectedEntries) {
+            $idx++
+            $snakeName = (Get-SnakeCaseName $item.Name) + "_basemap.pmtiles"
+            $destFile = Join-Path $absOutputDir $snakeName
+
+            Write-Host "`n[$idx/$totalCount] Processing $($item.Name) ($($item.Code))..." -ForegroundColor Cyan
+            Write-Host "  Bounding Box: $($item.BBox)" -ForegroundColor DarkGray
+            Write-Host "  Target File : $snakeName" -ForegroundColor DarkGray
+
+            if ((Test-Path $destFile) -and -not $Overwrite -and -not $DryRun) {
+                $existingMB = [math]::Round((Get-Item $destFile).Length / 1MB, 1)
+                Write-Host "  -> Skipping: Already exists ($existingMB MB). Pass -Overwrite to re-build." -ForegroundColor Yellow
+                $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Skipped (Exists)"; SizeMB = $existingMB })
+                continue
+            }
+
+            if ($Mode -eq "Build") {
+                $slug = $item.Name.ToLowerInvariant().Replace(' ', '-')
+                $pbfFile = Join-Path $osmSourcesDir "$slug.osm.pbf"
+                $pbfUrl = "https://download.geofabrik.de/north-america/us/$slug/$slug-latest.osm.pbf"
+                $fallbackUrl = "https://download.geofabrik.de/north-america/us/$slug-latest.osm.pbf"
+
+                if ($DryRun) {
+                    Write-Host "  [DryRun] Would verify/download OSM extract: $pbfUrl -> $pbfFile" -ForegroundColor DarkGray
+                    Write-Host "  [DryRun] Would run protomaps-basemap-outdoor container to build $destFile" -ForegroundColor DarkGray
+                    $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Dry-Run OK"; SizeMB = "-" })
+                    continue
+                }
+
+                # Download PBF if missing or -Overwrite
+                if (-not (Test-Path $pbfFile) -or $Overwrite) {
+                    Write-Host "  -> Downloading OpenStreetMap extract for $($item.Name) ($slug)..." -ForegroundColor Cyan
+                    Write-Host "     URL: $pbfUrl" -ForegroundColor DarkGray
+                    & curl.exe -L --fail --retry 3 --retry-delay 2 -C - -o "$pbfFile" "$pbfUrl"
+                    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pbfFile) -or (Get-Item $pbfFile).Length -lt 1000) {
+                        Write-Host "     Retrying with fallback URL: $fallbackUrl" -ForegroundColor Yellow
+                        & curl.exe -L --fail --retry 3 --retry-delay 2 -C - -o "$pbfFile" "$fallbackUrl"
+                    }
+                    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pbfFile) -or (Get-Item $pbfFile).Length -lt 1000) {
+                        Write-Host "  -> Error: Failed to download OSM extract for $($item.Name)." -ForegroundColor Red
+                        $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Failed (OSM Download)"; SizeMB = 0 })
+                        continue
+                    }
+                    $pbfMB = [math]::Round((Get-Item $pbfFile).Length / 1MB, 1)
+                    Write-Host "  -> OSM extract downloaded ($pbfMB MB)." -ForegroundColor Green
+                }
+                else {
+                    $pbfMB = [math]::Round((Get-Item $pbfFile).Length / 1MB, 1)
+                    Write-Host "  -> Using existing OSM extract ($pbfMB MB): $pbfFile" -ForegroundColor DarkGray
+                }
+
+                Write-Host "  -> Building PMTiles basemap with Planetiler (outdoor minzoom 8, sidewalks minzoom 11)..." -ForegroundColor Cyan
+                $dockerArgs = @(
+                    "run", "--rm",
+                    "-v", "${absOsmDir}:/tiles/data",
+                    "-v", "${absOutputDir}:/out",
+                    "protomaps-basemap-outdoor",
+                    "--area=$slug",
+                    "--output=/out/$snakeName",
+                    "--bounds=$($item.BBox)",
+                    "--download",
+                    "--force"
+                )
+                if ($MaxZoom -gt 0) { $dockerArgs += "--maxzoom=$MaxZoom" }
+
+                & docker @dockerArgs
+
+                if ($LASTEXITCODE -eq 0 -and (Test-Path $destFile)) {
+                    $mb = [math]::Round((Get-Item $destFile).Length / 1MB, 1)
+                    Write-Host "  -> Successfully built $snakeName ($mb MB)." -ForegroundColor Green
+                    $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Created"; SizeMB = $mb })
+                }
+                else {
+                    Write-Host "  -> Error: Planetiler build failed for $($item.Name)." -ForegroundColor Red
+                    $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Failed"; SizeMB = 0 })
+                }
+            }
+            else {
+                # Mode -eq "Extract" (original go-pmtiles extract flow)
+                $dockerArgs = @(
+                    "run", "--rm",
+                    "-v", "${absOutputDir}:/data",
+                    "protomaps/go-pmtiles", "extract",
+                    $resolvedSourceUrl,
+                    "/data/$snakeName",
+                    "--bbox=$($item.BBox)",
+                    "--download-threads=$Threads"
+                )
+                if ($MaxZoom -gt 0) { $dockerArgs += "--maxzoom=$MaxZoom" }
+                if ($DryRun) { $dockerArgs += "--dry-run" }
+
+                & docker @dockerArgs
+
+                if ($LASTEXITCODE -eq 0) {
+                    if ($DryRun) {
+                        Write-Host "  -> Dry-run completed." -ForegroundColor Green
+                        $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Dry-Run OK"; SizeMB = "-" })
+                    }
+                    elseif (Test-Path $destFile) {
+                        $mb = [math]::Round((Get-Item $destFile).Length / 1MB, 1)
+                        Write-Host "  -> Successfully extracted ($mb MB)." -ForegroundColor Green
+                        $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Created"; SizeMB = $mb })
+                    }
+                    else {
+                        $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Success"; SizeMB = "-" })
+                    }
+                }
+                else {
+                    Write-Host "  -> Error: Docker extraction failed for $($item.Name)." -ForegroundColor Red
+                    $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Failed"; SizeMB = 0 })
+                }
+            }
         }
     }
 }
-else {
-    # Extract each state individually
-    $totalCount = $selectedEntries.Count
-    $idx = 0
-
-    foreach ($item in $selectedEntries) {
-        $idx++
-        $snakeName = (Get-SnakeCaseName $item.Name) + "_basemap.pmtiles"
-        $destFile = Join-Path $absOutputDir $snakeName
-
-        Write-Host "`n[$idx/$totalCount] Extracting $($item.Name) ($($item.Code))..." -ForegroundColor Cyan
-        Write-Host "  Bounding Box: $($item.BBox)" -ForegroundColor DarkGray
-        Write-Host "  Target File : $snakeName" -ForegroundColor DarkGray
-
-        if ((Test-Path $destFile) -and -not $Overwrite -and -not $DryRun) {
-            $existingMB = [math]::Round((Get-Item $destFile).Length / 1MB, 1)
-            Write-Host "  -> Skipping: Already exists ($existingMB MB). Pass -Overwrite to re-download." -ForegroundColor Yellow
-            $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Skipped (Exists)"; SizeMB = $existingMB })
-            continue
-        }
-
-        $dockerArgs = @(
-            "run", "--rm",
-            "-v", "${absOutputDir}:/data",
-            "protomaps/go-pmtiles", "extract",
-            $resolvedSourceUrl,
-            "/data/$snakeName",
-            "--bbox=$($item.BBox)",
-            "--download-threads=$Threads"
-        )
-        if ($MaxZoom -gt 0) { $dockerArgs += "--maxzoom=$MaxZoom" }
-        if ($DryRun) { $dockerArgs += "--dry-run" }
-
-        & docker @dockerArgs
-
-        if ($LASTEXITCODE -eq 0) {
-            if ($DryRun) {
-                Write-Host "  -> Dry-run completed." -ForegroundColor Green
-                $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Dry-Run OK"; SizeMB = "-" })
-            }
-            elseif (Test-Path $destFile) {
-                $mb = [math]::Round((Get-Item $destFile).Length / 1MB, 1)
-                Write-Host "  -> Successfully extracted ($mb MB)." -ForegroundColor Green
-                $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Created"; SizeMB = $mb })
-            }
-            else {
-                $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Success"; SizeMB = "-" })
-            }
-        }
-        else {
-            Write-Host "  -> Error: Docker extraction failed for $($item.Name)." -ForegroundColor Red
-            $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Failed"; SizeMB = 0 })
-        }
-    }
+finally {
+    # Safeguard 2: Ensure any generated basemaps are in OutputDir and cleaned up from executing directory
+    Move-HostBasemapFilesToOutputDir -TargetDir $absOutputDir -TargetFileNames $targetBasemapNames
 }
 
 $stopwatch.Stop()
@@ -441,6 +666,43 @@ $elapsed = $stopwatch.Elapsed
 # -----------------------------------------------------------------------------
 # 7. Final Summary Table
 # -----------------------------------------------------------------------------
-Write-Host "`n=== Extraction Summary (Elapsed: $($elapsed.ToString('mm\:ss')) ) ===" -ForegroundColor Cyan
+Write-Host "`n=== Base Map Generation Summary (Elapsed: $($elapsed.ToString('mm\:ss')) ) ===" -ForegroundColor Cyan
 $results | Format-Table -AutoSize
 Write-Host "Files saved in: $absOutputDir`n" -ForegroundColor DarkGray
+
+# -----------------------------------------------------------------------------
+# 8. Contours, Hillshade, and 3D Terrain-RGB Generation (ContoursAndShading.ps1)
+# -----------------------------------------------------------------------------
+if (-not $BaseMapOnly) {
+    $candidates = @(
+        (Join-Path $PSScriptRoot "ContoursAndShading.ps1"),
+        (Join-Path $PWD "ContoursAndShading.ps1"),
+        (Join-Path $absOutputDir "ContoursAndShading.ps1")
+    )
+    $contoursScript = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+    if ($contoursScript) {
+        Write-Host "`n=================================================================" -ForegroundColor Cyan
+        Write-Host " Generating Contours, Hillshade & Terrain-RGB (ContoursAndShading.ps1)" -ForegroundColor Cyan
+        Write-Host "=================================================================" -ForegroundColor Cyan
+
+        $stateCodes = @($selectedEntries.Code)
+        $csParams = @{
+            States    = $stateCodes
+            OutputDir = $absOutputDir
+            DemDir    = $DemDir
+        }
+        if ($Overwrite) { $csParams["Overwrite"] = $true }
+        if ($DryRun)    { $csParams["DryRun"] = $true }
+
+        Write-Host "Invoking $contoursScript for states: $($stateCodes -join ', ')...`n" -ForegroundColor DarkGray
+        & $contoursScript @csParams
+    }
+    else {
+        Write-Host "`nNote: ContoursAndShading.ps1 was not found. Elevation layers skipped." -ForegroundColor Yellow
+        Write-Host "Looked in: $($candidates -join '; ')" -ForegroundColor DarkGray
+    }
+}
+else {
+    Write-Host "`n-BaseMapOnly specified: Skipping contour, hillshade, and 3D terrain-RGB generation." -ForegroundColor DarkGray
+}

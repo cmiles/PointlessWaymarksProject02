@@ -22,7 +22,7 @@
     Source directory containing .hgt DEM files. Defaults to "M:\PointlessWaymarksPublications\dem".
 
 .PARAMETER OutputDir
-    Destination directory where .pmtiles will be saved. Defaults to current directory ($PWD).
+    Destination directory where .pmtiles will be saved. Defaults to "M:\PointlessWaymarksPublications\pmtiles".
 
 .PARAMETER Layers
     Subset of layers to generate: "All", "Contours", "Hillshade", "TerrainRgb". Default is "All".
@@ -32,6 +32,12 @@
 
 .PARAMETER MaxZoom
     Maximum zoom level for Hillshade and Terrain-RGB raster PMTiles. Default is 12.
+
+.PARAMETER MaxStateMinutes
+    Hard timeout limit in minutes per state before terminating the container. Default is 30 minutes.
+
+.PARAMETER DebugGdal
+    Enables verbose GDAL debug logging (CPL_DEBUG=ON, CPL_LOG_ERRORS=ON, CPL_TIMESTAMP=YES).
 
 .PARAMETER Overwrite
     Force re-generating layers even if [state]_*.pmtiles already exists. Otherwise existing files are skipped.
@@ -72,7 +78,7 @@ param(
     [string]$DemDir = "M:\PointlessWaymarksPublications\dem",
 
     [Parameter(Mandatory = $false)]
-    [string]$OutputDir = $PWD,
+    [string]$OutputDir = "M:\PointlessWaymarksPublications\pmtiles",
 
     [Parameter(Mandatory = $false)]
     [ValidateSet("All", "Contours", "Hillshade", "TerrainRgb", "Terrain-RGB")]
@@ -83,6 +89,12 @@ param(
 
     [Parameter(Mandatory = $false)]
     [int]$MaxZoom = 12,
+
+    [Parameter(Mandatory = $false)]
+    [int]$MaxStateMinutes = 30,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$DebugGdal,
 
     [Parameter(Mandatory = $false)]
     [switch]$Overwrite,
@@ -186,11 +198,21 @@ if (-not (Test-Path $OutputDir)) {
 }
 $absOutputDir = (Resolve-Path $OutputDir).Path
 
-# Safety function: Cleans up any stray intermediate files on the host
+# Safety function: Ensures all .pmtiles in scratch are moved to output directory, then cleans up stray intermediate files
 function Cleanup-HostTempFiles {
-    param([string]$Dir)
+    param([string]$Dir, [string]$Scratch = "")
+    if ($Scratch -and (Test-Path $Scratch) -and $Dir -and (Test-Path $Dir)) {
+        # First safeguard: move any completed .pmtiles from scratch into output directory
+        Get-ChildItem -Path $Scratch -Filter "*.pmtiles" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                $dest = Join-Path $Dir $_.Name
+                Write-Host "  -> Moving $($_.Name) from scratch into output directory: $dest" -ForegroundColor Cyan
+                Move-Item -Path $_.FullName -Destination $dest -Force
+            } catch { }
+        }
+    }
     if (Test-Path $Dir) {
-        Get-ChildItem -Path $Dir -Include "*.vrt", "*.tif", "*.tiff", "*.geojson", "*.mbtiles" -File -ErrorAction SilentlyContinue |
+        Get-ChildItem -Path $Dir -Include "*.vrt", "*.tif", "*.tiff", "*.geojson", "*.geojsonseq", "*.mbtiles" -File -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -notmatch '\.pmtiles$' } |
             ForEach-Object {
                 try {
@@ -199,21 +221,53 @@ function Cleanup-HostTempFiles {
                 } catch { }
             }
     }
+    if ($Scratch -and (Test-Path $Scratch)) {
+        Get-ChildItem -Path $Scratch -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notmatch '\.pmtiles$' } |
+            ForEach-Object {
+                try { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue } catch { }
+            }
+        Get-ChildItem -Path $Scratch -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object {
+                try { Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+            }
+    }
+}
+
+# Dedicated host scratch directory on destination drive (where terabytes of space are available, bypassing Docker rootfs limits)
+$absScratchDir = Join-Path $absOutputDir ".tmp_scratch"
+if (-not (Test-Path $absScratchDir)) {
+    New-Item -ItemType Directory -Path $absScratchDir -Force | Out-Null
 }
 
 # Clean any previously abandoned temp files before starting
-Cleanup-HostTempFiles $absOutputDir
+Cleanup-HostTempFiles $absOutputDir $absScratchDir
+
+# Helper to verify and revive Docker if it becomes unresponsive
+function Ensure-DockerHealthy {
+    $tries = 3
+    while ($tries -gt 0) {
+        try {
+            $ver = & docker info --format '{{.ServerVersion}}' 2>$null
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($ver)) {
+                return $true
+            }
+        } catch { }
+
+        Write-Host "  -> Docker daemon is unresponsive. Attempting to start/revive Docker Desktop..." -ForegroundColor Yellow
+        try {
+            ([wmiclass]"win32_process").Create("C:\Program Files\Docker\Docker\Docker Desktop.exe") | Out-Null
+        } catch { }
+        Start-Sleep -Seconds 12
+        $tries--
+    }
+    return $false
+}
 
 # -----------------------------------------------------------------------------
 # 3. Check Docker Availability
 # -----------------------------------------------------------------------------
-try {
-    $null = & docker info --format '{{.ServerVersion}}' 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        throw "Docker is not running."
-    }
-}
-catch {
+if (-not (Ensure-DockerHealthy)) {
     Write-Host "Error: Docker is either not installed or Docker Desktop is not running." -ForegroundColor Red
     Write-Host "Please start Docker Desktop and run this script again." -ForegroundColor Yellow
     return
@@ -322,6 +376,8 @@ Write-Host "Output Directory : $absOutputDir" -ForegroundColor DarkGray
 Write-Host "Layers Requested : $(@(if ($wantContours){'Contours'} if ($wantHillshade){'Hillshade'} if ($wantTerrainRgb){'Terrain-RGB'}) -join ', ')" -ForegroundColor DarkGray
 Write-Host "Contour Interval : $ContourIntervalMeters m (40 ft)" -ForegroundColor DarkGray
 Write-Host "Max Raster Zoom  : $MaxZoom" -ForegroundColor DarkGray
+Write-Host "State Timeout    : $MaxStateMinutes min" -ForegroundColor DarkGray
+Write-Host "Debug GDAL Logs  : $DebugGdal" -ForegroundColor DarkGray
 
 $results = [System.Collections.Generic.List[PSCustomObject]]::new()
 $totalCount = $selectedEntries.Count
@@ -362,17 +418,28 @@ try {
             continue
         }
 
+        # Ensure Docker is responsive before processing
+        if (-not (Ensure-DockerHealthy)) {
+            Write-Host "  -> Error: Docker Desktop is unresponsive. Skipping $stateName." -ForegroundColor Red
+            $results.Add([PSCustomObject]@{ State = $stateName; Code = $stateCode; Contours = (Test-Path $contoursFile); Hillshade = (Test-Path $hillshadeFile); TerrainRgb = (Test-Path $terrainRgbFile); Status = "Docker Unavailable" })
+            continue
+        }
+
         # Parse BBox into minLon minLat maxLon maxLat
         $pts = $item.BBox.Split(',') | ForEach-Object { [double]$_ }
         $minLon = $pts[0]; $minLat = $pts[1]; $maxLon = $pts[2]; $maxLat = $pts[3]
 
         $stateTimer = [System.Diagnostics.Stopwatch]::StartNew()
+        $containerName = "ph_dem_${snake}_$([System.Guid]::NewGuid().ToString().Substring(0, 8))"
 
-        # Execute container pipeline using /tmp for intermediate data and /out for destination
+        # Execute container pipeline using dedicated container storage and host mounts
         $dockerArgs = @(
             "run", "--rm",
+            "--name", $containerName,
+            "--shm-size=2g",
             "-v", "${absDemDir}:/dems:ro",
             "-v", "${absOutputDir}:/out",
+            "-v", "${absScratchDir}:/scratch",
             "-e", "STATE_NAME=$snake",
             "-e", "STATE_CODE=$($stateCode.ToLowerInvariant())",
             "-e", "MIN_LON=$minLon",
@@ -384,10 +451,53 @@ try {
             "-e", "DO_TERRAIN_RGB=$(if ($needTerrainRgb){1}else{0})",
             "-e", "CONTOUR_INTERVAL=$ContourIntervalMeters",
             "-e", "MAX_ZOOM=$MaxZoom",
+            "-e", "DEBUG_GDAL=$(if ($DebugGdal){1}else{0})",
             $dockerImg, "bash", "-c", @'
 set -e
 
-echo "  [Step 1/4] Building Virtual Raster (VRT) clipped to ${STATE_NAME}..."
+# Calculate exact Web Mercator tile-aligned bounding box and resolution
+read -r TILE_MIN_X TILE_MIN_Y TILE_MAX_X TILE_MAX_Y TILE_RES <<< $(python3 -c "
+import math
+
+def lon_lat_to_3857(lon, lat):
+    x = lon * 20037508.342789244 / 180.0
+    y = math.log(math.tan((90.0 + lat) * math.pi / 360.0)) / (math.pi / 180.0)
+    y = y * 20037508.342789244 / 180.0
+    return x, y
+
+min_lon, min_lat, max_lon, max_lat = float('$MIN_LON'), float('$MIN_LAT'), float('$MAX_LON'), float('$MAX_LAT')
+x1, y1 = lon_lat_to_3857(min_lon, min_lat)
+x2, y2 = lon_lat_to_3857(max_lon, max_lat)
+
+min_x_3857, max_x_3857 = min(x1, x2), max(x1, x2)
+min_y_3857, max_y_3857 = min(y1, y2), max(y1, y2)
+
+world_min_x = -20037508.342789244
+world_max_y = 20037508.342789244
+zoom = int('$MAX_ZOOM')
+tile_w = 40075016.68557849 / (2 ** zoom)
+res = tile_w / 256.0
+
+tile_x_min = int(math.floor((min_x_3857 - world_min_x) / tile_w))
+tile_x_max = int(math.ceil((max_x_3857 - world_min_x) / tile_w))
+tile_y_min = int(math.floor((world_max_y - max_y_3857) / tile_w))
+tile_y_max = int(math.ceil((world_max_y - min_y_3857) / tile_w))
+
+target_min_x = world_min_x + tile_x_min * tile_w
+target_max_x = world_min_x + tile_x_max * tile_w
+target_min_y = world_max_y - tile_y_max * tile_w
+target_max_y = world_max_y - tile_y_min * tile_w
+
+print(f'{target_min_x:.4f} {target_min_y:.4f} {target_max_x:.4f} {target_max_y:.4f} {res:.14f}')
+")
+
+if [ "$DEBUG_GDAL" = "1" ]; then
+    export CPL_LOG_ERRORS=ON
+    export CPL_TIMESTAMP=YES
+    export CPL_DEBUG=ON
+fi
+
+echo "  [$(date +%T)] [Step 1/4] Building Virtual Raster (VRT) clipped to ${STATE_NAME}..."
 gdalbuildvrt -te $MIN_LON $MIN_LAT $MAX_LON $MAX_LAT /tmp/${STATE_NAME}_dem.vrt /dems/*.hgt
 
 if ! grep -q '/dems/' /tmp/${STATE_NAME}_dem.vrt; then
@@ -398,54 +508,76 @@ fi
 
 # A. Contours Layer
 if [ "$DO_CONTOURS" = "1" ]; then
-    echo "  [Step 2/4] Generating ${CONTOUR_INTERVAL}m Contours..."
-    gdal_contour -a ele -i $CONTOUR_INTERVAL /tmp/${STATE_NAME}_dem.vrt /tmp/${STATE_NAME}_contours.geojson
+    echo "  [$(date +%T)] [Step 2/4] Generating ${CONTOUR_INTERVAL}m Contours & Packaging Vector PMTiles..."
+    mkdir -p /scratch/tippecanoe_tmp
     
-    echo "             Packaging into vector MBTiles with Tippecanoe..."
-    tippecanoe --force -o /tmp/${STATE_NAME}_contours.mbtiles \
+    # Stream GeoJSONSeq directly to Tippecanoe to eliminate multi-gigabyte intermediate files
+    gdal_contour -f GeoJSONSeq -a ele -i $CONTOUR_INTERVAL \
+        --config GDAL_CACHEMAX 1024 \
+        /tmp/${STATE_NAME}_dem.vrt /vsistdout/ | \
+    tippecanoe --force \
+        -t /scratch/tippecanoe_tmp \
+        -o /tmp/${STATE_NAME}_contours.mbtiles \
         -l "contours" \
         -Z10 -z13 \
         --simplify-only-low-zooms \
         --no-tile-size-limit \
         --no-simplification-of-shared-nodes \
         --coalesce \
-        --reorder \
-        /tmp/${STATE_NAME}_contours.geojson
-    rm -f /tmp/${STATE_NAME}_contours.geojson
+        --reorder
     
-    echo "             Converting to vector PMTiles..."
+    echo "  [$(date +%T)]            Converting to vector PMTiles..."
     pmtiles convert --force /tmp/${STATE_NAME}_contours.mbtiles /out/${STATE_NAME}_contours.pmtiles
     rm -f /tmp/${STATE_NAME}_contours.mbtiles
-    echo "             -> Saved /out/${STATE_NAME}_contours.pmtiles"
+    rm -rf /scratch/tippecanoe_tmp
+    echo "  [$(date +%T)]            -> Saved /out/${STATE_NAME}_contours.pmtiles"
 else
-    echo "  [Step 2/4] Contours skipped."
+    echo "  [$(date +%T)] [Step 2/4] Contours skipped."
 fi
 
 # B. Hillshade Layer
 if [ "$DO_HILLSHADE" = "1" ]; then
-    echo "  [Step 3/4] Generating Raster Hillshade..."
-    gdaldem hillshade /tmp/${STATE_NAME}_dem.vrt /tmp/${STATE_NAME}_hillshade_4326.tif -s 111120
+    echo "  [$(date +%T)] [Step 3/4] Generating Raster Hillshade..."
+    echo "  [$(date +%T)]            Warping DEM to Web Mercator (EPSG:3857) at Zoom ${MAX_ZOOM} tile grid (${TILE_RES}m)..."
+    gdalwarp -t_srs EPSG:3857 -te $TILE_MIN_X $TILE_MIN_Y $TILE_MAX_X $TILE_MAX_Y -tr $TILE_RES $TILE_RES -r bilinear -multi \
+        --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 \
+        -co COMPRESS=DEFLATE -co TILED=YES -co BIGTIFF=YES -co BLOCKXSIZE=256 -co BLOCKYSIZE=256 \
+        /tmp/${STATE_NAME}_dem.vrt /tmp/${STATE_NAME}_dem_3857.tif
     
-    echo "             Warping hillshade to Web Mercator (EPSG:3857)..."
-    gdalwarp -t_srs EPSG:3857 -r bilinear -multi /tmp/${STATE_NAME}_hillshade_4326.tif /tmp/${STATE_NAME}_hillshade_3857.tif
-    rm -f /tmp/${STATE_NAME}_hillshade_4326.tif
+    echo "  [$(date +%T)]            Computing hillshade..."
+    gdaldem hillshade /tmp/${STATE_NAME}_dem_3857.tif /tmp/${STATE_NAME}_hillshade.tif \
+        --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 \
+        -co COMPRESS=DEFLATE -co TILED=YES -co BIGTIFF=YES -co BLOCKXSIZE=256 -co BLOCKYSIZE=256
+    rm -f /tmp/${STATE_NAME}_dem_3857.tif
     
-    echo "             Converting to raster PMTiles (MaxZoom ${MAX_ZOOM})..."
-    gdal_translate -of PMTiles -co MAXZOOM=$MAX_ZOOM /tmp/${STATE_NAME}_hillshade_3857.tif /out/${STATE_NAME}_hillshade.pmtiles
-    rm -f /tmp/${STATE_NAME}_hillshade_3857.tif
-    echo "             -> Saved /out/${STATE_NAME}_hillshade.pmtiles"
+    echo "  [$(date +%T)]            Packaging into MBTiles raster archive (Zoom ${MAX_ZOOM})..."
+    gdal_translate -of MBTiles \
+        --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
+        /tmp/${STATE_NAME}_hillshade.tif /tmp/${STATE_NAME}_hillshade.mbtiles
+    rm -f /tmp/${STATE_NAME}_hillshade.tif
+    
+    echo "  [$(date +%T)]            Adding pyramid overviews (Zooms 5-11)..."
+    gdaladdo --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
+        -r average /tmp/${STATE_NAME}_hillshade.mbtiles 2 4 8 16 32 64 128
+    
+    echo "  [$(date +%T)]            Converting MBTiles to raster PMTiles..."
+    pmtiles convert --force /tmp/${STATE_NAME}_hillshade.mbtiles /out/${STATE_NAME}_hillshade.pmtiles
+    rm -f /tmp/${STATE_NAME}_hillshade.mbtiles
+    echo "  [$(date +%T)]            -> Saved /out/${STATE_NAME}_hillshade.pmtiles"
 else
-    echo "  [Step 3/4] Hillshade skipped."
+    echo "  [$(date +%T)] [Step 3/4] Hillshade skipped."
 fi
 
 # C. 3D Terrain-RGB Layer
 if [ "$DO_TERRAIN_RGB" = "1" ]; then
-    echo "  [Step 4/4] Generating 3D Terrain-RGB..."
-    gdalwarp -t_srs EPSG:3857 -r bilinear -multi \
-        -co COMPRESS=DEFLATE -co TILED=YES \
+    echo "  [$(date +%T)] [Step 4/4] Generating 3D Terrain-RGB..."
+    echo "  [$(date +%T)]            Warping DEM to Web Mercator (EPSG:3857) at Zoom ${MAX_ZOOM} tile grid (${TILE_RES}m)..."
+    gdalwarp -t_srs EPSG:3857 -te $TILE_MIN_X $TILE_MIN_Y $TILE_MAX_X $TILE_MAX_Y -tr $TILE_RES $TILE_RES -r bilinear -multi \
+        --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 \
+        -co COMPRESS=DEFLATE -co TILED=YES -co BIGTIFF=YES -co BLOCKXSIZE=256 -co BLOCKYSIZE=256 \
         /tmp/${STATE_NAME}_dem.vrt /tmp/${STATE_NAME}_dem_3857.tif
     
-    echo "             Encoding elevation to Mapbox Terrain-RGB..."
+    echo "  [$(date +%T)]            Encoding elevation to Mapbox Terrain-RGB..."
     python3 -c "
 import os
 import numpy as np
@@ -463,7 +595,7 @@ xsize, ysize = src.RasterXSize, src.RasterYSize
 
 driver = gdal.GetDriverByName('GTiff')
 out = driver.Create(out_path, xsize, ysize, 3, gdal.GDT_Byte, 
-                    options=['COMPRESS=DEFLATE', 'TILED=YES'])
+                    options=['COMPRESS=DEFLATE', 'TILED=YES', 'BIGTIFF=YES', 'BLOCKXSIZE=256', 'BLOCKYSIZE=256'])
 out.SetGeoTransform(src.GetGeoTransform())
 out.SetProjection(src.GetProjection())
 
@@ -484,19 +616,22 @@ out = None
 "
     rm -f /tmp/${STATE_NAME}_dem_3857.tif
     
-    echo "             Packaging into MBTiles raster archive (Zoom ${MAX_ZOOM})..."
-    gdal_translate -of MBTiles /tmp/${STATE_NAME}_terrain_rgb.tif /tmp/${STATE_NAME}_terrain_rgb.mbtiles
+    echo "  [$(date +%T)]            Packaging into MBTiles raster archive (Zoom ${MAX_ZOOM})..."
+    gdal_translate -of MBTiles \
+        --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
+        /tmp/${STATE_NAME}_terrain_rgb.tif /tmp/${STATE_NAME}_terrain_rgb.mbtiles
     rm -f /tmp/${STATE_NAME}_terrain_rgb.tif
     
-    echo "             Adding pyramid overviews (Zooms 5-11)..."
-    gdaladdo -r nearest /tmp/${STATE_NAME}_terrain_rgb.mbtiles 2 4 8 16 32 64 128
+    echo "  [$(date +%T)]            Adding pyramid overviews (Zooms 5-11)..."
+    gdaladdo --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
+        -r nearest /tmp/${STATE_NAME}_terrain_rgb.mbtiles 2 4 8 16 32 64 128
     
-    echo "             Converting MBTiles to raster PMTiles..."
+    echo "  [$(date +%T)]            Converting MBTiles to raster PMTiles..."
     pmtiles convert --force /tmp/${STATE_NAME}_terrain_rgb.mbtiles /out/${STATE_NAME}_terrain_rgb.pmtiles
     rm -f /tmp/${STATE_NAME}_terrain_rgb.mbtiles
-    echo "             -> Saved /out/${STATE_NAME}_terrain_rgb.pmtiles"
+    echo "  [$(date +%T)]            -> Saved /out/${STATE_NAME}_terrain_rgb.pmtiles"
 else
-    echo "  [Step 4/4] Terrain-RGB skipped."
+    echo "  [$(date +%T)] [Step 4/4] Terrain-RGB skipped."
 fi
 
 # Cleanup VRT
@@ -504,31 +639,74 @@ rm -f /tmp/${STATE_NAME}_dem.vrt
 '@
         )
 
-        & docker @dockerArgs
+        # Set up watchdog timer to enforce hard timeout limit per state
+        $script:timedOut = $false
+        $timeoutMs = [int]($MaxStateMinutes * 60 * 1000)
+        $watchdog = [System.Threading.Timer]::new({
+            param($cName)
+            $script:timedOut = $true
+            Write-Host "`n  -> [TIMEOUT] Processing exceeded $MaxStateMinutes minutes! Terminating container $cName..." -ForegroundColor Red
+            & docker kill $cName 2>$null
+            & docker rm -f $cName 2>$null
+        }, $containerName, $timeoutMs, [System.Threading.Timeout]::Infinite)
+
+        try {
+            & docker @dockerArgs
+        }
+        catch {
+            Write-Host "  -> Container execution exception: $_" -ForegroundColor Red
+        }
+        finally {
+            $watchdog.Dispose()
+        }
 
         $stateTimer.Stop()
         $stateSec = [math]::Round($stateTimer.Elapsed.TotalSeconds, 1)
 
+        # Ensure any completed .pmtiles in scratch are moved to output directory
+        if (Test-Path $absScratchDir) {
+            Get-ChildItem -Path $absScratchDir -Filter "*.pmtiles" -File -ErrorAction SilentlyContinue | ForEach-Object {
+                $dest = Join-Path $absOutputDir $_.Name
+                Write-Host "  -> Moving $($_.Name) from scratch into output directory: $dest" -ForegroundColor Cyan
+                Move-Item -Path $_.FullName -Destination $dest -Force
+            }
+        }
+
         # Host-level cleanup safeguard
-        Cleanup-HostTempFiles $absOutputDir
+        Cleanup-HostTempFiles $absOutputDir $absScratchDir
 
         $cOk = Test-Path $contoursFile
         $hOk = Test-Path $hillshadeFile
         $tOk = Test-Path $terrainRgbFile
 
-        if ($LASTEXITCODE -eq 0) {
+        if ($script:timedOut) {
+            $results.Add([PSCustomObject]@{ State = $stateName; Code = $stateCode; Contours = $cOk; Hillshade = $hOk; TerrainRgb = $tOk; Status = "Timeout (${MaxStateMinutes}m)" })
+        }
+        elseif ($LASTEXITCODE -eq 0) {
             Write-Host "  -> Completed $stateName in $stateSec s" -ForegroundColor Green
             $results.Add([PSCustomObject]@{ State = $stateName; Code = $stateCode; Contours = $cOk; Hillshade = $hOk; TerrainRgb = $tOk; Status = "Success" })
         }
         else {
-            Write-Host "  -> Error during processing for $stateName (Exit code: $LASTEXITCODE)" -ForegroundColor Red
-            $results.Add([PSCustomObject]@{ State = $stateName; Code = $stateCode; Contours = $cOk; Hillshade = $hOk; TerrainRgb = $tOk; Status = "Failed" })
+            Write-Host "  -> Error during processing for $stateName (Exit code: $LASTEXITCODE). Continuing..." -ForegroundColor Red
+            $results.Add([PSCustomObject]@{ State = $stateName; Code = $stateCode; Contours = $cOk; Hillshade = $hOk; TerrainRgb = $tOk; Status = "Failed (Exit code $LASTEXITCODE)" })
         }
     }
 }
 finally {
-    # Always ensure temporary host files are cleaned up if aborted
-    Cleanup-HostTempFiles $absOutputDir
+    # Always ensure any generated .pmtiles in scratch are moved to the output directory before cleanup
+    if ((Test-Path $absScratchDir) -and (Test-Path $absOutputDir)) {
+        Get-ChildItem -Path $absScratchDir -Filter "*.pmtiles" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                $dest = Join-Path $absOutputDir $_.Name
+                Write-Host "  -> Moving $($_.Name) from scratch into output directory ($absOutputDir)..." -ForegroundColor Cyan
+                Move-Item -Path $_.FullName -Destination $dest -Force
+            } catch { }
+        }
+    }
+    Cleanup-HostTempFiles $absOutputDir $absScratchDir
+    if (Test-Path $absScratchDir) {
+        Remove-Item $absScratchDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 $totalStopwatch.Stop()

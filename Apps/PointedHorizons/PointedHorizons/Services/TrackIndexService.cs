@@ -24,6 +24,8 @@ public static class TrackIndexService
 
     public static event EventHandler? TracksChanged;
     public static event EventHandler? ScanCompleted;
+    public static event Action<string, bool>? TrackVisibilityChanged;
+    public static event Action<bool>? AllTracksVisibilityChanged;
 
     public static IReadOnlyList<TrackFileInfo> Tracks
     {
@@ -240,9 +242,24 @@ public static class TrackIndexService
             {
                 lock (_syncLock)
                 {
+                    var existing = _tracks.FirstOrDefault(t => string.Equals(t.FilePath, filePath, StringComparison.OrdinalIgnoreCase) || t.Id == parsed.Id);
+                    if (existing != null)
+                    {
+                        // Preserve existing user visibility preference (e.g. if user unchecked it)
+                        parsed.IsVisibleOnMap = existing.IsVisibleOnMap;
+                    }
+                    else if (string.Equals(parsed.FileName, GpsPingService.PingFileName, StringComparison.OrdinalIgnoreCase) ||
+                             (parsed.FileName != null && parsed.FileName.Contains("Ping", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        parsed.IsVisibleOnMap = true;
+                    }
+
                     _tracks.RemoveAll(t => string.Equals(t.FilePath, filePath, StringComparison.OrdinalIgnoreCase) || t.Id == parsed.Id);
                     _tracks.Insert(0, parsed);
                 }
+
+                // Fire TracksChanged immediately so the UI and map update promptly
+                TracksChanged?.Invoke(null, EventArgs.Empty);
 
                 try
                 {
@@ -250,7 +267,6 @@ public static class TrackIndexService
                 }
                 catch { }
 
-                TracksChanged?.Invoke(null, EventArgs.Empty);
                 return parsed;
             }
         }
@@ -319,7 +335,7 @@ public static class TrackIndexService
                 t.IsVisibleOnMap = isVisible;
             }
         }
-        TracksChanged?.Invoke(null, EventArgs.Empty);
+        TrackVisibilityChanged?.Invoke(id, isVisible);
     }
 
     /// <summary>
@@ -334,7 +350,7 @@ public static class TrackIndexService
                 t.IsVisibleOnMap = isVisible;
             }
         }
-        TracksChanged?.Invoke(null, EventArgs.Empty);
+        AllTracksVisibilityChanged?.Invoke(isVisible);
     }
 
     /// <summary>
@@ -372,6 +388,8 @@ public static class TrackIndexService
             return _tracks.Select(t =>
             {
                 t.EnsureElevationProfile();
+                var isPingTrack = string.Equals(t.FileName, GpsPingService.PingFileName, StringComparison.OrdinalIgnoreCase) ||
+                                  (t.FileName != null && t.FileName.Contains("Ping", StringComparison.OrdinalIgnoreCase));
                 return new
                 {
                     id = t.Id,
@@ -379,7 +397,7 @@ public static class TrackIndexService
                     fileName = t.FileName,
                     format = t.FileFormat,
                     color = t.DisplayColor,
-                    isVisible = t.IsVisibleOnMap,
+                    isVisible = t.IsVisibleOnMap || isPingTrack,
                     minLon = t.MinLon,
                     maxLon = t.MaxLon,
                     minLat = t.MinLat,
@@ -401,7 +419,9 @@ public static class TrackIndexService
                         lat = w.Latitude,
                         lon = w.Longitude,
                         ele = w.ElevationM,
-                        time = w.TimeUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                        time = w.TimeUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
+                        isPing = isPingTrack || (w.Symbol != null && w.Symbol.IndexOf("ping", StringComparison.OrdinalIgnoreCase) >= 0)
+                                             || (w.Description != null && w.Description.IndexOf("GPS ping", StringComparison.OrdinalIgnoreCase) >= 0)
                     }).ToList(),
                     routes = t.Routes.Select(r => new
                     {

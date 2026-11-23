@@ -10,7 +10,7 @@ using PointedHorizons.ViewModels;
 
 namespace PointedHorizons.Controls;
 
-public partial class LeafletMapControl
+public partial class MapControl
 {
     private bool _isMapInitialized;
     private bool _isMapInitializing;
@@ -20,12 +20,12 @@ public partial class LeafletMapControl
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
-    public LeafletMapControl()
+    public MapControl()
     {
         InitializeComponent();
-        Loaded += LeafletMapControl_Loaded;
-        SizeChanged += LeafletMapControl_SizeChanged;
-        DataContextChanged += LeafletMapControl_DataContextChanged;
+        Loaded += MapControl_Loaded;
+        SizeChanged += MapControl_SizeChanged;
+        DataContextChanged += MapControl_DataContextChanged;
 
         ThemeManager.Current.ThemeChanged += (s, e) =>
         {
@@ -37,7 +37,7 @@ public partial class LeafletMapControl
         LeafletScrollIsolationHelper.ProtectControl(this, MapContainer);
     }
 
-    private void LeafletMapControl_Loaded(object sender, RoutedEventArgs e)
+    private void MapControl_Loaded(object sender, RoutedEventArgs e)
     {
         OfflineDataService.EnsureSettingsLoaded();
         UpdateTheme(ThemeManager.Current.IsDark);
@@ -45,7 +45,7 @@ public partial class LeafletMapControl
         InitializeMap();
     }
 
-    private void LeafletMapControl_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void MapControl_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Hide direction bar (with directions and slider) on small screens
         var isSmallScreen = e.NewSize.Width < 768;
@@ -109,7 +109,7 @@ public partial class LeafletMapControl
         }
     }
 
-    private void LeafletMapControl_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    private void MapControl_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.OldValue is MainViewModel oldVm)
         {
@@ -218,7 +218,6 @@ public partial class LeafletMapControl
 
         if (TxtMenuTitle != null) TxtMenuTitle.Foreground = tm.TextPrimary;
         if (TxtSectionLayer != null) TxtSectionLayer.Foreground = tm.TextSecondary;
-        if (TxtSectionPresets != null) TxtSectionPresets.Foreground = tm.TextSecondary;
         if (TxtSectionViews != null) TxtSectionViews.Foreground = tm.TextSecondary;
         if (MenuDivider != null) MenuDivider.Background = overlayBorder;
         if (BtnCloseMenu != null)
@@ -229,14 +228,12 @@ public partial class LeafletMapControl
         }
 
         UpdateLayerButtons();
-        UpdatePresetButtonsTheme(isDark);
 
         if (ToolbarDivider != null)
         {
             ToolbarDivider.Background = overlayBorder;
         }
 
-        if (MenuDivider2 != null) MenuDivider2.Background = overlayBorder;
         if (MenuDivider3 != null) MenuDivider3.Background = overlayBorder;
 
         if (TxtDirectionLabel != null) TxtDirectionLabel.Foreground = tm.TextSecondary;
@@ -401,7 +398,7 @@ public partial class LeafletMapControl
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[LeafletMap] Error toggling 3D: {ex.Message}");
+            Console.WriteLine($"[MapControl] Error toggling 3D: {ex.Message}");
         }
     }
 
@@ -430,7 +427,7 @@ public partial class LeafletMapControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LeafletMap] Error in resetView: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[MapControl] Error in resetView: {ex.Message}");
         }
     }
 
@@ -578,7 +575,7 @@ public partial class LeafletMapControl
         }
         catch (System.Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LeafletMapControl] UpdatePmTilesLayers error: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[MapControl] UpdatePmTilesLayers error: {ex.Message}");
         }
     }
 
@@ -602,7 +599,7 @@ public partial class LeafletMapControl
         }
         catch (System.Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LeafletMapControl] SetBaseLayer error: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[MapControl] SetBaseLayer error: {ex.Message}");
         }
 
         UpdateLayerButtons();
@@ -614,82 +611,11 @@ public partial class LeafletMapControl
         HamburgerPanel.Visibility = (HamburgerPanel.Visibility == Visibility.Visible)
             ? Visibility.Collapsed
             : Visibility.Visible;
-
-        if (HamburgerPanel.Visibility == Visibility.Visible)
-        {
-            UpdatePresetButtonsTheme(ThemeManager.Current.IsDark);
-        }
     }
 
     private void BtnCloseMenu_Click(object sender, RoutedEventArgs e)
     {
         if (HamburgerPanel != null) HamburgerPanel.Visibility = Visibility.Collapsed;
-    }
-
-    private void ApplyPresetAndClose(string name)
-    {
-        var preset = ViewModel?.Presets.FirstOrDefault(p => p.Name == name);
-        if (preset != null && ViewModel != null)
-        {
-            ViewModel.ApplyPreset(preset);
-            UpdatePresetButtonsTheme(ThemeManager.Current.IsDark);
-        }
-
-        if (HamburgerPanel != null) HamburgerPanel.Visibility = Visibility.Collapsed;
-    }
-
-    private void BtnPresetRincon_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Tucson East (Rincon Ridges), AZ");
-
-    private void BtnPresetLemmon_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Mount Lemmon, AZ");
-
-    private void BtnPresetRainier_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Mount Rainier (Paradise), WA");
-
-    private void BtnPresetGrandCanyon_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Grand Canyon (Mather Point), AZ");
-
-    private void BtnPresetPikes_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Pikes Peak, CO");
-
-    private void BtnPresetYosemite_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Yosemite (Glacier Point), CA");
-
-    private void BtnPresetWashington_Click(object sender, RoutedEventArgs e) =>
-        ApplyPresetAndClose("Mount Washington, NH");
-
-    private void UpdatePresetButtonsTheme(bool isDark)
-    {
-        var selectedName = ViewModel?.LocationPresetName;
-        var tm = ThemeManager.Current;
-
-        var selectedBg = tm.ButtonActiveBackground;
-        var selectedBorder = tm.ButtonActiveBorder;
-        var selectedFg = tm.ButtonActiveForeground;
-
-        var unselectedBg = tm.ButtonInactiveBackground;
-        var unselectedBorder = tm.ButtonInactiveBorder;
-        var unselectedFg = tm.ButtonInactiveForeground;
-
-        void StylePreset(Button? btn, string presetName)
-        {
-            if (btn == null) return;
-            var isSelected = string.Equals(selectedName, presetName, StringComparison.OrdinalIgnoreCase);
-
-            btn.Background = isSelected ? selectedBg : unselectedBg;
-            btn.BorderBrush = isSelected ? selectedBorder : unselectedBorder;
-            btn.Foreground = isSelected ? selectedFg : unselectedFg;
-            btn.FontWeight = isSelected ? FontWeights.Bold : FontWeights.SemiBold;
-        }
-
-        StylePreset(BtnPresetRincon, "Tucson East (Rincon Ridges), AZ");
-        StylePreset(BtnPresetLemmon, "Mount Lemmon, AZ");
-        StylePreset(BtnPresetRainier, "Mount Rainier (Paradise), WA");
-        StylePreset(BtnPresetGrandCanyon, "Grand Canyon (Mather Point), AZ");
-        StylePreset(BtnPresetPikes, "Pikes Peak, CO");
-        StylePreset(BtnPresetYosemite, "Yosemite (Glacier Point), CA");
-        StylePreset(BtnPresetWashington, "Mount Washington, NH");
     }
 
     private void BtnLayerTopo_Click(object sender, RoutedEventArgs e) => SetBaseLayer("topo");
@@ -711,7 +637,7 @@ public partial class LeafletMapControl
         }
         catch (System.Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[LeafletMapControl] SetPadUsVisible error: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[MapControl] SetPadUsVisible error: {ex.Message}");
         }
 
         UpdateLayerButtons();

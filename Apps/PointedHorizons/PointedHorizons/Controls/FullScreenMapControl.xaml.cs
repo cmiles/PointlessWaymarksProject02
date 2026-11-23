@@ -88,12 +88,14 @@ public partial class FullScreenMapControl
     private double _editingOrigLat;
     private double _editingOrigLon;
     private string _lastElevationFormatted = "--";
+    private double _currentZoom = 13.0;
 
     private void UpdateLocationElevationBox(double lat, double lon)
     {
         if (TxtMenuLocationElevation != null)
         {
-            TxtMenuLocationElevation.Text = $"{lat:F4}, {lon:F4}, {_lastElevationFormatted}";
+            var zoomStr = _currentZoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            TxtMenuLocationElevation.Text = $"{lat:F4}, {lon:F4}, {_lastElevationFormatted}, Zoom {zoomStr}";
         }
     }
 
@@ -121,6 +123,54 @@ public partial class FullScreenMapControl
 
         TrackIndexService.TracksChanged += (s, e) => { Dispatcher.BeginInvoke(UpdateImportedTracksOnMap); };
 
+        TrackIndexService.TrackVisibilityChanged += (id, isVisible) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                try
+                {
+                    Interop.ExecuteJavaScriptVoid(@"
+                        if (window.fullScreenMap && window.fullScreenMap.setTrackVisibility) {
+                            window.fullScreenMap.setTrackVisibility($0, $1);
+                        }
+                    ", id, isVisible);
+                }
+                catch { }
+            });
+        };
+
+        TrackIndexService.AllTracksVisibilityChanged += (isVisible) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                try
+                {
+                    Interop.ExecuteJavaScriptVoid(@"
+                        if (window.fullScreenMap && window.fullScreenMap.setAllTracksVisibility) {
+                            window.fullScreenMap.setAllTracksVisibility($0);
+                        }
+                    ", isVisible);
+                }
+                catch { }
+            });
+        };
+
+        GpsPingService.PingRecorded += (pos, name) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                try
+                {
+                    Interop.ExecuteJavaScriptVoid(@"
+                        if (window.fullScreenMap && window.fullScreenMap.addPingWaypoint) {
+                            window.fullScreenMap.addPingWaypoint($0, $1, $2, $3, $4);
+                        }
+                    ", pos.Latitude, pos.Longitude, name, DateTime.Now.ToString("yyyy-MM-dd HH:mm"), pos.AltitudeM);
+                }
+                catch { }
+            });
+        };
+
         GeoNamesService.ConfigurationChanged += (s, e) =>
         {
             Dispatcher.BeginInvoke(() =>
@@ -133,7 +183,14 @@ public partial class FullScreenMapControl
             });
         };
 
-        OfflineDataService.ConfigChanged += (s, e) => { Dispatcher.BeginInvoke(UpdatePmTilesLayers); };
+        OfflineDataService.ConfigChanged += (s, e) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdatePmTilesLayers();
+                PopulateElevationLayerChoices();
+            });
+        };
 
         if (!MapTilerService.IsConfigured)
         {
@@ -240,7 +297,13 @@ public partial class FullScreenMapControl
         {
             if (BtnLayerPmTiles != null) BtnLayerPmTiles.Visibility = Visibility.Collapsed;
             if (BtnConfigurePmTiles != null) BtnConfigurePmTiles.Visibility = Visibility.Collapsed;
+            if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Collapsed;
             if (_currentBaseLayer == "pmtiles") _currentBaseLayer = "topo";
+        }
+
+        if (ChkRecordHourlyPings != null)
+        {
+            ChkRecordHourlyPings.IsChecked = GpsPingService.RecordHourlyPingsEnabled;
         }
 
         UpdateTheme(ThemeManager.Current.IsDark);
@@ -369,6 +432,12 @@ public partial class FullScreenMapControl
                 SaveWaypointDialog.VerticalAlignment = VerticalAlignment.Top;
                 SaveWaypointDialog.Margin = new Thickness(0, Math.Max(16, (height > 600 ? 52 : 28)), 0, 0);
             }
+
+            if (CrashRecoveryNotice != null)
+            {
+                CrashRecoveryNotice.Margin = new Thickness(10, 70, 10, 0);
+                CrashRecoveryNotice.MaxWidth = Math.Max(260, width - 20);
+            }
         }
         else
         {
@@ -480,6 +549,18 @@ public partial class FullScreenMapControl
                 SaveWaypointDialog.VerticalAlignment = VerticalAlignment.Center;
                 SaveWaypointDialog.Margin = new Thickness(0);
             }
+
+            if (CrashRecoveryNotice != null)
+            {
+                CrashRecoveryNotice.Margin = new Thickness(12, 14, 12, 0);
+                CrashRecoveryNotice.MaxWidth = 580;
+            }
+        }
+
+        if (CmbElevationLayer != null)
+        {
+            CmbElevationLayer.MinHeight = isSmall ? 48 : 44;
+            CmbElevationLayer.FontSize = isSmall ? 12.5 : 12;
         }
     }
 
@@ -546,10 +627,52 @@ public partial class FullScreenMapControl
             Dispatcher.BeginInvoke(() => { OpenEditWaypointDialog(trackId, waypointId); });
         };
 
+        Action<double> onZoomChanged = (zoom) =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                _currentZoom = zoom;
+                UpdateLocationElevationBox(_lastPointerLat, _lastPointerLon);
+            });
+        };
+
+        var savedElev = AppSettingsService.LoadMapElevationLayer();
+        if (savedElev == null && pmtilesSupported)
+        {
+            var available = OfflineDataService.GetAvailablePmTileFiles();
+            static bool IsTerrainCandidate(string name)
+            {
+                var n = name.ToLowerInvariant();
+                return n.Contains("terrain") || n.Contains("dem") || n.Contains("rgb") || n.Contains("elevation") || n.Contains("hgt");
+            }
+            var candidate = available.FirstOrDefault(f => IsTerrainCandidate(f.FileName));
+            if (candidate != null)
+            {
+                savedElev = candidate.FileName;
+                AppSettingsService.SaveMapElevationLayer(savedElev);
+            }
+            else
+            {
+                savedElev = "";
+            }
+        }
+        var elevationFile = (savedElev != null && !savedElev.StartsWith("(", StringComparison.Ordinal) && !savedElev.Equals("none", StringComparison.OrdinalIgnoreCase))
+            ? savedElev : null;
+        var elevationUrl = (!string.IsNullOrEmpty(elevationFile) && pmtilesSupported)
+            ? LocalTileServer.GetPmTileUrl(elevationFile)
+            : null;
+        if (!string.IsNullOrEmpty(elevationFile) && pmtilesSupported)
+        {
+            LocalTileServer.StartServer();
+        }
+
         try
         {
             Interop.ExecuteJavaScriptVoid(@"
-                (function(container, initLat, initLon, movedCb, trackCb, editWptCb, pmtilesSupported, isMetric, isDark, baseLayer) {
+                (function(container, initLat, initLon, movedCb, trackCb, editWptCb, zoomCb, pmtilesSupported, isMetric, isDark, baseLayer, elevFileName, elevUrl) {
+                    if (elevFileName && elevUrl) {
+                        window._lastElevationConfig = { fileName: elevFileName, url: elevUrl };
+                    }
                     function tryInit() {
                         if (typeof window.fullScreenMap === 'undefined' || typeof window.maplibregl === 'undefined') {
                             setTimeout(tryInit, 50);
@@ -562,30 +685,43 @@ public partial class FullScreenMapControl
                             zoom: 13,
                             isMetric: isMetric,
                             isDark: isDark,
-                            baseLayer: baseLayer
+                            baseLayer: baseLayer,
+                            elevationFileName: elevFileName,
+                            elevationUrl: elevUrl
                         }, function(lat, lon) {
                             if (movedCb) movedCb(lat, lon);
                         }, function(trackId) {
                             if (trackCb) trackCb(trackId);
                         }, function(trackId, waypointId) {
                             if (editWptCb) editWptCb(trackId, waypointId);
+                        }, function(zoom) {
+                            if (zoomCb) zoomCb(zoom);
                         });
+                        if (window.fullScreenMap.setZoomChangedCallback) {
+                            window.fullScreenMap.setZoomChangedCallback(function(zoom) {
+                                if (zoomCb) zoomCb(zoom);
+                            });
+                        }
                         if (window.fullScreenMap.setEditWaypointCallback) {
                             window.fullScreenMap.setEditWaypointCallback(function(trackId, waypointId) {
                                 if (editWptCb) editWptCb(trackId, waypointId);
                             });
                         }
+                        if (window.fullScreenMap.reportCurrentZoom) {
+                            window.fullScreenMap.reportCurrentZoom();
+                        }
                     }
                     tryInit();
-                })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9);
-            ", div, _lastPointerLat, _lastPointerLon, onPointerMoved, onTrackClicked, onEditWaypoint, pmtilesSupported,
-                isMetric, isDark, _currentBaseLayer);
+                })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+            ", div, _lastPointerLat, _lastPointerLon, onPointerMoved, onTrackClicked, onEditWaypoint, onZoomChanged, pmtilesSupported,
+                isMetric, isDark, _currentBaseLayer, elevationFile, elevationUrl);
 
             _isInitialized = true;
             UpdateElevationDisplay(_lastPointerLat, _lastPointerLon);
             if (pmtilesSupported)
             {
                 UpdatePmTilesLayers();
+                PopulateElevationLayerChoices();
             }
 
             SetBaseLayer(_currentBaseLayer);
@@ -620,6 +756,12 @@ public partial class FullScreenMapControl
         if (track == null || !track.HasValidBounds) return;
         try
         {
+            if (_isTrackLocationActive)
+            {
+                _isTrackLocationActive = false;
+                UpdateTrackLocationButtonsState();
+            }
+
             TrackIndexService.SetTrackVisibility(track.Id, true);
 
             Interop.ExecuteJavaScriptVoid(@"
@@ -928,6 +1070,12 @@ public partial class FullScreenMapControl
 
                 if (TxtRecoveryMsg != null && CrashRecoveryNotice != null)
                 {
+                    var isSmall = _isSmallScreen || (ActualWidth > 0 && ActualWidth < 768);
+                    CrashRecoveryNotice.Margin = isSmall ? new Thickness(10, 70, 10, 0) : new Thickness(12, 14, 12, 0);
+                    if (ActualWidth > 0)
+                    {
+                        CrashRecoveryNotice.MaxWidth = isSmall ? Math.Max(260, ActualWidth - 20) : 580;
+                    }
                     CrashRecoveryNotice.Visibility = Visibility.Visible;
                     TxtRecoveryMsg.Text = $"✓ Saved route '{routeName}' to GPX library";
                 }
@@ -955,6 +1103,12 @@ public partial class FullScreenMapControl
                 {
                     if (CrashRecoveryNotice != null && TxtRecoveryMsg != null)
                     {
+                        var isSmall = _isSmallScreen || (ActualWidth > 0 && ActualWidth < 768);
+                        CrashRecoveryNotice.Margin = isSmall ? new Thickness(10, 70, 10, 0) : new Thickness(12, 14, 12, 0);
+                        if (ActualWidth > 0)
+                        {
+                            CrashRecoveryNotice.MaxWidth = isSmall ? Math.Max(260, ActualWidth - 20) : 580;
+                        }
                         CrashRecoveryNotice.Visibility = Visibility.Visible;
                         TxtRecoveryMsg.Text =
                             $"⚠️ Restored '{recovered.Name}' ({recovered.Points.Count} pts) from previous session";
@@ -1097,7 +1251,16 @@ public partial class FullScreenMapControl
         if (TxtBatterySaverDetails != null) TxtBatterySaverDetails.Foreground = tm.TextMuted;
         if (TxtTracksSummary != null) TxtTracksSummary.Foreground = tm.TextMuted;
         if (TxtRecordingStats != null) TxtRecordingStats.Foreground = tm.TextPrimary;
+        if (ChkRecordHourlyPings != null) ChkRecordHourlyPings.Foreground = tm.TextPrimary;
+        if (TxtRecordHourlyPings != null) TxtRecordHourlyPings.Foreground = tm.TextPrimary;
         if (TxtSectionViews != null) TxtSectionViews.Foreground = tm.TextSecondary;
+        if (TxtSectionElevation != null) TxtSectionElevation.Foreground = tm.TextSecondary;
+        if (CmbElevationLayer != null)
+        {
+            CmbElevationLayer.Background = tm.ButtonInactiveBackground;
+            CmbElevationLayer.Foreground = tm.TextPrimary;
+            CmbElevationLayer.BorderBrush = tm.ButtonInactiveBorder;
+        }
 
         if (MenuLocationInfoBorder != null)
         {
@@ -1311,6 +1474,20 @@ public partial class FullScreenMapControl
             HamburgerPanel.Visibility = HamburgerPanel.Visibility == Visibility.Visible
                 ? Visibility.Collapsed
                 : Visibility.Visible;
+
+            if (HamburgerPanel.Visibility == Visibility.Visible)
+            {
+                try
+                {
+                    Interop.ExecuteJavaScriptVoid(@"
+                        if (window.fullScreenMap && window.fullScreenMap.reportCurrentZoom) {
+                            window.fullScreenMap.reportCurrentZoom();
+                        }
+                    ");
+                }
+                catch { }
+                UpdateLocationElevationBox(_lastPointerLat, _lastPointerLon);
+            }
         }
     }
 
@@ -1878,6 +2055,7 @@ public partial class FullScreenMapControl
         {
         }
 
+        var posToUse = _lastGpsPos;
         GeolocationService.StartTracking(
             onUpdate: (pos) =>
             {
@@ -1956,8 +2134,32 @@ public partial class FullScreenMapControl
                         GpsStatusChanged?.Invoke(this, _currentGpsStatusText);
                     }
                 });
-            }
+            },
+            immediatePosition: posToUse
         );
+
+        // If no position known yet, proactively get position promptly so ping is made quickly.
+        // Cold GPS start can take 15-45 seconds for satellite acquisition; retry with patience so a delayed fix isn't lost.
+        if (posToUse == null)
+        {
+            _ = Task.Run(async () =>
+            {
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    if (!_isGpsActive) break;
+                    if (_lastGpsPos != null && GpsPingService.IsGoodFix(_lastGpsPos)) break;
+
+                    var quickPos = await GeolocationService.GetCurrentPositionAsync(timeoutSeconds: 12);
+                    if (quickPos != null && _isGpsActive)
+                    {
+                        _lastGpsPos = quickPos;
+                        GpsPingService.OnPositionReceived(quickPos);
+                        if (GpsPingService.IsGoodFix(quickPos)) break;
+                    }
+                    await Task.Delay(2000);
+                }
+            });
+        }
     }
 
     private void StopGps(bool force = false)
@@ -1967,10 +2169,16 @@ public partial class FullScreenMapControl
             return;
         }
 
+        var finalPos = _lastGpsPos ?? GpsPingService.LastFix;
+        if (finalPos == null && _recordedPoints.Count > 0)
+        {
+            finalPos = _recordedPoints[_recordedPoints.Count - 1];
+        }
+
         _isGpsActive = false;
         _isTrackLocationActive = false;
         _lastHeading = null;
-        GeolocationService.StopTracking();
+        GeolocationService.StopTracking(finalPos);
 
         try
         {
@@ -2140,6 +2348,22 @@ public partial class FullScreenMapControl
 
     public void CenterOn(double lat, double lon)
     {
+        if (_isTrackLocationActive)
+        {
+            _isTrackLocationActive = false;
+            UpdateTrackLocationButtonsState();
+        }
+
+        _hasPointerPlaced = true;
+        _lastPointerLat = lat;
+        _lastPointerLon = lon;
+        if (TxtPointerCoords != null)
+        {
+            TxtPointerCoords.Text = $"📍 {lat:F4}°, {lon:F4}°";
+        }
+        UpdateLocationElevationBox(lat, lon);
+        UpdateElevationDisplay(lat, lon);
+
         try
         {
             Interop.ExecuteJavaScriptVoid(@"
@@ -2228,6 +2452,12 @@ public partial class FullScreenMapControl
         }
     }
 
+    private void ChkRecordHourlyPings_Click(object sender, RoutedEventArgs e)
+    {
+        var isChecked = ChkRecordHourlyPings?.IsChecked == true;
+        GpsPingService.SetRecordHourlyPingsEnabled(isChecked);
+    }
+
     private async void StartRecording()
     {
         _isRecordingActive = true;
@@ -2262,6 +2492,10 @@ public partial class FullScreenMapControl
             System.Diagnostics.Debug.WriteLine($"[FullScreenMapControl] StartNewTrack error: {ex.Message}");
         }
 
+        // Enable location tracking mode so map follows user location and centers on track start location
+        _isTrackLocationActive = true;
+        UpdateTrackLocationButtonsState();
+
         // Ensure live GPS is on so positions stream in
         if (!_isGpsActive)
         {
@@ -2271,6 +2505,11 @@ public partial class FullScreenMapControl
         {
             UpdateGpsButtonState();
         }
+
+        // Notify GpsPingService that track recording started;
+        // records immediately if good fix is already available, or queues for the first good fix
+        var fixForPing = _lastGpsPos ?? GpsPingService.LastFix;
+        GpsPingService.OnTrackRecordingStarted(fixForPing);
 
         // Start elapsed timer
         _recordingTimer?.Stop();
@@ -2314,7 +2553,9 @@ public partial class FullScreenMapControl
             }
         }
 
-        // Stopping Track recording turns off GPS automatically
+        // Stopping Track recording notifies GpsPingService and turns off GPS automatically
+        var finalTrackPos = _lastGpsPos ?? GpsPingService.LastFix;
+        GpsPingService.OnTrackRecordingStopped(finalTrackPos);
         StopGps(force: true);
 
         // 2. Immediately push updated tracks to map
@@ -3055,6 +3296,120 @@ public partial class FullScreenMapControl
         }
     }
 
+    private bool _isElevationChanging;
+
+    public void PopulateElevationLayerChoices()
+    {
+        if (!OfflineDataService.IsPmTilesSupported)
+        {
+            if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Visible;
+        if (CmbElevationLayer == null) return;
+
+        _isElevationChanging = true;
+        try
+        {
+            CmbElevationLayer.Items.Clear();
+            CmbElevationLayer.Items.Add("(None - Flat 2D)");
+
+            var availableFiles = OfflineDataService.GetAvailablePmTileFiles();
+            static bool IsTerrainCandidate(string name)
+            {
+                var n = name.ToLowerInvariant();
+                return n.Contains("terrain") || n.Contains("dem") || n.Contains("rgb") || n.Contains("elevation") || n.Contains("hgt");
+            }
+
+            var sortedFiles = availableFiles
+                .OrderByDescending(f => IsTerrainCandidate(f.FileName))
+                .ThenBy(f => f.FileName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var saved = AppSettingsService.LoadMapElevationLayer();
+            if (saved == null)
+            {
+                var defaultTerrain = sortedFiles.FirstOrDefault(f => IsTerrainCandidate(f.FileName));
+                if (defaultTerrain != null)
+                {
+                    saved = defaultTerrain.FileName;
+                    AppSettingsService.SaveMapElevationLayer(saved);
+                }
+                else
+                {
+                    saved = "";
+                }
+            }
+
+            var selectedIndex = 0;
+            for (var i = 0; i < sortedFiles.Count; i++)
+            {
+                var fn = sortedFiles[i].FileName;
+                CmbElevationLayer.Items.Add(fn);
+                if (!string.IsNullOrEmpty(saved) && string.Equals(fn, saved, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedIndex = i + 1;
+                }
+            }
+
+            CmbElevationLayer.SelectedIndex = selectedIndex;
+        }
+        finally
+        {
+            _isElevationChanging = false;
+        }
+
+        var activeItem = CmbElevationLayer.SelectedItem as string;
+        var activeFileName = (activeItem != null && !activeItem.StartsWith("(", StringComparison.Ordinal)) ? activeItem : null;
+        ApplyElevationLayer(activeFileName);
+    }
+
+    private void CmbElevationLayer_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isElevationChanging) return;
+
+        var selected = CmbElevationLayer?.SelectedItem as string;
+        var fileName = (selected != null && !selected.StartsWith("(", StringComparison.Ordinal)) ? selected : null;
+        AppSettingsService.SaveMapElevationLayer(fileName);
+        ApplyElevationLayer(fileName);
+    }
+
+    public void ApplyElevationLayer(string? fileName)
+    {
+        if (!_isInitialized || !OfflineDataService.IsPmTilesSupported) return;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                Interop.ExecuteJavaScriptVoid(@"
+                    window._lastElevationConfig = null;
+                    if (window.fullScreenMap && window.fullScreenMap.setElevationLayer) {
+                        window.fullScreenMap.setElevationLayer(null, null);
+                    }
+                ");
+            }
+            else
+            {
+                LocalTileServer.StartServer();
+                var url = LocalTileServer.GetPmTileUrl(fileName.Trim());
+                Interop.ExecuteJavaScriptVoid(@"
+                    (function(fn, u) {
+                        window._lastElevationConfig = { fileName: fn, url: u };
+                        if (window.fullScreenMap && window.fullScreenMap.setElevationLayer) {
+                            window.fullScreenMap.setElevationLayer(fn, u);
+                        }
+                    })($0, $1);
+                ", fileName.Trim(), url);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[FullScreenMapControl] ApplyElevationLayer error: {ex.Message}");
+        }
+    }
+
     public const string LastLayerStorageKey = "pointedhorizons_last_map_layer";
 
     private static string GetLastLayerFilePath()
@@ -3167,6 +3522,7 @@ public partial class FullScreenMapControl
         {
             if (BtnLayerPmTiles != null) BtnLayerPmTiles.Visibility = Visibility.Collapsed;
             if (BtnConfigurePmTiles != null) BtnConfigurePmTiles.Visibility = Visibility.Collapsed;
+            if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Collapsed;
         }
 
         void StyleLayerBtn(Button? btn, bool active)

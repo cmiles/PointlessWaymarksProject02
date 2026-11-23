@@ -245,6 +245,9 @@ public static class TrackStorageService
                 var gpxDir = OfflineDataService.GpxDirectory;
                 var fullPath = await TrackParserService.ExportRecordedTrackToGpxAsync(track, gpxDir);
                 savedTrackInfo = await TrackIndexService.AddOrUpdateTrackFileAsync(fullPath);
+
+                // Auto-sync newly recorded track to Dropbox
+                _ = DropboxSyncService.EnqueueOrUploadTrackAsync(fullPath);
             }
             else if (track.Points.Count > 0)
             {

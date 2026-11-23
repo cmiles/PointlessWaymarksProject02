@@ -65,7 +65,7 @@ namespace PointedHorizons.Services
 
         public const string VersionSearchPattern = "PublishVersion--*.txt";
 
-        private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
+        private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(30) };
 
         public static bool IsAndroidPlatform => OfflineDataService.IsAndroid;
 
@@ -606,53 +606,13 @@ namespace PointedHorizons.Services
                 targetFilePath = Path.Combine(Path.GetTempPath(), fileName);
             }
 
-            statusCallback?.Invoke("Connecting to update server...");
-
-            using (var response = await _httpClient.GetAsync(release.InstallerUrl,
-                       HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-            {
-                response.EnsureSuccessStatusCode();
-
-                var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-                statusCallback?.Invoke(totalBytes > 0
-                    ? $"Downloading package ({totalBytes / (1024.0 * 1024.0):F1} MB)..."
-                    : "Downloading package...");
-
-                await using (var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken))
-                await using (var fileStream =
-                             new FileStream(targetFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
-                {
-                    var buffer = new byte[81920];
-                    long totalRead = 0;
-                    int bytesRead;
-
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
-                    {
-                        await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
-                        totalRead += bytesRead;
-
-                        var percent = totalBytes > 0 ? ((double)totalRead / totalBytes * 100.0) : 0.0;
-                        progress?.Report((totalRead, totalBytes, percent));
-                    }
-
-                    // Checksum validation
-                    if (!string.IsNullOrWhiteSpace(release.InstallerFileSha1))
-                    {
-                        statusCallback?.Invoke("Verifying package integrity (SHA-1)...");
-                        fileStream.Position = 0;
-                        using var sha1 = SHA1.Create();
-                        var hash = await sha1.ComputeHashAsync(fileStream, cancellationToken);
-                        var calculatedHex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
-                        var expectedHex = release.InstallerFileSha1.Replace("-", "").Trim().ToUpperInvariant();
-
-                        if (!string.Equals(calculatedHex, expectedHex, StringComparison.OrdinalIgnoreCase))
-                        {
-                            throw new InvalidOperationException(
-                                $"Package checksum verification failed.\nExpected: {expectedHex}\nComputed: {calculatedHex}");
-                        }
-                    }
-                }
-            }
+            await ResilientDownloader.DownloadFileAsync(
+                release.InstallerUrl,
+                targetFilePath,
+                release.InstallerFileSha1,
+                progress,
+                statusCallback,
+                cancellationToken);
 
             if (isAndroid)
             {

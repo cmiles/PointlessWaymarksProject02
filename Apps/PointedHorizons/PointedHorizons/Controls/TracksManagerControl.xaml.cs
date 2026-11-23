@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using PointedHorizons.Models;
 using PointedHorizons.Services;
@@ -18,6 +19,7 @@ public partial class TracksManagerControl
     private string _filterQuery = string.Empty;
     private bool _isSmallScreen;
     private bool _hasSizedOnce;
+    private readonly Dictionary<string, CheckBox> _trackCheckboxes = new(StringComparer.OrdinalIgnoreCase);
 
     public TracksManagerControl()
     {
@@ -31,7 +33,19 @@ public partial class TracksManagerControl
 
         TrackIndexService.ScanCompleted += (_, _) => { Dispatcher.BeginInvoke(RefreshView); };
 
+        TrackIndexService.TrackVisibilityChanged += (id, isVisible) =>
+        {
+            Dispatcher.BeginInvoke(() => OnTrackVisibilityChanged(id, isVisible));
+        };
+
+        TrackIndexService.AllTracksVisibilityChanged += (isVisible) =>
+        {
+            Dispatcher.BeginInvoke(() => OnAllTracksVisibilityChanged(isVisible));
+        };
+
         OfflineDataService.ConfigChanged += (_, _) => { Dispatcher.BeginInvoke(RefreshFolderDisplay); };
+
+        DropboxSyncService.ConfigurationChanged += (_, _) => { Dispatcher.BeginInvoke(RefreshView); };
 
         if (TracksScrollViewer != null)
         {
@@ -220,6 +234,7 @@ public partial class TracksManagerControl
     {
         if (TracksListPanel == null) return;
         TracksListPanel.Children.Clear();
+        _trackCheckboxes.Clear();
 
         var allTracks = TrackIndexService.Tracks;
         var isDark = ThemeManager.Current.IsDark;
@@ -299,15 +314,36 @@ public partial class TracksManagerControl
 
         var grid = new Grid();
 
-        // Checkbox: Map Visibility
+        // Checkbox: Map Visibility with touch-friendly sizing on mobile/small screens
         var chk = new CheckBox
         {
             IsChecked = track.IsVisibleOnMap,
-            VerticalAlignment = _isSmallScreen ? VerticalAlignment.Top : VerticalAlignment.Center,
-            Margin = _isSmallScreen ? new Thickness(0, 3, 8, 0) : new Thickness(0, 0, 10, 0)
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MinWidth = _isSmallScreen ? 34 : 20,
+            MinHeight = _isSmallScreen ? 34 : 20,
+            Cursor = Cursors.Hand
         };
+        if (_isSmallScreen)
+        {
+            chk.RenderTransform = new ScaleTransform(1.35, 1.35);
+            chk.RenderTransformOrigin = new Point(0.5, 0.5);
+        }
         ToolTipService.SetToolTip(chk, "Show or hide this track on the map");
         chk.Click += (_, _) => { TrackIndexService.SetTrackVisibility(track.Id, chk.IsChecked == true); };
+        _trackCheckboxes[track.Id] = chk;
+
+        // Touch target container border
+        var chkContainer = new Border
+        {
+            Background = new SolidColorBrush(Colors.Transparent),
+            MinWidth = _isSmallScreen ? 44 : 24,
+            MinHeight = _isSmallScreen ? 44 : 24,
+            VerticalAlignment = _isSmallScreen ? VerticalAlignment.Top : VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = _isSmallScreen ? new Thickness(0, 0, 8, 0) : new Thickness(0, 0, 10, 0),
+            Child = chk
+        };
 
         // Track Details Vertical StackPanel
         var detailsPanel = new StackPanel
@@ -406,14 +442,68 @@ public partial class TracksManagerControl
             TrackZoomRequested?.Invoke(this, track);
         };
 
+        // Upload to Dropbox button (visible when Dropbox is configured)
+        Button? btnDropbox = null;
+        if (DropboxSyncService.IsConfigured)
+        {
+            btnDropbox = new Button
+            {
+                Content = _isSmallScreen ? "☁️ Dropbox" : "☁️ Upload to Dropbox",
+                Style = TryFindResource("PillButtonStyle") as Style,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold
+            };
+            ToolTipService.SetToolTip(btnDropbox, "Manually force an upload of this GPS file to Dropbox");
+            btnDropbox.Click += async (_, _) =>
+            {
+                btnDropbox.IsEnabled = false;
+                btnDropbox.Content = "⏳ Uploading...";
+                try
+                {
+                    var result = await DropboxSyncService.UploadTrackFileAsync(track);
+                    if (result.Success)
+                    {
+                        btnDropbox.Content = "✓ Uploaded";
+                        ToolTipService.SetToolTip(btnDropbox, "File successfully uploaded to Dropbox.");
+                        await System.Threading.Tasks.Task.Delay(2500);
+                        btnDropbox.Content = _isSmallScreen ? "☁️ Dropbox" : "☁️ Upload to Dropbox";
+                        ToolTipService.SetToolTip(btnDropbox, "Manually force an upload of this GPS file to Dropbox");
+                    }
+                    else
+                    {
+                        btnDropbox.Content = result.IsOffline ? "⚠️ Offline" : "❌ Failed";
+                        var err = result.ErrorMessage ?? "Unknown upload error";
+                        ToolTipService.SetToolTip(btnDropbox, err);
+                        AppErrorLogService.LogError("Dropbox", $"Upload button failed for '{track.FileName}': {err}");
+                        await System.Threading.Tasks.Task.Delay(4000);
+                        btnDropbox.Content = _isSmallScreen ? "☁️ Dropbox" : "☁️ Upload to Dropbox";
+                        ToolTipService.SetToolTip(btnDropbox, "Manually force an upload of this GPS file to Dropbox");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    btnDropbox.Content = "❌ Error";
+                    ToolTipService.SetToolTip(btnDropbox, ex.Message);
+                    AppErrorLogService.LogError("Dropbox", $"Exception uploading '{track.FileName}': {ex.Message}", ex);
+                    await System.Threading.Tasks.Task.Delay(3000);
+                    btnDropbox.Content = _isSmallScreen ? "☁️ Dropbox" : "☁️ Upload to Dropbox";
+                    ToolTipService.SetToolTip(btnDropbox, "Manually force an upload of this GPS file to Dropbox");
+                }
+                finally
+                {
+                    btnDropbox.IsEnabled = true;
+                }
+            };
+        }
+
         if (_isSmallScreen)
         {
             // Small Screen: CheckBox (Col 0) + Details (Col 1)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            Grid.SetColumn(chk, 0);
-            grid.Children.Add(chk);
+            Grid.SetColumn(chkContainer, 0);
+            grid.Children.Add(chkContainer);
 
             // Row 3: Primary stats (Distance + Elevation) with wrapping
             var primaryStats = $"📏 {track.TotalDistanceKm:F2} km ({track.TotalDistanceKm * 0.621371:F2} mi)";
@@ -454,25 +544,50 @@ public partial class TracksManagerControl
             };
             detailsPanel.Children.Add(txtSecondaryStats);
 
-            // Row 5: Action Button stretched across details width with touch-friendly height
-            btnZoom.HorizontalAlignment = HorizontalAlignment.Stretch;
-            btnZoom.MinHeight = 36;
-            btnZoom.Padding = new Thickness(10, 6, 10, 6);
-            btnZoom.Margin = new Thickness(0, 2, 0, 0);
-            detailsPanel.Children.Add(btnZoom);
+            // Row 5: Action Button(s) stretched across details width with touch-friendly height
+            if (btnDropbox != null)
+            {
+                var actionsGrid = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+                actionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                actionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                btnZoom.HorizontalAlignment = HorizontalAlignment.Stretch;
+                btnZoom.MinHeight = 36;
+                btnZoom.Padding = new Thickness(6, 6, 6, 6);
+                btnZoom.Margin = new Thickness(0, 0, 4, 0);
+                Grid.SetColumn(btnZoom, 0);
+                actionsGrid.Children.Add(btnZoom);
+
+                btnDropbox.HorizontalAlignment = HorizontalAlignment.Stretch;
+                btnDropbox.MinHeight = 36;
+                btnDropbox.Padding = new Thickness(6, 6, 6, 6);
+                btnDropbox.Margin = new Thickness(4, 0, 0, 0);
+                Grid.SetColumn(btnDropbox, 1);
+                actionsGrid.Children.Add(btnDropbox);
+
+                detailsPanel.Children.Add(actionsGrid);
+            }
+            else
+            {
+                btnZoom.HorizontalAlignment = HorizontalAlignment.Stretch;
+                btnZoom.MinHeight = 36;
+                btnZoom.Padding = new Thickness(10, 6, 10, 6);
+                btnZoom.Margin = new Thickness(0, 2, 0, 0);
+                detailsPanel.Children.Add(btnZoom);
+            }
 
             Grid.SetColumn(detailsPanel, 1);
             grid.Children.Add(detailsPanel);
         }
         else
         {
-            // Desktop: CheckBox (Col 0) + Details (Col 1) + Zoom Button (Col 2)
+            // Desktop: CheckBox (Col 0) + Details (Col 1) + Action Buttons (Col 2)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Grid.SetColumn(chk, 0);
-            grid.Children.Add(chk);
+            Grid.SetColumn(chkContainer, 0);
+            grid.Children.Add(chkContainer);
 
             // Stats row with all details wrapped
             var statItems = new List<string>
@@ -505,10 +620,32 @@ public partial class TracksManagerControl
             Grid.SetColumn(detailsPanel, 1);
             grid.Children.Add(detailsPanel);
 
-            btnZoom.VerticalAlignment = VerticalAlignment.Center;
-            btnZoom.Padding = new Thickness(10, 5, 10, 5);
-            Grid.SetColumn(btnZoom, 2);
-            grid.Children.Add(btnZoom);
+            if (btnDropbox != null)
+            {
+                var actionsStack = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                btnZoom.VerticalAlignment = VerticalAlignment.Center;
+                btnZoom.Padding = new Thickness(10, 5, 10, 5);
+                btnZoom.Margin = new Thickness(0, 0, 6, 0);
+                actionsStack.Children.Add(btnZoom);
+
+                btnDropbox.VerticalAlignment = VerticalAlignment.Center;
+                btnDropbox.Padding = new Thickness(10, 5, 10, 5);
+                actionsStack.Children.Add(btnDropbox);
+
+                Grid.SetColumn(actionsStack, 2);
+                grid.Children.Add(actionsStack);
+            }
+            else
+            {
+                btnZoom.VerticalAlignment = VerticalAlignment.Center;
+                btnZoom.Padding = new Thickness(10, 5, 10, 5);
+                Grid.SetColumn(btnZoom, 2);
+                grid.Children.Add(btnZoom);
+            }
         }
 
         card.Child = grid;
@@ -598,13 +735,57 @@ public partial class TracksManagerControl
     private void BtnShowAll_Click(object sender, RoutedEventArgs e)
     {
         TrackIndexService.SetAllVisibility(true);
-        RebuildTrackCards();
     }
 
     private void BtnHideAll_Click(object sender, RoutedEventArgs e)
     {
         TrackIndexService.SetAllVisibility(false);
-        RebuildTrackCards();
+    }
+
+    private void OnTrackVisibilityChanged(string id, bool isVisible)
+    {
+        if (_trackCheckboxes.TryGetValue(id, out var chk))
+        {
+            if (chk.IsChecked != isVisible)
+            {
+                chk.IsChecked = isVisible;
+            }
+        }
+        UpdateSummaryStatsOnly();
+    }
+
+    private void OnAllTracksVisibilityChanged(bool isVisible)
+    {
+        foreach (var chk in _trackCheckboxes.Values)
+        {
+            if (chk.IsChecked != isVisible)
+            {
+                chk.IsChecked = isVisible;
+            }
+        }
+        UpdateSummaryStatsOnly();
+    }
+
+    private void UpdateSummaryStatsOnly()
+    {
+        var allTracks = TrackIndexService.Tracks;
+        var filtered = allTracks.AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(_filterQuery))
+        {
+            var q = _filterQuery.Trim();
+            filtered = filtered.Where(t =>
+                t.TrackName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                t.FileName.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var list = filtered.ToList();
+        var visibleCount = allTracks.Count(t => t.IsVisibleOnMap);
+        var totalDistKm = allTracks.Sum(t => t.TotalDistanceKm);
+
+        var statsText = TrackIndexService.IsScanning
+            ? "🔄 Scanning tracks folder..."
+            : $"Files: {list.Count} / {allTracks.Count} | On Map: {visibleCount} | Dist: {totalDistKm:F1} km ({totalDistKm * 0.621371:F1} mi)";
+        UpdateStatsText(statsText);
     }
 
     #endregion

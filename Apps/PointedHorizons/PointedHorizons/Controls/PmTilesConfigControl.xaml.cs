@@ -241,12 +241,16 @@ public partial class PmTilesConfigControl
             if (CmbStyleFile != null)
             {
                 CmbStyleFile.Items.Clear();
-                CmbStyleFile.Items.Add("(None / Default Styling)");
+                CmbStyleFile.Items.Add(OfflineDataService.DefaultStyleDisplayName);
+
+                var customStyles = availableStyles
+                    .Where(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
                 var selectedStyleIndex = 0;
-                for (var i = 0; i < availableStyles.Count; i++)
+                for (var i = 0; i < customStyles.Count; i++)
                 {
-                    var styleName = availableStyles[i];
+                    var styleName = customStyles[i];
                     CmbStyleFile.Items.Add(styleName);
                     if (!string.IsNullOrEmpty(OfflineDataService.SelectedStyleFile) &&
                         string.Equals(styleName, OfflineDataService.SelectedStyleFile,
@@ -256,14 +260,30 @@ public partial class PmTilesConfigControl
                     }
                 }
 
+                CmbStyleFile.Items.Add(OfflineDataService.NoStyleOptionName);
+
+                var currentStyle = OfflineDataService.SelectedStyleFile;
+                if (string.Equals(currentStyle, "none", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(currentStyle, OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedStyleIndex = CmbStyleFile.Items.Count - 1;
+                }
+                else if (string.IsNullOrEmpty(currentStyle) ||
+                         string.Equals(currentStyle, OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(currentStyle, OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedStyleIndex = 0;
+                }
+
                 CmbStyleFile.SelectedIndex = selectedStyleIndex;
             }
 
             if (TxtStyleFoundCount != null)
             {
-                TxtStyleFoundCount.Text = availableStyles.Count > 0
-                    ? $"({availableStyles.Count} style file{(availableStyles.Count == 1 ? "" : "s")} found)"
-                    : "(No .json files found in folder)";
+                var customCount = availableStyles.Count(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase));
+                TxtStyleFoundCount.Text = customCount > 0
+                    ? $"({customCount} additional style file{(customCount == 1 ? "" : "s")} found)"
+                    : "(Default bundled style active)";
             }
 
             RebuildLayersList();
@@ -502,14 +522,30 @@ public partial class PmTilesConfigControl
 
         // Save selected style file
         if (CmbStyleFile is { SelectedItem: string selectedStyle } &&
-            !string.IsNullOrWhiteSpace(selectedStyle) &&
-            !selectedStyle.StartsWith("(", StringComparison.Ordinal))
+            !string.IsNullOrWhiteSpace(selectedStyle))
         {
-            OfflineDataService.SelectedStyleFile = selectedStyle;
+            if (selectedStyle.Equals(OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase) ||
+                selectedStyle.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+            }
+            else if (selectedStyle.Equals(OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase) ||
+                     selectedStyle.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                OfflineDataService.SelectedStyleFile = "none";
+            }
+            else if (!selectedStyle.StartsWith("(", StringComparison.Ordinal))
+            {
+                OfflineDataService.SelectedStyleFile = selectedStyle;
+            }
+            else
+            {
+                OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+            }
         }
         else
         {
-            OfflineDataService.SelectedStyleFile = null;
+            OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
         }
 
         for (var i = 0; i < _workingLayers.Count; i++)

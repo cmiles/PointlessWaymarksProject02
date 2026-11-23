@@ -163,9 +163,10 @@ public static class GeolocationService
     /// Configured for high battery efficiency by default.
     /// </summary>
     public static void StartTracking(Action<GeoPosition> onUpdate, Action<string>? onError = null,
-        bool startBackgroundService = true)
+        bool startBackgroundService = true, GeoPosition? immediatePosition = null)
     {
         _isTracking = true;
+        GpsPingService.OnGpsStarted(immediatePosition);
 
         Action<double, double, object?, object?, object?> onCoords = (lat, lon, altObj, accObj, headObj) =>
         {
@@ -177,7 +178,9 @@ public static class GeolocationService
             double? heading = headObj is double dHead
                 ? dHead
                 : (double.TryParse(headObj?.ToString(), out var ph) ? ph : null);
-            onUpdate(new GeoPosition(lat, lon, alt, acc, DateTime.UtcNow, heading));
+            var pos = new GeoPosition(lat, lon, alt, acc, DateTime.UtcNow, heading);
+            GpsPingService.OnPositionReceived(pos);
+            onUpdate(pos);
         };
 
         Action<string> onErr = (msg) =>
@@ -191,6 +194,7 @@ public static class GeolocationService
         BackgroundLocationBridge.NativePositionReceived = (pos) =>
         {
             if (!_isTracking) return;
+            GpsPingService.OnPositionReceived(pos);
             onUpdate(pos);
         };
 
@@ -208,10 +212,10 @@ public static class GeolocationService
 
         // Always force high accuracy to ensure genuine GPS satellite hardware fixes and avoid cell/wifi positioning
         const bool highAcc = true;
-        // In power saver mode, accept cached positions based on configured interval and avoid aggressive GPS wakeups
-        var intervalMs = PowerSaverIntervalSeconds * 1000;
-        var maxAgeMs = intervalMs;
-        var timeoutMs = Math.Max(intervalMs + 5000, 15000);
+        // Require fresh satellite fix on startup (maxAge 0) and allow up to 2 minutes for cold GPS satellite acquisition
+        // so delayed GPS start or time-to-first-fix doesn't cause premature timeouts.
+        const int maxAgeMs = 0;
+        const int timeoutMs = 120000;
 
         try
         {
@@ -260,9 +264,10 @@ public static class GeolocationService
     /// <summary>
     /// Stops live GPS tracking and stops any active background service.
     /// </summary>
-    public static void StopTracking()
+    public static void StopTracking(GeoPosition? finalPosition = null)
     {
         _isTracking = false;
+        GpsPingService.OnGpsStopped(finalPosition);
 
         try
         {

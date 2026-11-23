@@ -858,6 +858,7 @@ public static class TrackParserService
                         }
 
                         doc.Save(fullPath);
+                        _ = DropboxSyncService.EnqueueOrUploadWaypointsAsync(fullPath);
                         return fullPath;
                     }
                 }
@@ -886,6 +887,7 @@ public static class TrackParserService
             );
 
             newDoc.Save(fullPath);
+            _ = DropboxSyncService.EnqueueOrUploadWaypointsAsync(fullPath);
             return fullPath;
         });
     }
@@ -1031,6 +1033,10 @@ public static class TrackParserService
                 }
 
                 doc.Save(filePath);
+                if (Path.GetFileName(filePath).Equals("waypoints.gpx", StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = DropboxSyncService.EnqueueOrUploadWaypointsAsync(filePath);
+                }
                 return true;
             }
             catch (Exception ex)

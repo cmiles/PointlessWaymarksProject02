@@ -4,28 +4,52 @@ This folder contains scripts to generate offline vector basemaps, vector contour
 
 ---
 
-## 1. Vector Base Map Extraction (`Extract-StateBaseMaps.ps1`)
-Extracts OpenStreetMap vector basemaps directly from daily planet builds on `build.protomaps.com` using Docker and HTTP range requests.
+## 1. Vector Base Map Generation (`Extract-StateBaseMaps.ps1`)
+
+Generates state-level offline PMTiles vector basemaps with outdoor recreation features (trails, dirt roads/tracks, trailheads, campsites, toilets, drinking water, peaks, shelters, picnic sites) enabled starting at minzoom 8 so `topo_style.json` has complete control over their styling and visibility at wider zoom levels. Sidewalks are included starting at minzoom 11.
+
+Supports two operational modes:
+
+### Mode 1: `Build` (Default & Recommended)
+Downloads official Geofabrik OpenStreetMap (`.osm.pbf`) state extracts and builds custom vector PMTiles using a custom Protomaps Planetiler pipeline inside Docker (`protomaps-basemap-outdoor`).
+- **Trails, paths, tracks, dirt roads, trailheads, campsites, toilets, drinking water, peaks**: minzoom 8 (allows `topo_style.json` to reveal them at wide zooms like zoom 10 on mobile).
+- **Urban residential sidewalks**: minzoom 11 (avoids mobile tile bloat in dense cities).
+- Caches source `.osm.pbf` files and shared auxiliary sources (Natural Earth, water polygons, daylight landcover, Wikidata QRank) in `OsmDir` (`M:\PointlessWaymarksPublications\osm\sources`) for fast repeated builds.
 
 ```powershell
-# Extract a single state:
+# Build basemap + contours/hillshade/terrain-rgb for Arizona:
 .\Extract-StateBaseMaps.ps1 -States "Arizona"
-.\Extract-StateBaseMaps.ps1 -States "UT"
+.\Extract-StateBaseMaps.ps1 -States "AZ"
 
-# Extract multiple states as separate files:
+# Build multiple states as separate files:
 .\Extract-StateBaseMaps.ps1 -States "AZ", "UT", "CO", "NM"
 
-# Extract a single combined PMTiles file for multiple states:
-.\Extract-StateBaseMaps.ps1 -States "AZ", "UT" -Combined
+# Build basemap only (skip elevation/contours/hillshade):
+.\Extract-StateBaseMaps.ps1 -States "AZ" -BaseMapOnly
 
-# Extract all 48 Contiguous US States (+ DC):
+# Build all 48 Contiguous US States (+ DC):
 .\Extract-StateBaseMaps.ps1 -States "All"
 
-# Preview tile count and download size without transferring:
+# Force rebuild (re-download latest OSM extract and overwrite existing PMTiles):
+.\Extract-StateBaseMaps.ps1 -States "AZ" -Overwrite
+
+# Preview actions without downloading or building:
 .\Extract-StateBaseMaps.ps1 -States "Washington" -DryRun
 
 # List all state codes and bounding boxes:
 .\Extract-StateBaseMaps.ps1 -List
+```
+
+### Mode 2: `Extract` (Fallback)
+Extracts vector basemaps directly from upstream daily planet builds on `build.protomaps.com` using `go-pmtiles` and HTTP range requests.
+*(Note: Upstream planet builds omit trails below zoom 13 and campgrounds/amenities below zoom 14).*
+
+```powershell
+# Extract upstream planet tiles for Arizona:
+.\Extract-StateBaseMaps.ps1 -States "Arizona" -Mode Extract
+
+# Extract a single combined PMTiles file for multiple states:
+.\Extract-StateBaseMaps.ps1 -States "AZ", "UT" -Mode Extract -Combined
 ```
 
 ---
@@ -63,7 +87,7 @@ All intermediate files are processed in container memory/overlay storage (`/tmp`
 
 ## 3. Universal MapLibre Style (`topo_style.json`)
 
-`topo_style.json` is a state-agnostic MapLibre style that works with **any state or custom basemap**:
+`topo_style.json` (located in `PointedHorizons/PointedHorizons/topo_style.json` and bundled with all builds/packages) is a state-agnostic MapLibre style that works with **any state or custom basemap**:
 
 - **Generic Source IDs**:
   - `base`: Vector basemap (OSM roads, landcover, water, places, POIs from `Extract-StateBaseMaps.ps1`)
