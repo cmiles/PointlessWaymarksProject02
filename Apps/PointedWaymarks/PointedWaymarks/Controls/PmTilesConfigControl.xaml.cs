@@ -1,0 +1,657 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using PointedWaymarks.Services;
+
+namespace PointedWaymarks.Controls;
+
+public partial class PmTilesConfigControl
+{
+    public event EventHandler? CloseRequested;
+    public event EventHandler? ApplyAndUseRequested;
+
+    private List<PmTileLayerConfig> _workingLayers = [];
+
+    private bool _isCompact;
+
+    public PmTilesConfigControl()
+    {
+        InitializeComponent();
+        Loaded += PmTilesConfigControl_Loaded;
+        SizeChanged += PmTilesConfigControl_SizeChanged;
+
+        ThemeManager.Current.ThemeChanged += (_, _) => { Dispatcher.BeginInvoke(() => UpdateTheme()); };
+
+        OfflineDataService.ConfigChanged += (_, _) => { Dispatcher.BeginInvoke(() => RefreshView()); };
+
+        if (CardBorder != null)
+        {
+            CardBorder.MouseWheel += (_, e) =>
+            {
+                if (DialogScrollViewer != null)
+                {
+                    DialogScrollViewer.ScrollToVerticalOffset(DialogScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                    e.Handled = true;
+                }
+            };
+        }
+
+        if (DialogScrollViewer != null)
+        {
+            DialogScrollViewer.MouseWheel += (_, e) =>
+            {
+                DialogScrollViewer.ScrollToVerticalOffset(DialogScrollViewer.VerticalOffset - (e.Delta / 2.0));
+                e.Handled = true;
+            };
+        }
+    }
+
+    private void PmTilesConfigControl_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize is { Width: > 0, Height: > 0 })
+        {
+            SetCompactMode(e.NewSize.Width < 600 || e.NewSize.Height < 600);
+        }
+    }
+
+    public void SetCompactMode(bool isCompact)
+    {
+        var changed = _isCompact != isCompact;
+        _isCompact = isCompact;
+
+        if (CardBorder != null)
+        {
+            if (isCompact)
+            {
+                CardBorder.MaxWidth = double.PositiveInfinity;
+                CardBorder.HorizontalAlignment = HorizontalAlignment.Stretch;
+                CardBorder.Margin = new Thickness(4, 6, 4, 6);
+                CardBorder.Padding = new Thickness(12, 10, 12, 10);
+            }
+            else
+            {
+                CardBorder.MaxWidth = 520;
+                CardBorder.HorizontalAlignment = HorizontalAlignment.Center;
+                CardBorder.Margin = new Thickness(8, 10, 8, 10);
+                CardBorder.Padding = new Thickness(14, 12, 14, 12);
+            }
+        }
+
+        if (BtnCloseDialog != null)
+        {
+            BtnCloseDialog.MinHeight = isCompact ? 44 : 0;
+            BtnCloseDialog.MinWidth = isCompact ? 44 : 0;
+            BtnCloseDialog.FontSize = isCompact ? 14 : 11;
+            BtnCloseDialog.Padding = isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(7, 3, 7, 3);
+        }
+
+        if (BtnGrantStoragePermission != null)
+        {
+            BtnGrantStoragePermission.MinHeight = isCompact ? 44 : 0;
+            BtnGrantStoragePermission.Padding = isCompact ? new Thickness(14, 10, 14, 10) : new Thickness(10, 5, 10, 5);
+            BtnGrantStoragePermission.FontSize = isCompact ? 12 : 10;
+        }
+
+        Button?[] resetBtns = [BtnResetPmTiles, BtnResetDem, BtnResetGpx];
+        foreach (var b in resetBtns)
+        {
+            if (b != null)
+            {
+                b.MinHeight = isCompact ? 42 : 0;
+                b.MinWidth = isCompact ? 72 : 0;
+                b.Padding = isCompact ? new Thickness(12, 8, 12, 8) : new Thickness(6, 4, 6, 4);
+                b.FontSize = isCompact ? 12 : 10;
+            }
+        }
+
+        TextBox?[] textboxes = [TxtPmTilesDir, TxtDemDir, TxtGpxDir];
+        foreach (var tb in textboxes)
+        {
+            if (tb != null)
+            {
+                tb.MinHeight = isCompact ? 42 : 0;
+                tb.Padding = isCompact ? new Thickness(8, 8, 8, 8) : new Thickness(6, 4, 6, 4);
+                tb.FontSize = isCompact ? 12 : 11;
+            }
+        }
+
+        if (BtnRefreshFiles != null)
+        {
+            BtnRefreshFiles.MinHeight = isCompact ? 42 : 0;
+            BtnRefreshFiles.Padding = isCompact ? new Thickness(14, 8, 14, 8) : new Thickness(7, 3, 7, 3);
+            BtnRefreshFiles.FontSize = isCompact ? 12 : 10;
+        }
+
+        if (CmbStyleFile != null)
+        {
+            CmbStyleFile.Height = isCompact ? 42 : 28;
+            CmbStyleFile.FontSize = isCompact ? 12.5 : 11;
+        }
+
+        if (BtnCancel != null)
+        {
+            BtnCancel.MinHeight = isCompact ? 48 : 0;
+            BtnCancel.Padding = isCompact ? new Thickness(16, 10, 16, 10) : new Thickness(10, 5, 10, 5);
+            BtnCancel.FontSize = isCompact ? 13 : 11;
+        }
+
+        if (BtnSaveOnly != null)
+        {
+            BtnSaveOnly.MinHeight = isCompact ? 48 : 0;
+            BtnSaveOnly.Padding = isCompact ? new Thickness(16, 10, 16, 10) : new Thickness(10, 5, 10, 5);
+            BtnSaveOnly.FontSize = isCompact ? 13 : 11;
+        }
+
+        if (BtnApplyAndUse != null)
+        {
+            BtnApplyAndUse.MinHeight = isCompact ? 48 : 0;
+            BtnApplyAndUse.Padding = isCompact ? new Thickness(20, 10, 20, 10) : new Thickness(12, 5, 12, 5);
+            BtnApplyAndUse.FontSize = isCompact ? 13 : 11;
+        }
+
+        if (changed)
+        {
+            RebuildLayersList();
+        }
+    }
+
+    private void PmTilesConfigControl_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            UpdateTheme();
+            RefreshView();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PmTilesConfigControl] Loaded error: {ex.Message}");
+        }
+    }
+
+    public void RefreshView()
+    {
+        try
+        {
+            TxtPmTilesDir.Text = OfflineDataService.PmTilesDirectory;
+            TxtDemDir.Text = OfflineDataService.DemDirectory;
+            TxtGpxDir.Text = OfflineDataService.GpxDirectory;
+
+            var canConfig = OfflineDataService.CanConfigurePaths;
+            TxtPmTilesDir.IsReadOnly = !canConfig;
+            TxtDemDir.IsReadOnly = !canConfig;
+            TxtGpxDir.IsReadOnly = !canConfig;
+            BtnResetPmTiles.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            BtnResetDem.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            BtnResetGpx.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+
+            var hasStoragePermission = StoragePermissionBridge.HasAllFilesAccess?.Invoke() ?? true;
+            if (PermissionWarningBorder != null)
+            {
+                PermissionWarningBorder.Visibility = hasStoragePermission ? Visibility.Collapsed : Visibility.Visible;
+            }
+
+            if (!hasStoragePermission)
+            {
+                TxtStorageHint.Text =
+                    "⚠️ Action needed: Android is restricting Pointed Horizons from accessing files placed in public storage. Please tap 'Grant All Files Access' above.";
+            }
+            else if (OfflineDataService.IsAndroid)
+            {
+                TxtStorageHint.Text =
+                    "📱 Android: Folders are located in Documents/PointedHorizons and Download/PointedHorizons. Connect via USB or use a file manager to add files.";
+            }
+            else
+            {
+                TxtStorageHint.Text =
+                    "Downloaded DEMs are automatically cached here. You can also add offline .hgt or .zip files directly.";
+            }
+
+            var demCount = OfflineDataService.GetLocalDemFileCount();
+            var peaksCount = OfflineDataService.GetLocalPeaksFileCount();
+            if (demCount > 0)
+            {
+                TxtDemStatus.Text = peaksCount > 0
+                    ? $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} and {peaksCount} companion peak file{(peaksCount == 1 ? "" : "s")} found"
+                    : $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} found (0 companion .peaks.json files found)";
+            }
+            else
+            {
+                TxtDemStatus.Text = peaksCount > 0
+                    ? $"No local DEM files found ({peaksCount} companion .peaks.json file{(peaksCount == 1 ? "" : "s")} found)"
+                    : "No local DEM files currently in folder (network DEMs will be cached when loaded)";
+            }
+
+            _workingLayers =
+            [
+                .. OfflineDataService.GetConfiguredLayers().Select(l => new PmTileLayerConfig
+                {
+                    FileName = l.FileName,
+                    IsEnabled = l.IsEnabled,
+                    Opacity = l.Opacity,
+                    Order = l.Order
+                }).OrderBy(l => l.Order)
+            ];
+
+            // Populate Style Files
+            var availableStyles = OfflineDataService.GetAvailableStyleFiles();
+            if (CmbStyleFile != null)
+            {
+                CmbStyleFile.Items.Clear();
+                CmbStyleFile.Items.Add(OfflineDataService.DefaultStyleDisplayName);
+
+                var customStyles = availableStyles
+                    .Where(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                var selectedStyleIndex = 0;
+                for (var i = 0; i < customStyles.Count; i++)
+                {
+                    var styleName = customStyles[i];
+                    CmbStyleFile.Items.Add(styleName);
+                    if (!string.IsNullOrEmpty(OfflineDataService.SelectedStyleFile) &&
+                        string.Equals(styleName, OfflineDataService.SelectedStyleFile,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedStyleIndex = i + 1;
+                    }
+                }
+
+                CmbStyleFile.Items.Add(OfflineDataService.NoStyleOptionName);
+
+                var currentStyle = OfflineDataService.SelectedStyleFile;
+                if (string.Equals(currentStyle, "none", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(currentStyle, OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedStyleIndex = CmbStyleFile.Items.Count - 1;
+                }
+                else if (string.IsNullOrEmpty(currentStyle) ||
+                         string.Equals(currentStyle, OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(currentStyle, OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedStyleIndex = 0;
+                }
+
+                CmbStyleFile.SelectedIndex = selectedStyleIndex;
+            }
+
+            if (TxtStyleFoundCount != null)
+            {
+                var customCount = availableStyles.Count(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase));
+                TxtStyleFoundCount.Text = customCount > 0
+                    ? $"({customCount} additional style file{(customCount == 1 ? "" : "s")} found)"
+                    : "(Default bundled style active)";
+            }
+
+            RebuildLayersList();
+            UpdateTheme(ThemeManager.Current.IsDark);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PmTilesConfigControl] RefreshView error: {ex.Message}");
+        }
+    }
+
+    private void RebuildLayersList()
+    {
+        if (LayersListPanel == null) return;
+        LayersListPanel.Children.Clear();
+
+        try
+        {
+            var availableFiles = OfflineDataService.GetAvailablePmTileFiles();
+
+            if (availableFiles.Count == 0)
+            {
+                if (NoFilesBorder != null) NoFilesBorder.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (NoFilesBorder != null) NoFilesBorder.Visibility = Visibility.Collapsed;
+
+            var tm = ThemeManager.Current;
+            var pillStyle = TryFindResource("PillButtonStyle") as Style;
+
+            for (var i = 0; i < _workingLayers.Count; i++)
+            {
+                var index = i;
+                var layer = _workingLayers[i];
+                var fileInfo = availableFiles.FirstOrDefault(f =>
+                    string.Equals(f.FileName, layer.FileName, StringComparison.OrdinalIgnoreCase));
+
+                var rowBorder = new Border
+                {
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = tm.MapOverlayBorder,
+                    Background = tm.MapOverlayBackground,
+                    CornerRadius = new CornerRadius(6),
+                    Padding = _isCompact ? new Thickness(10, 8, 10, 8) : new Thickness(8, 6, 8, 6),
+                    Margin = _isCompact ? new Thickness(0, 4, 0, 6) : new Thickness(0, 2, 0, 4)
+                };
+
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                // 1. Enable Checkbox
+                var chk = new CheckBox
+                {
+                    IsChecked = layer.IsEnabled,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    MinHeight = _isCompact ? 36 : 0,
+                    MinWidth = _isCompact ? 36 : 0,
+                    Margin = _isCompact ? new Thickness(2, 0, 10, 0) : new Thickness(0, 0, 8, 0)
+                };
+                chk.Checked += (_, _) => layer.IsEnabled = true;
+                chk.Unchecked += (_, _) => layer.IsEnabled = false;
+                Grid.SetColumn(chk, 0);
+                grid.Children.Add(chk);
+
+                // 2. File Name & Size
+                var namePanel = new StackPanel
+                    { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
+                var txtName = new TextBlock
+                {
+                    Text = layer.FileName,
+                    FontSize = _isCompact ? 13 : 11,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = tm.TextPrimary,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    TextWrapping = TextWrapping.NoWrap
+                };
+                var txtSize = new TextBlock
+                {
+                    Text = fileInfo != null
+                        ? (fileInfo.IsValidArchive
+                            ? $"Size: {fileInfo.FormattedSize}"
+                            : $"⚠️ {fileInfo.ArchiveFormatError} ({fileInfo.FormattedSize})")
+                        : "Local PMTiles file",
+                    FontSize = _isCompact ? 11 : 10,
+                    Foreground = fileInfo is { IsValidArchive: false }
+                        ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
+                        : tm.TextSecondary,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    TextWrapping = TextWrapping.NoWrap
+                };
+                namePanel.Children.Add(txtName);
+                namePanel.Children.Add(txtSize);
+                Grid.SetColumn(namePanel, 1);
+                grid.Children.Add(namePanel);
+
+                // 3. Opacity Selector Button (cycles 100% -> 75% -> 50% -> 25%)
+                var btnOpacity = new Button
+                {
+                    Content = $"{(int)(layer.Opacity * 100)}%",
+                    Style = pillStyle,
+                    Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(6, 2, 6, 2),
+                    MinHeight = _isCompact ? 42 : 0,
+                    MinWidth = _isCompact ? 56 : 0,
+                    Margin = _isCompact ? new Thickness(4, 0, 8, 0) : new Thickness(4, 0, 6, 0),
+                    FontSize = _isCompact ? 12 : 10,
+                    FontWeight = FontWeights.SemiBold
+                };
+                ToolTipService.SetToolTip(btnOpacity, "Click to cycle layer opacity (100% / 75% / 50% / 25%)");
+                btnOpacity.Click += (_, _) =>
+                {
+                    if (layer.Opacity >= 0.95) layer.Opacity = 0.75;
+                    else if (layer.Opacity >= 0.7) layer.Opacity = 0.50;
+                    else if (layer.Opacity >= 0.45) layer.Opacity = 0.25;
+                    else layer.Opacity = 1.0;
+
+                    btnOpacity.Content = $"{(int)(layer.Opacity * 100)}%";
+                };
+                Grid.SetColumn(btnOpacity, 2);
+                grid.Children.Add(btnOpacity);
+
+                // 4. Up / Down Reorder Buttons
+                var orderPanel = new StackPanel
+                    { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var btnUp = new Button
+                {
+                    Content = "▲",
+                    Style = pillStyle,
+                    Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(5, 2, 5, 2),
+                    MinHeight = _isCompact ? 42 : 0,
+                    MinWidth = _isCompact ? 42 : 0,
+                    Margin = _isCompact ? new Thickness(2, 0, 4, 0) : new Thickness(1, 0, 2, 0),
+                    FontSize = _isCompact ? 14 : 9,
+                    IsEnabled = index > 0
+                };
+                btnUp.Click += (_, _) => MoveLayer(index, -1);
+
+                var btnDown = new Button
+                {
+                    Content = "▼",
+                    Style = pillStyle,
+                    Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(5, 2, 5, 2),
+                    MinHeight = _isCompact ? 42 : 0,
+                    MinWidth = _isCompact ? 42 : 0,
+                    Margin = _isCompact ? new Thickness(4, 0, 0, 0) : new Thickness(1, 0, 0, 0),
+                    FontSize = _isCompact ? 14 : 9,
+                    IsEnabled = index < _workingLayers.Count - 1
+                };
+                btnDown.Click += (_, _) => MoveLayer(index, 1);
+
+                orderPanel.Children.Add(btnUp);
+                orderPanel.Children.Add(btnDown);
+                Grid.SetColumn(orderPanel, 3);
+                grid.Children.Add(orderPanel);
+
+                rowBorder.Child = grid;
+                LayersListPanel.Children.Add(rowBorder);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PmTilesConfigControl] RebuildLayersList error: {ex.Message}");
+        }
+    }
+
+    private void MoveLayer(int index, int direction)
+    {
+        var target = index + direction;
+        if (target < 0 || target >= _workingLayers.Count) return;
+
+        var temp = _workingLayers[index];
+        _workingLayers[index] = _workingLayers[target];
+        _workingLayers[target] = temp;
+
+        for (var i = 0; i < _workingLayers.Count; i++)
+        {
+            _workingLayers[i].Order = i;
+        }
+
+        RebuildLayersList();
+    }
+
+    private void BtnGrantStoragePermission_Click(object sender, RoutedEventArgs e)
+    {
+        StoragePermissionBridge.RequestAllFilesAccess?.Invoke();
+    }
+
+    private void BtnRefreshFiles_Click(object sender, RoutedEventArgs e)
+    {
+        OfflineDataService.EnsureDirectoriesExist();
+        RefreshView();
+    }
+
+    private void BtnResetPmTiles_Click(object sender, RoutedEventArgs e)
+    {
+        TxtPmTilesDir.Text = OfflineDataService.DefaultPhotinoPmTilesDir;
+    }
+
+    private void BtnResetDem_Click(object sender, RoutedEventArgs e)
+    {
+        TxtDemDir.Text = OfflineDataService.DefaultPhotinoDemDir;
+    }
+
+    private void BtnResetGpx_Click(object sender, RoutedEventArgs e)
+    {
+        TxtGpxDir.Text = OfflineDataService.DefaultPhotinoGpxDir;
+    }
+
+    private void BtnClose_Click(object sender, RoutedEventArgs e)
+    {
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void BtnSaveOnly_Click(object sender, RoutedEventArgs e)
+    {
+        SaveData();
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void BtnApplyAndUse_Click(object sender, RoutedEventArgs e)
+    {
+        SaveData();
+        ApplyAndUseRequested?.Invoke(this, EventArgs.Empty);
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SaveData()
+    {
+        if (OfflineDataService.CanConfigurePaths)
+        {
+            OfflineDataService.SetCustomPaths(TxtPmTilesDir.Text, TxtDemDir.Text, TxtGpxDir.Text);
+        }
+
+        // Save selected style file
+        if (CmbStyleFile is { SelectedItem: string selectedStyle } &&
+            !string.IsNullOrWhiteSpace(selectedStyle))
+        {
+            if (selectedStyle.Equals(OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase) ||
+                selectedStyle.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+            }
+            else if (selectedStyle.Equals(OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase) ||
+                     selectedStyle.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                OfflineDataService.SelectedStyleFile = "none";
+            }
+            else if (!selectedStyle.StartsWith("(", StringComparison.Ordinal))
+            {
+                OfflineDataService.SelectedStyleFile = selectedStyle;
+            }
+            else
+            {
+                OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+            }
+        }
+        else
+        {
+            OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+        }
+
+        for (var i = 0; i < _workingLayers.Count; i++)
+        {
+            _workingLayers[i].Order = i;
+        }
+
+        OfflineDataService.SaveConfiguredLayers(_workingLayers);
+    }
+
+    public void UpdateTheme(bool _ = false)
+    {
+        var tm = ThemeManager.Current;
+
+        if (CardBorder != null)
+        {
+            CardBorder.Background = tm.HeaderBackground;
+            CardBorder.BorderBrush = tm.HeaderBorder;
+        }
+
+        if (Divider1 != null) Divider1.Background = tm.HeaderBorder;
+        if (Divider2 != null) Divider2.Background = tm.HeaderBorder;
+        if (Divider3 != null) Divider3.Background = tm.HeaderBorder;
+        if (Divider4 != null) Divider4.Background = tm.HeaderBorder;
+
+        if (TxtDialogTitle != null) TxtDialogTitle.Foreground = tm.TextPrimary;
+        if (TxtSectionFolders != null) TxtSectionFolders.Foreground = tm.Accent;
+        if (TxtSectionLayers != null) TxtSectionLayers.Foreground = tm.Accent;
+        if (TxtSectionStyle != null) TxtSectionStyle.Foreground = tm.Accent;
+        if (TxtLayerInstructions != null) TxtLayerInstructions.Foreground = tm.TextSecondary;
+        if (TxtStyleInstructions != null) TxtStyleInstructions.Foreground = tm.TextSecondary;
+        if (TxtStyleFoundCount != null) TxtStyleFoundCount.Foreground = tm.TextSecondary;
+
+        if (CmbStyleFile != null)
+        {
+            CmbStyleFile.Background = tm.ButtonInactiveBackground;
+            CmbStyleFile.Foreground = tm.TextPrimary;
+            CmbStyleFile.BorderBrush = tm.ButtonInactiveBorder;
+        }
+
+        if (TxtPmTilesDir != null)
+        {
+            TxtPmTilesDir.Background = tm.ButtonInactiveBackground;
+            TxtPmTilesDir.Foreground = tm.TextPrimary;
+            TxtPmTilesDir.BorderBrush = tm.ButtonInactiveBorder;
+        }
+
+        if (TxtDemDir != null)
+        {
+            TxtDemDir.Background = tm.ButtonInactiveBackground;
+            TxtDemDir.Foreground = tm.TextPrimary;
+            TxtDemDir.BorderBrush = tm.ButtonInactiveBorder;
+        }
+
+        if (TxtGpxDir != null)
+        {
+            TxtGpxDir.Background = tm.ButtonInactiveBackground;
+            TxtGpxDir.Foreground = tm.TextPrimary;
+            TxtGpxDir.BorderBrush = tm.ButtonInactiveBorder;
+        }
+
+        if (StorageInfoBadge != null)
+        {
+            StorageInfoBadge.Background = tm.MapOverlayBackground;
+            StorageInfoBadge.BorderBrush = tm.MapOverlayBorder;
+        }
+
+        if (TxtDemStatus != null) TxtDemStatus.Foreground = tm.TextPrimary;
+        if (TxtStorageHint != null) TxtStorageHint.Foreground = tm.TextSecondary;
+
+        if (NoFilesBorder != null)
+        {
+            NoFilesBorder.Background = tm.MapOverlayBackground;
+            NoFilesBorder.BorderBrush = tm.MapOverlayBorder;
+        }
+
+        if (TxtNoFiles != null) TxtNoFiles.Foreground = tm.TextSecondary;
+
+        if (PermissionWarningBorder != null)
+        {
+            PermissionWarningBorder.Background = tm.IsDark
+                ? new SolidColorBrush(Color.FromArgb(45, 245, 158, 11))
+                : new SolidColorBrush(Color.FromArgb(35, 245, 158, 11));
+            PermissionWarningBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(180, 245, 158, 11));
+        }
+
+        if (TxtPermissionWarningTitle != null)
+        {
+            TxtPermissionWarningTitle.Foreground = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11));
+        }
+
+        if (TxtPermissionWarningMsg != null)
+        {
+            TxtPermissionWarningMsg.Foreground = tm.TextPrimary;
+        }
+
+        if (BtnGrantStoragePermission != null)
+        {
+            BtnGrantStoragePermission.Background = new SolidColorBrush(Color.FromArgb(230, 217, 119, 6));
+            BtnGrantStoragePermission.Foreground = new SolidColorBrush(Colors.White);
+        }
+
+        if (BtnApplyAndUse != null)
+        {
+            BtnApplyAndUse.Background = tm.Accent;
+            BtnApplyAndUse.Foreground = new SolidColorBrush(Colors.White);
+        }
+    }
+}

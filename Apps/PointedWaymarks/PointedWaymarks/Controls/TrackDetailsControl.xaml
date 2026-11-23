@@ -1,0 +1,169 @@
+<UserControl x:Class="PointedWaymarks.Controls.TrackDetailsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="360">
+
+    <Grid Background="{StaticResource AppBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Track Selector / Title -->
+        <Border Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}" BorderBrush="{StaticResource HeaderBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Vertical">
+                    <TextBlock Text="TRACK DETAILS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <ComboBox ItemsSource="{Binding ActiveDocument.Tracks}" SelectedItem="{Binding ActiveTrack, Mode=TwoWay}" DisplayMemberPath="Name" Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold"/>
+                </StackPanel>
+
+                <Button Grid.Column="1" Content="✏️ Edit Mode" Command="{Binding ToggleTrackEditModeCommand}" Style="{StaticResource PillButtonStyle}" VerticalAlignment="Bottom" Margin="6,0,0,0" Padding="8,4" FontSize="10" FontWeight="Bold"/>
+            </Grid>
+        </Border>
+
+        <!-- Metrics & Tools Cards -->
+        <StackPanel Grid.Row="1" Orientation="Vertical" Margin="10,8">
+            <!-- Metrics Grid -->
+            <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Distance -->
+                    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Margin="0,0,6,8">
+                        <TextBlock Text="DISTANCE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock FontSize="13" FontWeight="Bold" Foreground="{StaticResource SkyAccentBrush}">
+                            <Run Text="{Binding ActiveTrack.TotalDistanceMiles, StringFormat='{}{0:F2}'}"/><Run Text=" mi" FontSize="10"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding ActiveTrack.TotalDistanceKm, StringFormat='{}{0:F2} km'}" FontSize="9" Foreground="{StaticResource TextMutedBrush}"/>
+                    </StackPanel>
+
+                    <!-- Elevation Gain -->
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Vertical" Margin="0,0,6,8">
+                        <TextBlock Text="CLIMB / DESCENT" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource EmeraldAccentBrush}">
+                            <Run Text="+ "/><Run Text="{Binding ActiveTrack.TotalClimbFeet, StringFormat='{}{0:N0}'}"/><Run Text=" ft" FontSize="9"/>
+                        </TextBlock>
+                        <TextBlock FontSize="11" Foreground="{StaticResource RedAccentBrush}">
+                            <Run Text="- "/><Run Text="{Binding ActiveTrack.TotalDescentFeet, StringFormat='{}{0:N0}'}"/><Run Text=" ft" FontSize="9"/>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <!-- Min / Max Elevation -->
+                    <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Vertical" Margin="0,0,0,8">
+                        <TextBlock Text="ELEV RANGE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock FontSize="11" Foreground="{StaticResource TextHeadingBrush}">
+                            <Run Text="{Binding ActiveTrack.MinElevationFeet, StringFormat='{}{0:N0}'}"/><Run Text=" - "/><Run Text="{Binding ActiveTrack.MaxElevationFeet, StringFormat='{}{0:N0}'}"/><Run Text=" ft" FontSize="9"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding ActiveTrack.PointCount, StringFormat='{}{0:N0} points'}" FontSize="9" Foreground="{StaticResource TextMutedBrush}"/>
+                    </StackPanel>
+
+                    <!-- Duration -->
+                    <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Vertical">
+                        <TextBlock Text="DURATION" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Text="{Binding ActiveTrack.Duration, StringFormat='{}{0:hh\\:mm\\:ss}'}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                    </StackPanel>
+
+                    <!-- Avg Speed -->
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Vertical">
+                        <TextBlock Text="AVG SPEED" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}">
+                            <Run Text="{Binding ActiveTrack.AvgSpeedMph, StringFormat='{}{0:F1}'}"/><Run Text=" mph" FontSize="9"/>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <!-- Actions -->
+                    <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Button Content="⇄ Reverse" Command="{Binding ReverseTrackCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" Padding="5,2" FontSize="9"/>
+                        <Button Content="✂ Split" Command="{Binding SplitTrackCommand}" Style="{StaticResource PillButtonStyle}" Padding="5,2" FontSize="9"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <!-- Track Points Grid / List -->
+        <Border Grid.Row="2" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Table Header -->
+                <Border Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}" BorderBrush="{StaticResource HeaderBorderBrush}" BorderThickness="0,0,0,1" Padding="8,4">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="52"/>
+                            <ColumnDefinition Width="66"/>
+                            <ColumnDefinition Width="68"/>
+                            <ColumnDefinition Width="48"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="#" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Grid.Column="1" Text="DIST (MI)" FontSize="9" FontWeight="Bold" Foreground="{StaticResource SkyAccentBrush}"/>
+                        <TextBlock Grid.Column="2" Text="LATITUDE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Grid.Column="3" Text="LONGITUDE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Grid.Column="4" Text="ELE (M)" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <TextBlock Grid.Column="5" Text="TIME" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Grid>
+                </Border>
+
+                <!-- Points List (Virtualizing, Continuous Scrolling) -->
+                <ListBox x:Name="LstPoints"
+                         Grid.Row="1"
+                         ItemsSource="{Binding ActiveTrack.Points}"
+                         SelectionMode="Extended"
+                         SelectionChanged="LstPoints_SelectionChanged"
+                         KeyDown="LstPoints_KeyDown"
+                         MouseDoubleClick="LstPoints_MouseDoubleClick"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,1" Padding="4,2" MouseRightButtonDown="TrackPointGrid_MouseRightButtonDown" MouseLeftButtonDown="TrackPointGrid_MouseLeftButtonDown" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="28"/>
+                                    <ColumnDefinition Width="52"/>
+                                    <ColumnDefinition Width="66"/>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition Width="48"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Index}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding DistanceFromStartMiles, StringFormat='{}{0:F2}'}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource SkyAccentBrush}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Latitude, StringFormat='{}{0:F5}'}" FontSize="10" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Grid.Column="3" Text="{Binding Longitude, StringFormat='{}{0:F5}'}" FontSize="10" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Grid.Column="4" Text="{Binding Elevation, StringFormat='{}{0:F1}'}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource EmeraldAccentBrush}"/>
+                                <TextBlock Grid.Column="5" Text="{Binding Time, StringFormat='{}{0:HH\\:mm\\:ss}'}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

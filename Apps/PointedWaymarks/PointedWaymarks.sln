@@ -1,0 +1,43 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.9.34310.174
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointedWaymarks.Browser", "PointedWaymarks.Browser\PointedWaymarks.Browser.csproj", "{C3E1F2EF-33C8-47FA-A4F5-ED978B7976E8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointedWaymarks", "PointedWaymarks\PointedWaymarks.csproj", "{2C4BCC86-E6C2-4249-B097-A559D33EC08C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointedWaymarks.Simulator", "PointedWaymarks.Simulator\PointedWaymarks.Simulator.csproj", "{539D5433-F880-46EA-82A1-23DB159047D0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PointedWaymarks.Photino", "PointedWaymarks.Photino\PointedWaymarks.Photino.csproj", "{5AE45296-6A76-4687-8DE8-07BD83BF177C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C3E1F2EF-33C8-47FA-A4F5-ED978B7976E8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3E1F2EF-33C8-47FA-A4F5-ED978B7976E8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3E1F2EF-33C8-47FA-A4F5-ED978B7976E8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3E1F2EF-33C8-47FA-A4F5-ED978B7976E8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2C4BCC86-E6C2-4249-B097-A559D33EC08C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C4BCC86-E6C2-4249-B097-A559D33EC08C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2C4BCC86-E6C2-4249-B097-A559D33EC08C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2C4BCC86-E6C2-4249-B097-A559D33EC08C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{539D5433-F880-46EA-82A1-23DB159047D0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{539D5433-F880-46EA-82A1-23DB159047D0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{539D5433-F880-46EA-82A1-23DB159047D0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{539D5433-F880-46EA-82A1-23DB159047D0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5AE45296-6A76-4687-8DE8-07BD83BF177C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5AE45296-6A76-4687-8DE8-07BD83BF177C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5AE45296-6A76-4687-8DE8-07BD83BF177C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5AE45296-6A76-4687-8DE8-07BD83BF177C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {003897E7-A2DC-4CF3-8464-EBC04E56AAA9}
+	EndGlobalSection
+EndGlobal

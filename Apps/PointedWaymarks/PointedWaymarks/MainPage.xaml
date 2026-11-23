@@ -1,0 +1,183 @@
+<UserControl x:Class="PointedWaymarks.MainPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PointedWaymarks.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="900" d:DesignWidth="1400">
+
+    <Grid Background="{StaticResource AppBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <!-- Top Menu Bar -->
+            <RowDefinition Height="Auto"/>
+            <!-- Main Content Area -->
+            <RowDefinition Height="*"/>
+            <!-- Bottom Status Bar -->
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- TOP MENU BAR & TOOLBAR -->
+        <Border Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}" BorderBrush="{StaticResource HeaderBorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- App Brand & Title -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="🧭" FontSize="18" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="PointedWaymarks" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
+                    <Border Background="{StaticResource SkyAccentBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="GPX &amp; FIT EDITOR" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    </Border>
+                </StackPanel>
+
+                <!-- Action Ribbon Buttons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- File Actions -->
+                    <Button Content="📂 Open" Command="{Binding OpenFileCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Open GPX or FIT file(s)"/>
+                    <Button Content="✨ Sample" Command="{Binding LoadSampleCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Load Grand Canyon sample track and waypoints"/>
+                    <Button Content="💾 Save" Command="{Binding SaveActiveCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Save changes to active file"/>
+                    <Button Content="⬇️ Export GPX" Command="{Binding SaveAsGpxCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" ToolTipService.ToolTip="Export active file as GPX"/>
+
+                    <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,0,8,0"/>
+
+                    <!-- Undo / Redo -->
+                    <Button Content="↩️ Undo" Command="{Binding UndoCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="{Binding UndoRedo.CurrentUndoDescription}"/>
+                    <Button Content="↪️ Redo" Command="{Binding RedoCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" ToolTipService.ToolTip="{Binding UndoRedo.CurrentRedoDescription}"/>
+
+                    <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,0,8,0"/>
+
+                    <!-- Editing Tools -->
+                    <Button Content="✏️ Edit Track" Command="{Binding ToggleTrackEditModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0"
+                            Background="{Binding EditTrackButtonBackground}"
+                            Foreground="{Binding EditTrackButtonForeground}"
+                            BorderBrush="{Binding EditTrackButtonBorderBrush}"
+                            FontWeight="{Binding EditTrackButtonFontWeight}"
+                            ToolTipService.ToolTip="Start track point editing mode"/>
+                    <Button Content="⬚ Box Select" Command="{Binding ToggleBoxSelectModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Drag rectangle to select multiple track points"/>
+                    <Button Content="📍 Add Waypoint" Command="{Binding ToggleAddWaypointModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Click on map to place a waypoint"/>
+                    <Button Content="🗑️ Del Points" Command="{Binding DeleteSelectedPointsCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" Foreground="{StaticResource RedAccentBrush}" ToolTipService.ToolTip="Delete selected track points"/>
+
+                    <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,0,8,0"/>
+
+                    <!-- Panel Toggles -->
+                    <Button Content="📁 Files" Command="{Binding ToggleLeftPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Toggle left files and layers panel"/>
+                    <Button Content="📊 Details" Command="{Binding ToggleRightPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Toggle right details panel"/>
+                    <Button Content="📈 Profile" Command="{Binding ToggleBottomPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Toggle bottom elevation graph / inspector"/>
+                </StackPanel>
+
+                <!-- Right Utilities -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="⚙️ Storage" Command="{Binding TogglePmTilesConfigCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,6,0" ToolTipService.ToolTip="Configure PMTiles &amp; DEM folders"/>
+                    <Button Content="🌓 Theme" Command="{Binding ToggleThemeCommand}" Style="{StaticResource PillButtonStyle}" ToolTipService.ToolTip="Toggle Light / Dark theme"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- MAIN 3-PANEL CONTENT AREA -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <!-- Left Panel: File list + Layers -->
+                <ColumnDefinition x:Name="ColLeft" Width="280" MinWidth="220" MaxWidth="450"/>
+                <!-- Splitter -->
+                <ColumnDefinition Width="Auto"/>
+                <!-- Center: MapLibre GL + Bottom Panel -->
+                <ColumnDefinition Width="*"/>
+                <!-- Splitter -->
+                <ColumnDefinition Width="Auto"/>
+                <!-- Right Panel: Track & Waypoint Tabs -->
+                <ColumnDefinition x:Name="ColRight" Width="360" MinWidth="280" MaxWidth="500"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT PANEL: Files (Top) + Layers (Bottom) -->
+            <Grid x:Name="PnlLeft" Grid.Column="0" Background="{StaticResource SubtleCardBackgroundBrush}">
+                <Grid.RowDefinitions>
+                    <!-- Open Files List -->
+                    <RowDefinition Height="*"/>
+                    <!-- Layer View Options -->
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <controls:FileListControl Grid.Row="0"/>
+                <controls:LayerViewOptionsControl Grid.Row="1" MaxHeight="350"/>
+            </Grid>
+
+            <!-- Left Splitter -->
+            <Border x:Name="SplitterLeft" Grid.Column="1" Width="3" Background="{StaticResource SplitBarBackgroundBrush}" BorderBrush="{StaticResource SplitBarBorderBrush}" BorderThickness="1,0,1,0" Cursor="SizeWE"/>
+
+            <!-- CENTER & BOTTOM SECTION -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <!-- Center: MapLibre GL Map -->
+                    <RowDefinition Height="*"/>
+                    <!-- Horizontal Splitter -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- Bottom Panel: Elevation Profile or Waypoint Metadata -->
+                    <RowDefinition x:Name="RowBottom" Height="230" MinHeight="140" MaxHeight="450"/>
+                </Grid.RowDefinitions>
+
+                <!-- Center Panel: Map Editor -->
+                <controls:MapEditorControl Grid.Row="0"/>
+
+                <!-- Bottom Splitter -->
+                <Border x:Name="SplitterBottom" Grid.Row="1" Height="3" Background="{StaticResource SplitBarBackgroundBrush}" BorderBrush="{StaticResource SplitBarBorderBrush}" BorderThickness="0,1,0,1" Cursor="SizeNS"/>
+
+                <!-- Bottom Panel (Elevation Profile / Waypoint Metadata) -->
+                <Grid x:Name="PnlBottom" Grid.Row="2" Background="{StaticResource AppBackgroundBrush}">
+                    <!-- Elevation Profile (When ActiveWaypoint is null or Track view active) -->
+                    <controls:ElevationProfileControl x:Name="PnlElevationProfile" Visibility="Visible"/>
+                    <!-- Waypoint Metadata Inspector (When ActiveWaypoint is selected) -->
+                    <controls:WaypointMetadataControl x:Name="PnlWaypointMetadata" Visibility="Collapsed"/>
+                </Grid>
+            </Grid>
+
+            <!-- Right Splitter -->
+            <Border x:Name="SplitterRight" Grid.Column="3" Width="3" Background="{StaticResource SplitBarBackgroundBrush}" BorderBrush="{StaticResource SplitBarBorderBrush}" BorderThickness="1,0,1,0" Cursor="SizeWE"/>
+
+            <!-- RIGHT PANEL: Track & Waypoint Tabs -->
+            <Grid x:Name="PnlRight" Grid.Column="4" Background="{StaticResource SubtleCardBackgroundBrush}">
+                <TabControl x:Name="RightTabs" Background="Transparent" BorderThickness="0" SelectionChanged="RightTabs_SelectionChanged">
+                    <!-- Tab 1: Tracks -->
+                    <TabItem Header="Tracks" FontSize="11" FontWeight="SemiBold">
+                        <controls:TrackDetailsControl/>
+                    </TabItem>
+                    <!-- Tab 2: Waypoints -->
+                    <TabItem Header="Waypoints" FontSize="11" FontWeight="SemiBold">
+                        <controls:WaypointDetailsControl/>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Grid>
+
+        <!-- BOTTOM STATUS BAR -->
+        <Border Grid.Row="2" Background="{StaticResource HeaderBackgroundBrush}" BorderBrush="{StaticResource HeaderBorderBrush}" BorderThickness="0,1,0,0" Padding="12,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="ℹ️ " FontSize="10" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding UndoRedo.CurrentUndoDescription}" FontSize="9" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Text="{Binding PointerLatLonText}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- MODAL OVERLAY: PMTiles & Storage Configuration Dialog -->
+        <Grid x:Name="ModalOverlay" Grid.RowSpan="3" Background="#80000000" Visibility="Collapsed" MouseLeftButtonDown="ModalOverlay_MouseLeftButtonDown">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" MaxHeight="700" CornerRadius="12" Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
+                <controls:PmTilesConfigControl x:Name="StorageConfigDialog" CloseRequested="StorageConfigDialog_CloseRequested"/>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

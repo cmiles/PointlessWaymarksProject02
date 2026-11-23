@@ -1,0 +1,28 @@
+<Application
+    x:Class="PointedWaymarks.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mt="http://opensilver.net/themes/modern"
+    xmlns:themes="clr-namespace:PointedWaymarks.Themes"
+    xmlns:converters="clr-namespace:PointedWaymarks.Converters"
+    xmlns:local="clr-namespace:PointedWaymarks">
+    <Application.Theme>
+        <mt:ModernTheme>
+            <mt:ModernTheme.LightPalette>
+                <mt:LightPalette PrimaryColor="#0284C7" />
+            </mt:ModernTheme.LightPalette>
+            <mt:ModernTheme.DarkPalette>
+                <mt:DarkPalette PrimaryColor="#38BDF8" />
+            </mt:ModernTheme.DarkPalette>
+        </mt:ModernTheme>
+    </Application.Theme>
+    <Application.Resources>
+        <ResourceDictionary>
+            <converters:BooleanToVisibilityConverter x:Key="BoolToVisibleConverter"/>
+            <converters:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+            <ResourceDictionary.MergedDictionaries>
+                <themes:DarkTheme />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
