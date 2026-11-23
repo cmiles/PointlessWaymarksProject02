@@ -33,6 +33,12 @@ if (Test-Path $iconPath) {
     Write-Host "Warning: app.ico not found at $iconPath" -ForegroundColor Red
 }
 
+$topoStyle = ".\PointedHorizons\PointedHorizons\topo_style.json"
+if (Test-Path $topoStyle) {
+    Write-Host "Copying topo_style.json to publish target..." -ForegroundColor Cyan
+    Copy-Item -Path $topoStyle -Destination $targetDir -Force
+}
+
 Write-Host "Writing PublishVersion marker to publish target..." -ForegroundColor Cyan
 Set-Content -Path "$targetDir\PublishVersion--$version.txt" -Value $version
 
