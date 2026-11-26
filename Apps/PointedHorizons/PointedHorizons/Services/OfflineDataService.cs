@@ -87,7 +87,8 @@ public static class OfflineDataService
             }
             catch { }
 
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pmtiles");
+            var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return Path.Combine(userProfile, "PointedHorizons", "pmtiles");
         }
     }
 
@@ -114,7 +115,8 @@ public static class OfflineDataService
             }
             catch { }
 
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dem");
+            var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return Path.Combine(userProfile, "PointedHorizons", "dem");
         }
     }
 
@@ -163,7 +165,24 @@ public static class OfflineDataService
     public static bool CanConfigurePaths => !IsAndroid && IsPmTilesSupported;
 
     public const string DefaultStyleFileName = "topo_style.json";
-    public const string DefaultStyleDisplayName = "Default (topo_style.json)";
+
+    /// <summary>
+    /// Gets the version number of the bundled topo_style.json file.
+    /// </summary>
+    public static int BundledTopoStyleVersion => GetTopoStyleVersion(GetBundledTopoStyleJson());
+
+    /// <summary>
+    /// Gets the display name for the default style file in the options dropdown, including version number.
+    /// </summary>
+    public static string DefaultStyleDisplayName
+    {
+        get
+        {
+            var v = BundledTopoStyleVersion;
+            return v > 0 ? $"Default (topo_style.json v{v})" : "Default (topo_style.json)";
+        }
+    }
+
     public const string NoStyleOptionName = "(No Style / Raw Vector Layers)";
 
     /// <summary>
@@ -206,7 +225,7 @@ public static class OfflineDataService
     public static void SetSelectedStyleFile(string? fileName)
     {
         var normalized = string.IsNullOrWhiteSpace(fileName) ? DefaultStyleFileName : fileName.Trim();
-        if (normalized.Equals(DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase) ||
+        if (normalized.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase) ||
             normalized.Equals(DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
         {
             normalized = DefaultStyleFileName;
@@ -219,6 +238,14 @@ public static class OfflineDataService
         else if (normalized.StartsWith("(", StringComparison.Ordinal))
         {
             normalized = DefaultStyleFileName;
+        }
+        else
+        {
+            var vIdx = normalized.LastIndexOf(" (v", StringComparison.OrdinalIgnoreCase);
+            if (vIdx > 0 && normalized.EndsWith(")", StringComparison.Ordinal))
+            {
+                normalized = normalized.Substring(0, vIdx).Trim();
+            }
         }
 
         if (!string.Equals(_selectedStyleFile, normalized, StringComparison.OrdinalIgnoreCase))
@@ -304,7 +331,7 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Gets the default GPX/tracks folder on Photino (stored under MyDocuments\PointedHorizons\gpx).
+    /// Gets the default GPX/tracks folder on Photino (stored under MyDocuments\gpx).
     /// </summary>
     public static string DefaultPhotinoGpxDir
     {
@@ -315,18 +342,19 @@ public static class OfflineDataService
                 var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 if (!string.IsNullOrEmpty(docs))
                 {
-                    return Path.Combine(docs, "PointedHorizons", "gpx");
+                    return Path.Combine(docs, "gpx");
                 }
             }
             catch { }
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gpx");
+            var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return Path.Combine(userProfile, "gpx");
         }
     }
 
     /// <summary>
     /// Gets the active GPX / Tracks directory (.gpx, .tcx, .fit files).
     /// On Android, located beside 'dem' and 'pmtiles' inside the PointedHorizons base folder.
-    /// On Photino, defaults to MyDocuments\PointedHorizons\gpx or user-configured folder.
+    /// On Photino, defaults to MyDocuments\gpx or user-configured folder.
     /// </summary>
     public static string GpxDirectory
     {
@@ -369,9 +397,71 @@ public static class OfflineDataService
             var pmtilesDir = PmTilesDirectory;
             if (!Directory.Exists(pmtilesDir))
             {
-                Directory.CreateDirectory(pmtilesDir);
+                // Never create M:\ directories
+                if (!pmtilesDir.StartsWith(@"M:\", StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.CreateDirectory(pmtilesDir);
+                }
             }
-            DeployBundledTopoStyleTo(pmtilesDir);
+            if (Directory.Exists(pmtilesDir))
+            {
+                DeployBundledTopoStyleTo(pmtilesDir);
+            }
+
+            // Always make sure topo_style.json is updated regardless of directory
+            if (!IsAndroid)
+            {
+                const string mPmTiles = @"M:\PointlessWaymarksPublications\pmtiles";
+                if (Directory.Exists(mPmTiles))
+                {
+                    DeployBundledTopoStyleTo(mPmTiles);
+                }
+
+                try
+                {
+                    var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                    if (!string.IsNullOrEmpty(docs))
+                    {
+                        var docsPmTiles = Path.Combine(docs, "PointedHorizons", "pmtiles");
+                        if (Directory.Exists(docsPmTiles))
+                        {
+                            DeployBundledTopoStyleTo(docsPmTiles);
+                        }
+                    }
+                }
+                catch { }
+
+                try
+                {
+                    var baseDir = AppContext.BaseDirectory;
+                    if (!string.IsNullOrEmpty(baseDir) && Directory.Exists(baseDir))
+                    {
+                        var baseStyle = Path.Combine(baseDir, DefaultStyleFileName);
+                        if (File.Exists(baseStyle))
+                        {
+                            DeployBundledTopoStyleTo(baseDir);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // Also check all candidate directories for any older topo_style.json copies and update them
+            foreach (var dir in GetPmTilesCandidateDirectories())
+            {
+                try
+                {
+                    if (Directory.Exists(dir))
+                    {
+                        var candidateFile = Path.Combine(dir, DefaultStyleFileName);
+                        if (File.Exists(candidateFile))
+                        {
+                            DeployBundledTopoStyleTo(dir);
+                        }
+                    }
+                }
+                catch { }
+            }
         }
         catch (Exception ex)
         {
@@ -383,7 +473,11 @@ public static class OfflineDataService
             var demDir = DemDirectory;
             if (!Directory.Exists(demDir))
             {
-                Directory.CreateDirectory(demDir);
+                // Never create M:\ directories
+                if (!demDir.StartsWith(@"M:\", StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.CreateDirectory(demDir);
+                }
             }
         }
         catch (Exception ex)
@@ -468,34 +562,13 @@ public static class OfflineDataService
     /// <summary>
     /// Returns all candidate directories where PMTiles files may be located.
     /// On Android, checks Documents/PointedHorizons, Download/PointedHorizons, and subfolders.
+    /// On Windows, strictly restricted to the configured/default PMTiles directory.
     /// </summary>
     public static List<string> GetPmTilesCandidateDirectories()
     {
         var dirs = new List<string>();
         var primary = PmTilesDirectory;
         if (!string.IsNullOrEmpty(primary)) dirs.Add(primary);
-
-        try
-        {
-            var baseDir = AppContext.BaseDirectory;
-            if (!string.IsNullOrEmpty(baseDir))
-            {
-                dirs.Add(baseDir);
-                dirs.Add(Path.Combine(baseDir, "pmtiles"));
-            }
-        }
-        catch { }
-
-        try
-        {
-            var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
-            if (!string.IsNullOrEmpty(appDomainBase))
-            {
-                dirs.Add(appDomainBase);
-                dirs.Add(Path.Combine(appDomainBase, "pmtiles"));
-            }
-        }
-        catch { }
 
         if (IsAndroid)
         {
@@ -557,14 +630,14 @@ public static class OfflineDataService
                 catch { }
             }
             catch { }
-        }
 
-        lock (_additionalSearchDirsLock)
-        {
-            foreach (var addDir in _additionalSearchDirectories)
+            lock (_additionalSearchDirsLock)
             {
-                dirs.Add(addDir);
-                dirs.Add(Path.Combine(addDir, "pmtiles"));
+                foreach (var addDir in _additionalSearchDirectories)
+                {
+                    dirs.Add(addDir);
+                    dirs.Add(Path.Combine(addDir, "pmtiles"));
+                }
             }
         }
 
@@ -573,6 +646,7 @@ public static class OfflineDataService
 
     /// <summary>
     /// Returns all candidate directories where DEM (.hgt, .zip) and companion peak/point files may be located.
+    /// On Windows, strictly restricted to the configured/default DEM directory.
     /// </summary>
     public static List<string> GetDemCandidateDirectories()
     {
@@ -581,16 +655,10 @@ public static class OfflineDataService
         if (!string.IsNullOrEmpty(primary))
         {
             dirs.Add(primary);
-            dirs.Add(Path.Combine(primary, "points"));
-            dirs.Add(Path.Combine(primary, "peaks"));
-            var parent = Path.GetDirectoryName(primary);
-            if (!string.IsNullOrEmpty(parent))
-            {
-                dirs.Add(parent);
-                dirs.Add(Path.Combine(parent, "dem"));
-                dirs.Add(Path.Combine(parent, "points"));
-                dirs.Add(Path.Combine(parent, "peaks"));
-            }
+            var pointsSub = Path.Combine(primary, "points");
+            if (Directory.Exists(pointsSub)) dirs.Add(pointsSub);
+            var peaksSub = Path.Combine(primary, "peaks");
+            if (Directory.Exists(peaksSub)) dirs.Add(peaksSub);
         }
 
         if (IsAndroid)
@@ -752,6 +820,22 @@ public static class OfflineDataService
     {
         if (string.IsNullOrWhiteSpace(fileName)) return null;
 
+        // If resolving topo_style.json, ensure the primary deployed copy is updated before resolving
+        if (string.Equals(fileName, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var targetDir = PmTilesDirectory;
+                DeployBundledTopoStyleTo(targetDir);
+                var deployed = Path.Combine(targetDir, DefaultStyleFileName);
+                if (File.Exists(deployed))
+                {
+                    return deployed;
+                }
+            }
+            catch { }
+        }
+
         foreach (var dir in GetPmTilesCandidateDirectories())
         {
             var candidate = Path.Combine(dir, fileName);
@@ -770,13 +854,13 @@ public static class OfflineDataService
             catch { }
         }
 
-        if (string.Equals(fileName, "topo_style.json", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(fileName, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
         {
             try
             {
                 var targetDir = PmTilesDirectory;
                 DeployBundledTopoStyleTo(targetDir);
-                var deployed = Path.Combine(targetDir, "topo_style.json");
+                var deployed = Path.Combine(targetDir, DefaultStyleFileName);
                 if (File.Exists(deployed))
                 {
                     return deployed;
@@ -1042,33 +1126,13 @@ public static class OfflineDataService
 
     /// <summary>
     /// Reads and returns the content of the bundled topo_style.json file from the application base directory or embedded resources.
+    /// Always selects whichever copy is newer (highest version number) and updates outdated local files.
     /// </summary>
     public static string? GetBundledTopoStyleJson()
     {
         try
         {
-            var baseDir = AppContext.BaseDirectory;
-            if (!string.IsNullOrEmpty(baseDir))
-            {
-                var candidate = Path.Combine(baseDir, "topo_style.json");
-                if (File.Exists(candidate))
-                {
-                    var text = File.ReadAllText(candidate);
-                    if (!string.IsNullOrWhiteSpace(text)) return text.Trim();
-                }
-            }
-
-            var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
-            if (!string.IsNullOrEmpty(appDomainBase))
-            {
-                var candidate = Path.Combine(appDomainBase, "topo_style.json");
-                if (File.Exists(candidate))
-                {
-                    var text = File.ReadAllText(candidate);
-                    if (!string.IsNullOrWhiteSpace(text)) return text.Trim();
-                }
-            }
-
+            string? embeddedContent = null;
             var asm = typeof(OfflineDataService).Assembly;
             var resName = asm.GetManifestResourceNames()
                 .FirstOrDefault(n => n.EndsWith("topo_style.json", StringComparison.OrdinalIgnoreCase));
@@ -1078,10 +1142,64 @@ public static class OfflineDataService
                 if (stream != null)
                 {
                     using var reader = new StreamReader(stream);
-                    var text = reader.ReadToEnd();
-                    if (!string.IsNullOrWhiteSpace(text)) return text.Trim();
+                    embeddedContent = reader.ReadToEnd()?.Trim();
                 }
             }
+
+            var embeddedVersion = GetTopoStyleVersion(embeddedContent);
+
+            string? fileContent = null;
+            var baseDir = AppContext.BaseDirectory;
+            if (!string.IsNullOrEmpty(baseDir))
+            {
+                var candidate = Path.Combine(baseDir, "topo_style.json");
+                if (File.Exists(candidate))
+                {
+                    var text = File.ReadAllText(candidate);
+                    if (!string.IsNullOrWhiteSpace(text)) fileContent = text.Trim();
+                }
+            }
+
+            if (fileContent == null)
+            {
+                var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
+                if (!string.IsNullOrEmpty(appDomainBase))
+                {
+                    var candidate = Path.Combine(appDomainBase, "topo_style.json");
+                    if (File.Exists(candidate))
+                    {
+                        var text = File.ReadAllText(candidate);
+                        if (!string.IsNullOrWhiteSpace(text)) fileContent = text.Trim();
+                    }
+                }
+            }
+
+            var fileVersion = GetTopoStyleVersion(fileContent);
+
+            // Always prefer whichever content is newer!
+            if (!string.IsNullOrEmpty(embeddedContent) && (string.IsNullOrEmpty(fileContent) || embeddedVersion >= fileVersion))
+            {
+                if (!string.IsNullOrEmpty(baseDir) && !string.IsNullOrEmpty(embeddedContent))
+                {
+                    try
+                    {
+                        var candidate = Path.Combine(baseDir, "topo_style.json");
+                        if (File.Exists(candidate) && fileVersion < embeddedVersion)
+                        {
+                            File.WriteAllText(candidate, embeddedContent);
+                        }
+                    }
+                    catch { }
+                }
+                return embeddedContent;
+            }
+
+            if (!string.IsNullOrEmpty(fileContent))
+            {
+                return fileContent;
+            }
+
+            return embeddedContent;
         }
         catch (Exception ex)
         {
@@ -1092,30 +1210,51 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Deploys the bundled topo_style.json file to the specified target directory if it does not already exist there,
-    /// or overwrites it if the bundled version is newer than the existing file in storage.
+    /// Gets the version number of the specified style file (0 if untracked/unversioned).
     /// </summary>
-    public static void DeployBundledTopoStyleTo(string targetDirectory)
+    public static int GetStyleFileVersion(string fileName)
+    {
+        try
+        {
+            var path = ResolvePmTileFilePath(fileName);
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                return GetTopoStyleVersion(File.ReadAllText(path));
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    /// <summary>
+    /// Deploys the bundled topo_style.json file to the specified target directory if it does not already exist there,
+    /// or overwrites it if the bundled version is newer than the existing file in storage or if forced.
+    /// </summary>
+    public static void DeployBundledTopoStyleTo(string targetDirectory, bool force = false)
     {
         try
         {
             if (string.IsNullOrWhiteSpace(targetDirectory)) return;
             if (!Directory.Exists(targetDirectory))
             {
+                // Never create M:\ directories
+                if (targetDirectory.StartsWith(@"M:\", StringComparison.OrdinalIgnoreCase)) return;
                 Directory.CreateDirectory(targetDirectory);
             }
 
-            var targetFile = Path.Combine(targetDirectory, "topo_style.json");
+            var targetFile = Path.Combine(targetDirectory, DefaultStyleFileName);
             var bundledContent = GetBundledTopoStyleJson();
             if (string.IsNullOrEmpty(bundledContent)) return;
+
+            var bundledVersion = GetTopoStyleVersion(bundledContent);
 
             if (File.Exists(targetFile))
             {
                 var existingContent = File.ReadAllText(targetFile);
                 var existingVersion = GetTopoStyleVersion(existingContent);
-                var bundledVersion = GetTopoStyleVersion(bundledContent);
 
-                if (bundledVersion > existingVersion)
+                if (force || bundledVersion > existingVersion ||
+                    !string.Equals(bundledContent.Trim(), existingContent.Trim(), StringComparison.Ordinal))
                 {
                     File.WriteAllText(targetFile, bundledContent);
                     Debug.WriteLine($"[OfflineDataService] Updated {targetFile} from version {existingVersion} to bundled version {bundledVersion}");
@@ -1132,7 +1271,7 @@ public static class OfflineDataService
         }
     }
 
-    private static int GetTopoStyleVersion(string? json)
+    public static int GetTopoStyleVersion(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return 0;
         try
@@ -1140,12 +1279,35 @@ public static class OfflineDataService
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             if (doc.RootElement.TryGetProperty("metadata", out var meta))
             {
-                if (meta.TryGetProperty("pointedhorizons:style_version", out var phv) && phv.TryGetInt32(out var v1))
-                    return v1;
-                if (meta.TryGetProperty("style_version", out var sv) && sv.TryGetInt32(out var v2))
-                    return v2;
-                if (meta.TryGetProperty("version", out var mv) && mv.TryGetInt32(out var v3))
-                    return v3;
+                if (meta.TryGetProperty("pointedhorizons:style_version", out var phv))
+                {
+                    if (phv.ValueKind == System.Text.Json.JsonValueKind.Number && phv.TryGetInt32(out var v1))
+                        return v1;
+                    if (phv.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(phv.GetString(), out var vs1))
+                        return vs1;
+                }
+                if (meta.TryGetProperty("style_version", out var sv))
+                {
+                    if (sv.ValueKind == System.Text.Json.JsonValueKind.Number && sv.TryGetInt32(out var v2))
+                        return v2;
+                    if (sv.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(sv.GetString(), out var vs2))
+                        return vs2;
+                }
+                if (meta.TryGetProperty("version", out var mv))
+                {
+                    if (mv.ValueKind == System.Text.Json.JsonValueKind.Number && mv.TryGetInt32(out var v3))
+                        return v3;
+                    if (mv.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(mv.GetString(), out var vs3))
+                        return vs3;
+                }
+            }
+
+            if (doc.RootElement.TryGetProperty("version", out var rv))
+            {
+                if (rv.ValueKind == System.Text.Json.JsonValueKind.Number && rv.TryGetInt32(out var vRoot))
+                    return vRoot;
+                if (rv.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(rv.GetString(), out var vsRoot))
+                    return vsRoot;
             }
         }
         catch
@@ -1154,6 +1316,10 @@ public static class OfflineDataService
             var match = System.Text.RegularExpressions.Regex.Match(json, @"""(?:pointedhorizons:style_version|style_version)""\s*:\s*(\d+)");
             if (match.Success && int.TryParse(match.Groups[1].Value, out var v))
                 return v;
+
+            var rootMatch = System.Text.RegularExpressions.Regex.Match(json, @"""version""\s*:\s*(\d+)");
+            if (rootMatch.Success && int.TryParse(rootMatch.Groups[1].Value, out var rv))
+                return rv;
         }
         return 0;
     }
@@ -1174,6 +1340,11 @@ public static class OfflineDataService
 
         try
         {
+            if (string.Equals(styleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                DeployBundledTopoStyleTo(PmTilesDirectory);
+            }
+
             var path = ResolvePmTileFilePath(styleFile);
             if (string.IsNullOrEmpty(path))
             {
@@ -1184,6 +1355,23 @@ public static class OfflineDataService
                 var text = File.ReadAllText(path);
                 if (!string.IsNullOrWhiteSpace(text))
                 {
+                    // Guard: If this is the default topo_style.json, verify that the loaded content is not older than bundled!
+                    if (string.Equals(styleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var onDiskVersion = GetTopoStyleVersion(text);
+                        var bundledContent = GetBundledTopoStyleJson();
+                        var bundledVersion = GetTopoStyleVersion(bundledContent);
+                        if (!string.IsNullOrEmpty(bundledContent) && (bundledVersion > onDiskVersion ||
+                            (bundledVersion == onDiskVersion && !string.Equals(bundledContent.Trim(), text.Trim(), StringComparison.Ordinal))))
+                        {
+                            try
+                            {
+                                File.WriteAllText(path, bundledContent);
+                            }
+                            catch { }
+                            return bundledContent.Trim();
+                        }
+                    }
                     return text.Trim();
                 }
             }
@@ -1356,20 +1544,23 @@ public static class OfflineDataService
             var primary = DemDirectory;
             if (!string.IsNullOrEmpty(primary)) targetDirs.Add(primary);
 
-            // 3. Platform writable fallbacks if primary fails
-            try
+            if (IsAndroid)
             {
-                var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
-                if (!string.IsNullOrEmpty(personal)) targetDirs.Add(Path.Combine(personal, "PointedHorizons", "dem"));
-            }
-            catch { }
+                // Platform writable fallbacks on Android if primary fails
+                try
+                {
+                    var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+                    if (!string.IsNullOrEmpty(personal)) targetDirs.Add(Path.Combine(personal, "PointedHorizons", "dem"));
+                }
+                catch { }
 
-            try
-            {
-                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (!string.IsNullOrEmpty(appData)) targetDirs.Add(Path.Combine(appData, "PointedHorizons", "dem"));
+                try
+                {
+                    var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    if (!string.IsNullOrEmpty(appData)) targetDirs.Add(Path.Combine(appData, "PointedHorizons", "dem"));
+                }
+                catch { }
             }
-            catch { }
 
             foreach (var dir in targetDirs.Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -1377,6 +1568,8 @@ public static class OfflineDataService
                 {
                     if (!Directory.Exists(dir))
                     {
+                        // Never create M:\ directories
+                        if (dir.StartsWith(@"M:\", StringComparison.OrdinalIgnoreCase)) continue;
                         Directory.CreateDirectory(dir);
                     }
 
@@ -1401,8 +1594,8 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Checks for a local companion peaks/points file (.peaks.json, .points.json, .hgt.points.json, etc.)
-    /// matching tileKey in candidate DEM and points directories.
+    /// Checks for a local companion peaks file (.peaks.gpx, .hgt.peaks.gpx, .gpx)
+    /// matching tileKey in candidate DEM directories.
     /// </summary>
     public static string? FindLocalPeaksFile(string tileKey)
     {
@@ -1446,39 +1639,20 @@ public static class OfflineDataService
 
             string[] candidateExtensions =
             [
-                ".peaks.json",
-                ".PEAKS.JSON",
-                ".Peaks.Json",
-                ".points.json",
-                ".POINTS.JSON",
-                ".Points.Json",
-                ".hgt.peaks.json",
-                ".HGT.PEAKS.JSON",
-                ".HGT.peaks.json",
-                ".hgt.points.json",
-                ".HGT.POINTS.JSON",
-                ".HGT.points.json",
-                "_peaks.json",
-                "_PEAKS.JSON",
-                "_points.json",
-                "_POINTS.JSON",
-                "-peaks.json",
-                "-PEAKS.JSON",
-                "-points.json",
-                "-POINTS.JSON",
-                ".peaks",
-                ".PEAKS",
-                ".points",
-                ".POINTS",
-                ".hgt.peaks",
-                ".HGT.PEAKS",
-                ".hgt.points",
-                ".HGT.POINTS",
-                ".json",
-                ".JSON",
-                ".hgt.json",
-                ".HGT.JSON",
-                ".HGT.json"
+                ".peaks.gpx",
+                ".PEAKS.GPX",
+                ".Peaks.Gpx",
+                ".hgt.peaks.gpx",
+                ".HGT.PEAKS.GPX",
+                ".HGT.peaks.gpx",
+                "_peaks.gpx",
+                "_PEAKS.GPX",
+                "-peaks.gpx",
+                "-PEAKS.GPX",
+                ".gpx",
+                ".GPX",
+                ".hgt.gpx",
+                ".HGT.GPX"
             ];
 
             var candidatePrefixes = new[]
@@ -1516,13 +1690,9 @@ public static class OfflineDataService
                         {
                             var match = files.FirstOrDefault(f =>
                                 f.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                                (f.Name.EndsWith(".peaks.json", StringComparison.OrdinalIgnoreCase) ||
-                                 f.Name.EndsWith(".points.json", StringComparison.OrdinalIgnoreCase) ||
-                                 f.Name.EndsWith(".hgt.peaks.json", StringComparison.OrdinalIgnoreCase) ||
-                                 f.Name.EndsWith(".hgt.points.json", StringComparison.OrdinalIgnoreCase) ||
-                                 f.Name.EndsWith(".peaks", StringComparison.OrdinalIgnoreCase) ||
-                                 f.Name.EndsWith(".points", StringComparison.OrdinalIgnoreCase) ||
-                                 f.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)));
+                                (f.Name.EndsWith(".peaks.gpx", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".hgt.peaks.gpx", StringComparison.OrdinalIgnoreCase) ||
+                                 f.Name.EndsWith(".gpx", StringComparison.OrdinalIgnoreCase)));
 
                             if (match != null && File.Exists(match.FullName))
                             {
@@ -1543,7 +1713,7 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Gets the count of companion peak files (.peaks.json, .points.json) present across candidate local DEM directories.
+    /// Gets the count of companion peak files (.peaks.gpx) present across candidate local DEM directories.
     /// </summary>
     public static int GetLocalPeaksFileCount()
     {
@@ -1560,10 +1730,8 @@ public static class OfflineDataService
                     if (!dirInfo.Exists) continue;
                     foreach (var file in dirInfo.GetFiles())
                     {
-                        if ((file.Name.EndsWith(".peaks.json", StringComparison.OrdinalIgnoreCase) ||
-                             file.Name.EndsWith(".points.json", StringComparison.OrdinalIgnoreCase) ||
-                             file.Name.EndsWith(".hgt.peaks.json", StringComparison.OrdinalIgnoreCase) ||
-                             file.Name.EndsWith(".hgt.points.json", StringComparison.OrdinalIgnoreCase)) &&
+                        if ((file.Name.EndsWith(".peaks.gpx", StringComparison.OrdinalIgnoreCase) ||
+                             file.Name.EndsWith(".hgt.peaks.gpx", StringComparison.OrdinalIgnoreCase)) &&
                             seen.Add(file.Name))
                         {
                             count++;
@@ -1579,12 +1747,12 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Caches downloaded .peaks.json companion content to the local DEM folder.
+    /// Caches downloaded .peaks.gpx companion content to the local DEM folder.
     /// </summary>
-    public static async Task SaveDownloadedPeaksAsync(string tileKey, string jsonContent)
+    public static async Task SaveDownloadedPeaksAsync(string tileKey, string gpxContent)
     {
         if (!IsPmTilesSupported) return;
-        if (string.IsNullOrWhiteSpace(tileKey) || string.IsNullOrWhiteSpace(jsonContent)) return;
+        if (string.IsNullOrWhiteSpace(tileKey) || string.IsNullOrWhiteSpace(gpxContent)) return;
 
         try
         {
@@ -1611,20 +1779,23 @@ public static class OfflineDataService
             var primary = DemDirectory;
             if (!string.IsNullOrEmpty(primary)) targetDirs.Add(primary);
 
-            // 3. Platform writable fallbacks if primary fails
-            try
+            if (IsAndroid)
             {
-                var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
-                if (!string.IsNullOrEmpty(personal)) targetDirs.Add(Path.Combine(personal, "PointedHorizons", "dem"));
-            }
-            catch { }
+                // Platform writable fallbacks on Android if primary fails
+                try
+                {
+                    var personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+                    if (!string.IsNullOrEmpty(personal)) targetDirs.Add(Path.Combine(personal, "PointedHorizons", "dem"));
+                }
+                catch { }
 
-            try
-            {
-                var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (!string.IsNullOrEmpty(appData)) targetDirs.Add(Path.Combine(appData, "PointedHorizons", "dem"));
+                try
+                {
+                    var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    if (!string.IsNullOrEmpty(appData)) targetDirs.Add(Path.Combine(appData, "PointedHorizons", "dem"));
+                }
+                catch { }
             }
-            catch { }
 
             foreach (var dir in targetDirs.Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -1632,23 +1803,25 @@ public static class OfflineDataService
                 {
                     if (!Directory.Exists(dir))
                     {
+                        // Never create M:\ directories
+                        if (dir.StartsWith(@"M:\", StringComparison.OrdinalIgnoreCase)) continue;
                         Directory.CreateDirectory(dir);
                     }
 
-                    var savePath = Path.Combine(dir, $"{clean}.peaks.json");
-                    await File.WriteAllTextAsync(savePath, jsonContent);
-                    Debug.WriteLine($"[OfflineDataService] Cached downloaded peaks JSON to: {savePath}");
+                    var savePath = Path.Combine(dir, $"{clean}.peaks.gpx");
+                    await File.WriteAllTextAsync(savePath, gpxContent);
+                    Debug.WriteLine($"[OfflineDataService] Cached downloaded peaks GPX to: {savePath}");
                     return;
                 }
                 catch (Exception exDir)
                 {
-                    Debug.WriteLine($"[OfflineDataService] Unable to save peaks JSON to {dir}: {exDir.Message}");
+                    Debug.WriteLine($"[OfflineDataService] Unable to save peaks GPX to {dir}: {exDir.Message}");
                 }
             }
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[OfflineDataService] Failed to cache downloaded peaks JSON: {ex.Message}");
+            Debug.WriteLine($"[OfflineDataService] Failed to cache downloaded peaks GPX: {ex.Message}");
         }
     }
 
@@ -1815,17 +1988,52 @@ public static class OfflineDataService
                         if (root.TryGetProperty("pmtilesDir", out var pProp) && pProp.ValueKind == JsonValueKind.String)
                         {
                             var dir = pProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(dir)) _customPmTilesDir = dir.Trim();
+                            if (!string.IsNullOrWhiteSpace(dir))
+                            {
+                                if (dir.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    dir.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    _customPmTilesDir = null;
+                                }
+                                else
+                                {
+                                    _customPmTilesDir = dir.Trim();
+                                }
+                            }
                         }
                         if (root.TryGetProperty("demDir", out var dProp) && dProp.ValueKind == JsonValueKind.String)
                         {
                             var dir = dProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(dir)) _customDemDir = dir.Trim();
+                            if (!string.IsNullOrWhiteSpace(dir))
+                            {
+                                if (dir.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    dir.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    _customDemDir = null;
+                                }
+                                else
+                                {
+                                    _customDemDir = dir.Trim();
+                                }
+                            }
                         }
                         if (root.TryGetProperty("gpxDir", out var gProp) && gProp.ValueKind == JsonValueKind.String)
                         {
                             var dir = gProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(dir)) _customGpxDir = dir.Trim();
+                            if (!string.IsNullOrWhiteSpace(dir))
+                            {
+                                var oldDocsGpx = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PointedHorizons", "gpx");
+                                if (string.Equals(dir.Trim(), oldDocsGpx, StringComparison.OrdinalIgnoreCase) ||
+                                    dir.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    dir.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    _customGpxDir = null;
+                                }
+                                else
+                                {
+                                    _customGpxDir = dir.Trim();
+                                }
+                            }
                         }
                         diskLoaded = true;
                     }
@@ -1870,17 +2078,52 @@ public static class OfflineDataService
                         if (root.TryGetProperty("pmtilesDir", out var pProp) && pProp.ValueKind == JsonValueKind.String)
                         {
                             var dir = pProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(dir)) _customPmTilesDir = dir.Trim();
+                            if (!string.IsNullOrWhiteSpace(dir))
+                            {
+                                if (dir.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    dir.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    _customPmTilesDir = null;
+                                }
+                                else
+                                {
+                                    _customPmTilesDir = dir.Trim();
+                                }
+                            }
                         }
                         if (root.TryGetProperty("demDir", out var dProp) && dProp.ValueKind == JsonValueKind.String)
                         {
                             var dir = dProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(dir)) _customDemDir = dir.Trim();
+                            if (!string.IsNullOrWhiteSpace(dir))
+                            {
+                                if (dir.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    dir.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    _customDemDir = null;
+                                }
+                                else
+                                {
+                                    _customDemDir = dir.Trim();
+                                }
+                            }
                         }
                         if (root.TryGetProperty("gpxDir", out var gProp) && gProp.ValueKind == JsonValueKind.String)
                         {
                             var dir = gProp.GetString();
-                            if (!string.IsNullOrWhiteSpace(dir)) _customGpxDir = dir.Trim();
+                            if (!string.IsNullOrWhiteSpace(dir))
+                            {
+                                var oldDocsGpx = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PointedHorizons", "gpx");
+                                if (string.Equals(dir.Trim(), oldDocsGpx, StringComparison.OrdinalIgnoreCase) ||
+                                    dir.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    dir.IndexOf(@"\obj\", StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    _customGpxDir = null;
+                                }
+                                else
+                                {
+                                    _customGpxDir = dir.Trim();
+                                }
+                            }
                         }
                     }
                 }

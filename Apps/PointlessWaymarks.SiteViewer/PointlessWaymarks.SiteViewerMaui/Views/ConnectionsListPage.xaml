@@ -8,11 +8,35 @@
              Title="Connections">
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Add" Command="{Binding AddCommand}" />
+        <ToolbarItem Text="Add" Command="{Binding AddCommand}" Priority="0" />
+        <ToolbarItem Text="Check for Updates" Command="{Binding GoToUpdateCommand}" Priority="1" Order="Secondary" />
     </ContentPage.ToolbarItems>
 
-    <Grid>
-        <CollectionView x:Name="ProfilesCollectionView"
+    <Grid RowDefinitions="Auto,*">
+        <!-- Update Notification Banner -->
+        <Border Grid.Row="0"
+                IsVisible="{Binding HasUpdate}"
+                StrokeShape="RoundRectangle 8"
+                Stroke="{AppThemeBinding Light=#93C5FD, Dark=#1E40AF}"
+                BackgroundColor="{AppThemeBinding Light=#EFF6FF, Dark=#172554}"
+                Margin="12,8,12,0"
+                Padding="12,10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Label Grid.Column="0" Text="🚀" FontSize="20" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                    <Label Text="Update Available!" FontSize="13" FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#1E40AF, Dark=#93C5FD}" />
+                    <Label Text="{Binding UpdateBannerText}" FontSize="11"
+                           TextColor="{AppThemeBinding Light=#3B82F6, Dark=#BFDBFE}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="2" Text="Update" Command="{Binding GoToUpdateCommand}"
+                        BackgroundColor="{AppThemeBinding Light=#2563EB, Dark=#1D4ED8}" TextColor="White"
+                        HeightRequest="36" Padding="12,0" VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
+        <CollectionView Grid.Row="1"
+                        x:Name="ProfilesCollectionView"
                         ItemsSource="{Binding Profiles}"
                         SelectionMode="None">
             <CollectionView.EmptyView>
@@ -50,7 +74,8 @@
             </CollectionView.ItemTemplate>
         </CollectionView>
 
-        <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+        <ActivityIndicator Grid.Row="1"
+                           IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
                            VerticalOptions="Center" HorizontalOptions="Center" />
     </Grid>
 

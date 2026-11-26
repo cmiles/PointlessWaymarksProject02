@@ -11,7 +11,10 @@ public class ConnectionsListViewModel : ObservableBase
 {
     private readonly ProfileRepository _repository;
     private bool _hasLoadedOnce;
+    private bool _hasCheckedUpdatesSilently;
     private bool _isBusy;
+    private bool _hasUpdate;
+    private string _updateBannerText = string.Empty;
 
     public ConnectionsListViewModel(ProfileRepository repository)
     {
@@ -31,6 +34,7 @@ public class ConnectionsListViewModel : ObservableBase
         EditCommand = new Command<CloudViewerProfile>(async profile => await EditAsync(profile));
         DeleteCommand = new Command<CloudViewerProfile>(async profile => await DeleteAsync(profile));
         OpenCommand = new Command<CloudViewerProfile>(async profile => await OpenAsync(profile));
+        GoToUpdateCommand = new Command(async () => await Shell.Current.GoToAsync(Routes.AppUpdate));
     }
 
     public ObservableCollection<CloudViewerProfile> Profiles { get; }
@@ -41,10 +45,23 @@ public class ConnectionsListViewModel : ObservableBase
         set => SetProperty(ref _isBusy, value);
     }
 
+    public bool HasUpdate
+    {
+        get => _hasUpdate;
+        set => SetProperty(ref _hasUpdate, value);
+    }
+
+    public string UpdateBannerText
+    {
+        get => _updateBannerText;
+        set => SetProperty(ref _updateBannerText, value);
+    }
+
     public ICommand AddCommand { get; }
     public ICommand EditCommand { get; }
     public ICommand DeleteCommand { get; }
     public ICommand OpenCommand { get; }
+    public ICommand GoToUpdateCommand { get; }
 
     public event EventHandler<CloudViewerProfile>? ScrollToRequested;
 
@@ -83,10 +100,31 @@ public class ConnectionsListViewModel : ObservableBase
             }
 
             _hasLoadedOnce = true;
+            _ = CheckForUpdatesSilentlyAsync();
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task CheckForUpdatesSilentlyAsync()
+    {
+        if (_hasCheckedUpdatesSilently) return;
+        _hasCheckedUpdatesSilently = true;
+
+        try
+        {
+            var result = await AppUpdateService.CheckForUpdatesAsync();
+            if (result.HasUpdate && result.AvailableRelease != null)
+            {
+                HasUpdate = true;
+                UpdateBannerText = $"Version {result.AvailableRelease.ApplicationVersion} is ready to install.";
+            }
+        }
+        catch
+        {
+            // Silent check should not interrupt UI or report errors
         }
     }
 

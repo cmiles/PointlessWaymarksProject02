@@ -34,6 +34,11 @@ public class TrackFileInfo
     public string DisplayColor { get; set; } = "#F97316";
 
     /// <summary>
+    /// Whether waypoints in this track file are scanned and considered for inclusion in the Horizon View.
+    /// </summary>
+    public bool IsInHorizonView { get; set; } = false;
+
+    /// <summary>
     /// Cumulative elevation gain in meters.
     /// </summary>
     public double TotalClimbM { get; set; }

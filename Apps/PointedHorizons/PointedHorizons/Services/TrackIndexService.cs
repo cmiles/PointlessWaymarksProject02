@@ -26,6 +26,7 @@ public static class TrackIndexService
     public static event EventHandler? ScanCompleted;
     public static event Action<string, bool>? TrackVisibilityChanged;
     public static event Action<bool>? AllTracksVisibilityChanged;
+    public static event Action<string, bool>? TrackInHorizonViewChanged;
 
     public static IReadOnlyList<TrackFileInfo> Tracks
     {
@@ -183,6 +184,11 @@ public static class TrackIndexService
                             var parsed = await TrackParserService.ParseTrackFileAsync(file);
                             if (parsed != null)
                             {
+                                if (cachedMap.TryGetValue(file, out var prev))
+                                {
+                                    parsed.IsVisibleOnMap = prev.IsVisibleOnMap;
+                                    parsed.IsInHorizonView = prev.IsInHorizonView;
+                                }
                                 updatedTracks.Add(parsed);
                                 cacheChanged = true;
                             }
@@ -245,8 +251,9 @@ public static class TrackIndexService
                     var existing = _tracks.FirstOrDefault(t => string.Equals(t.FilePath, filePath, StringComparison.OrdinalIgnoreCase) || t.Id == parsed.Id);
                     if (existing != null)
                     {
-                        // Preserve existing user visibility preference (e.g. if user unchecked it)
+                        // Preserve existing user visibility and horizon view preferences
                         parsed.IsVisibleOnMap = existing.IsVisibleOnMap;
+                        parsed.IsInHorizonView = existing.IsInHorizonView;
                     }
                     else if (string.Equals(parsed.FileName, GpsPingService.PingFileName, StringComparison.OrdinalIgnoreCase) ||
                              (parsed.FileName != null && parsed.FileName.Contains("Ping", StringComparison.OrdinalIgnoreCase)))
@@ -351,6 +358,34 @@ public static class TrackIndexService
             }
         }
         AllTracksVisibilityChanged?.Invoke(isVisible);
+    }
+
+    /// <summary>
+    /// Toggles whether waypoints in this track file are scanned and included in Horizon View generation.
+    /// </summary>
+    public static void SetTrackInHorizonView(string id, bool inHorizonView)
+    {
+        lock (_syncLock)
+        {
+            var t = _tracks.FirstOrDefault(x => x.Id == id);
+            if (t != null)
+            {
+                t.IsInHorizonView = inHorizonView;
+            }
+        }
+        SaveCacheToDisk(_tracks, OfflineDataService.GpxDirectory);
+        TrackInHorizonViewChanged?.Invoke(id, inHorizonView);
+    }
+
+    /// <summary>
+    /// Gets all track files currently checked for inclusion in Horizon View.
+    /// </summary>
+    public static List<TrackFileInfo> GetTracksInHorizonView()
+    {
+        lock (_syncLock)
+        {
+            return _tracks.Where(t => t.IsInHorizonView).ToList();
+        }
     }
 
     /// <summary>

@@ -66,12 +66,17 @@
                                                  Padding="0" Margin="0" Cursor="Hand" VerticalAlignment="Center"/>
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
                                 <TextBlock Text="LinkedIn: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <HyperlinkButton Content="Charles Miles" NavigateUri="https://www.linkedin.com/in/charlesamiles/" TargetName="_blank"
                                                  Click="Hyperlink_Click"
                                                  FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
                                                  Padding="0" Margin="0" Cursor="Hand" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="License: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="MIT License" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </controls:WrapPanel>
                     </StackPanel>
@@ -203,6 +208,15 @@
                             <HyperlinkButton Content="usgs.gov/pad-us ↗" NavigateUri="https://www.usgs.gov/programs/gap-analysis-project/pad-us" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" Cursor="Hand" Padding="0"/>
                         </controls:WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Application License: MIT -->
+                <Border x:Name="CardAppLicense" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtAppLicenseTitle" Text="Application License (MIT)" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="TxtAppLicenseDesc" Text="Pointed Horizons is open-source software licensed under the MIT License. Copyright © 2026 Charles Miles."
+                                   FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 

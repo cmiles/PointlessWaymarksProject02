@@ -539,10 +539,24 @@ public partial class TracksManagerControl
                 Text = string.Join("  ·  ", secondaryParts),
                 FontSize = 9.5,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 6),
+                Margin = new Thickness(0, 0, 0, 4),
                 Foreground = textSecondaryBrush
             };
             detailsPanel.Children.Add(txtSecondaryStats);
+
+            // Setting: In Horizon View
+            var chkHorizonMobile = new CheckBox
+            {
+                Content = "In Horizon View",
+                IsChecked = track.IsInHorizonView,
+                FontSize = 9.5,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 0, 0, 6),
+                Foreground = textSecondaryBrush
+            };
+            ToolTipService.SetToolTip(chkHorizonMobile, "Include waypoints from this file in the 3D Horizon View (elevations automatically sampled from DEM if omitted)");
+            chkHorizonMobile.Click += (_, _) => { TrackIndexService.SetTrackInHorizonView(track.Id, chkHorizonMobile.IsChecked == true); };
+            detailsPanel.Children.Add(chkHorizonMobile);
 
             // Row 5: Action Button(s) stretched across details width with touch-friendly height
             if (btnDropbox != null)
@@ -616,6 +630,20 @@ public partial class TracksManagerControl
                 Foreground = textSecondaryBrush
             };
             detailsPanel.Children.Add(txtStats);
+
+            // Setting: In Horizon View
+            var chkHorizonDesktop = new CheckBox
+            {
+                Content = "In Horizon View",
+                IsChecked = track.IsInHorizonView,
+                FontSize = 9.5,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 3, 0, 0),
+                Foreground = textSecondaryBrush
+            };
+            ToolTipService.SetToolTip(chkHorizonDesktop, "Include waypoints from this file in the 3D Horizon View (elevations automatically sampled from DEM if omitted)");
+            chkHorizonDesktop.Click += (_, _) => { TrackIndexService.SetTrackInHorizonView(track.Id, chkHorizonDesktop.IsChecked == true); };
+            detailsPanel.Children.Add(chkHorizonDesktop);
 
             Grid.SetColumn(detailsPanel, 1);
             grid.Children.Add(detailsPanel);

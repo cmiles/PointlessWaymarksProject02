@@ -209,7 +209,7 @@ public static class HorizonRayTracer
             });
         }
 
-        // Peak and High Point Detection using DEM companion .peaks.json files & intermediate ridge maxima
+        // Peak and High Point Detection using DEM companion .peaks.gpx files & intermediate ridge maxima
         // Ensure any tiles used along the rays have their companion peaks loaded (either from cache, disk, or remote download)
         foreach (var tileKey in usedTiles)
         {
@@ -237,6 +237,52 @@ public static class HorizonRayTracer
             }
         }
 
+        // Include waypoints from GPX files marked 'In Horizon View'
+        try
+        {
+            var horizonTracks = TrackIndexService.GetTracksInHorizonView();
+            foreach (var track in horizonTracks)
+            {
+                if (track.Waypoints is not { Count: > 0 }) continue;
+
+                foreach (var wpt in track.Waypoints)
+                {
+                    // Handle elevation:
+                    // 1. If waypoint has valid elevation > 0, use it.
+                    // 2. If missing, null, or <= 0, sample the local DEM elevation raster at the waypoint coordinates.
+                    double eleM = 0;
+                    if (wpt.ElevationM.HasValue && wpt.ElevationM.Value > 0)
+                    {
+                        eleM = wpt.ElevationM.Value;
+                    }
+                    else
+                    {
+                        var sampled = DemService.GetElevation(wpt.Latitude, wpt.Longitude);
+                        if (sampled.HasValue && sampled.Value > 0)
+                        {
+                            eleM = sampled.Value;
+                        }
+                    }
+
+                    if (eleM > 0)
+                    {
+                        var wptName = !string.IsNullOrWhiteSpace(wpt.Name) ? wpt.Name.Trim() : "Waypoint";
+                        candidateList.Add(new DemPeakRecord
+                        {
+                            Name = wptName,
+                            Lat = wpt.Latitude,
+                            Lon = wpt.Longitude,
+                            Ele = eleM
+                        });
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[HorizonRayTracer] Error adding GPX horizon waypoints: {ex.Message}");
+        }
+
         var peaks = DetectPeaks(profilePoints, observerLat, observerLon, eyeElevationM, maxDistanceKm,
             candidateList, ridgeLayersList);
 
@@ -260,7 +306,7 @@ public static class HorizonRayTracer
     }
 
     /// <summary>
-    /// Identifies all visible points from the companion peak/point files (.peaks.json).
+    /// Identifies all visible points from companion peak files (.peaks.gpx) and included GPX waypoints.
     /// Draws labels for all visible points regardless of whether they are a local maxima or intermediate point or not.
     /// </summary>
     private static List<HorizonPeak> DetectPeaks(

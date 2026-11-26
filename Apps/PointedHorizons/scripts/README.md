@@ -14,6 +14,7 @@ Supports two operational modes:
 Downloads official Geofabrik OpenStreetMap (`.osm.pbf`) state extracts and builds custom vector PMTiles using a custom Protomaps Planetiler pipeline inside Docker (`protomaps-basemap-outdoor`).
 - **Trails, paths, tracks, dirt roads, trailheads, campsites, toilets, drinking water, peaks**: minzoom 8 (allows `topo_style.json` to reveal them at wide zooms like zoom 10 on mobile).
 - **Urban residential sidewalks**: minzoom 11 (avoids mobile tile bloat in dense cities).
+- **Golf cart paths** (tagged with `golf=cartpath`, `golf:cartpath`, `golf:path`, `golf=path`, `service=golf_cart`): minzoom 12 and tagged as `kind_detail: cartpath` (so `topo_style.json` renders them subtly and keeps them out of genuine trail styling).
 - Caches source `.osm.pbf` files and shared auxiliary sources (Natural Earth, water polygons, daylight landcover, Wikidata QRank) in `OsmDir` (`M:\PointlessWaymarksPublications\osm\sources`) for fast repeated builds.
 
 ```powershell
@@ -109,7 +110,7 @@ All intermediate files are processed in container memory/overlay storage (`/tmp`
 
 ## 4. DEM Peak & Highpoint Extraction (`Extract-DemPeaks.ps1`)
 
-Extracts named mountain peaks, summits, volcanoes, and highpoints from OpenStreetMap (Overpass API) matching the exact 1°×1° bounding boxes of your SRTM DEM `.hgt` tiles, and writes `[TileKey].peaks.json` alongside each tile.
+Extracts named mountain peaks, summits, volcanoes, and highpoints from OpenStreetMap (Overpass API) matching the exact 1°×1° bounding boxes of your SRTM DEM `.hgt` tiles, and writes `[TileKey].peaks.gpx` alongside each tile in standard GPX 1.1 format for easy editing in GIS and GPS tools.
 
 - **Automatic DEM Elevation Sampling**: If an OSM node is missing an `ele` tag, elevation is read directly from the local `.hgt` binary raster.
 - **Custom / Local Overpass Server**: Pass `-OverpassServer "http://localhost:12345"` to run against a local instance at full speed without throttle delays or public server rate limits.
@@ -134,10 +135,10 @@ Extracts named mountain peaks, summits, volcanoes, and highpoints from OpenStree
 # Process all .hgt DEM tiles in the directory (skips already-extracted files):
 .\Extract-DemPeaks.ps1
 
-# Force re-extract and overwrite existing .peaks.json files:
+# Force re-extract and overwrite existing .peaks.gpx files:
 .\Extract-DemPeaks.ps1 -States "AZ" -Overwrite
 
-# List all discovered DEM tiles and check whether peaks JSON is present:
+# List all discovered DEM tiles and check whether peaks GPX is present:
 .\Extract-DemPeaks.ps1 -List
 
 # Preview tile bounding boxes without sending API requests:

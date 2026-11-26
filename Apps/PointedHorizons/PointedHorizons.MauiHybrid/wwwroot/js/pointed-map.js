@@ -931,7 +931,10 @@
             const layerOptions = [
                 { key: 'osm', label: 'OpenStreetMap' },
                 { key: 'topo', label: 'Topographic (Esri)' },
-                { key: 'satellite', label: 'Satellite (Esri)' }
+                { key: 'satellite', label: 'Satellite (Esri)' },
+                { key: 'quads', label: 'USGS Quads' },
+                { key: 'opentopo', label: 'OpenTopoMap' },
+                { key: 'hybrid', label: 'Satellite Hybrid' }
             ];
 
             if (isPmTilesSupported) {

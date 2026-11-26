@@ -188,9 +188,9 @@ class PoisTest extends LayerTest {
   }
 
   @Test
-  void zoom_14_peak() {
+  void zoom_8_peak() {
     assertFeatures(14,
-      List.of(Map.of("kind", "peak", "min_zoom", 14)),
+      List.of(Map.of("kind", "peak", "min_zoom", 9)),
       process(SimpleFeature.create(
         newPoint(1, 1),
         new HashMap<>(Map.of("natural", "peak")),
@@ -201,7 +201,7 @@ class PoisTest extends LayerTest {
   @Test
   void peakElevation() {
     assertFeatures(14,
-      List.of(Map.of("kind", "peak", "min_zoom", 14, "elevation", 569)),
+      List.of(Map.of("kind", "peak", "min_zoom", 9, "elevation", 569)),
       process(SimpleFeature.create(
         newPoint(1, 1),
         new HashMap<>(Map.of("natural", "peak", "ele", "569")),
@@ -212,7 +212,7 @@ class PoisTest extends LayerTest {
   @Test
   void peakElevationDecimal() {
     assertFeatures(14,
-      List.of(Map.of("kind", "peak", "min_zoom", 14, "elevation", 570)),
+      List.of(Map.of("kind", "peak", "min_zoom", 9, "elevation", 570)),
       process(SimpleFeature.create(
         newPoint(1, 1),
         new HashMap<>(Map.of("natural", "peak", "ele", "569.5")),
@@ -223,7 +223,7 @@ class PoisTest extends LayerTest {
   @Test
   void peakElevationMeterSuffix() {
     assertFeatures(14,
-      List.of(Map.of("kind", "peak", "min_zoom", 14, "elevation", 569)),
+      List.of(Map.of("kind", "peak", "min_zoom", 9, "elevation", 569)),
       process(SimpleFeature.create(
         newPoint(1, 1),
         new HashMap<>(Map.of("natural", "peak", "ele", "569 m")),
@@ -234,7 +234,7 @@ class PoisTest extends LayerTest {
   @Test
   void peakElevationMeterSuffixWithoutWhitespace() {
     assertFeatures(14,
-      List.of(Map.of("kind", "peak", "min_zoom", 14, "elevation", 569)),
+      List.of(Map.of("kind", "peak", "min_zoom", 9, "elevation", 569)),
       process(SimpleFeature.create(
         newPoint(1, 1),
         new HashMap<>(Map.of("natural", "peak", "ele", "569m")),

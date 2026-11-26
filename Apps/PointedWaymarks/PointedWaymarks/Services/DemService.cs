@@ -6,19 +6,20 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Xml;
 using PointedWaymarks.Models;
 
 namespace PointedWaymarks.Services;
 
 /// <summary>
 /// Service that coordinates loading, caching, and querying Viewfinderpanoramas HGT DEM tiles
-/// and companion .peaks.json summit gazetteer files both from a local directory (for Photino desktop)
+/// and companion .peaks.gpx summit gazetteer files both from a local directory (for Photino desktop)
 /// and from the remote DEM server.
 /// </summary>
 public static class DemService
 {
     /// <summary>
-    /// Base URL for downloading DEM tiles and companion .peaks.json files. Default: https://software.pointlesswaymarks.com/dem
+    /// Base URL for downloading DEM tiles and companion .peaks.gpx files. Default: https://software.pointlesswaymarks.com/dem
     /// </summary>
     public static string DemBaseUrl { get; set; } = "https://software.pointlesswaymarks.com/dem";
 
@@ -256,7 +257,7 @@ public static class DemService
                 loaded.Add(key);
             }
 
-            // Load companion .peaks.json if available (local first, cached if online, missing = 0 peaks)
+            // Load companion .peaks.gpx if available (local first, cached if online, missing = 0 peaks)
             await GetOrLoadPeaksAsync(key, progress);
         }
 
@@ -288,8 +289,7 @@ public static class DemService
         {
             try
             {
-                var json = File.ReadAllText(localFilePath);
-                var peaks = ParsePeaksJson(json, cleanKey);
+                var peaks = ParsePeaksGpxFile(localFilePath, cleanKey);
                 _peaksCache[cleanKey] = peaks;
                 return peaks;
             }
@@ -305,8 +305,8 @@ public static class DemService
 
     /// <summary>
     /// Retrieves companion DEM peaks for a tile key (e.g. "N32W111"), checking in-memory cache first,
-    /// then local .peaks.json file beside the .hgt DEM, and finally attempting to download from DemBaseUrl.
-    /// Caches downloaded JSON locally. Treats missing files or 404s as 0 peaks (not an error).
+    /// then local .peaks.gpx file beside the .hgt DEM, and finally attempting to download from DemBaseUrl.
+    /// Caches downloaded GPX locally. Treats missing files or 404s as 0 peaks (not an error).
     /// </summary>
     public static async Task<List<DemPeakRecord>> GetOrLoadPeaksAsync(string tileKey,
         IProgress<string>? progress = null)
@@ -320,14 +320,13 @@ public static class DemService
             return cached;
         }
 
-        // 2. Check local companion file (.peaks.json beside .hgt)
+        // 2. Check local companion file (.peaks.gpx beside .hgt)
         var localFilePath = OfflineDataService.FindLocalPeaksFile(cleanKey);
         if (!string.IsNullOrEmpty(localFilePath) && File.Exists(localFilePath))
         {
             try
             {
-                var json = await File.ReadAllTextAsync(localFilePath);
-                var peaks = ParsePeaksJson(json, cleanKey);
+                var peaks = ParsePeaksGpxFile(localFilePath, cleanKey);
                 _peaksCache[cleanKey] = peaks;
                 return peaks;
             }
@@ -342,9 +341,9 @@ public static class DemService
         var baseUrl = DemBaseUrl.TrimEnd('/');
         string[] candidateUrls =
         [
-            $"{baseUrl}/{cleanKey}.peaks.json",
-            $"{baseUrl}/{cleanKey}.hgt.peaks.json",
-            $"{baseUrl}/{cleanKey}.points.json"
+            $"{baseUrl}/{cleanKey}.peaks.gpx",
+            $"{baseUrl}/{cleanKey}.hgt.peaks.gpx",
+            $"{baseUrl}/{cleanKey}.gpx"
         ];
 
         foreach (var url in candidateUrls)
@@ -355,12 +354,12 @@ public static class DemService
                 using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 if (response.IsSuccessStatusCode)
                 {
-                    var json = await response.Content.ReadAsStringAsync();
-                    var peaks = ParsePeaksJson(json, cleanKey);
+                    var gpx = await response.Content.ReadAsStringAsync();
+                    var peaks = ParsePeaksGpx(gpx, cleanKey);
                     _peaksCache[cleanKey] = peaks;
 
-                    // Automatically cache downloaded peaks JSON to local folder beside .hgt
-                    await OfflineDataService.SaveDownloadedPeaksAsync(cleanKey, json);
+                    // Automatically cache downloaded peaks GPX to local folder beside .hgt
+                    await OfflineDataService.SaveDownloadedPeaksAsync(cleanKey, gpx);
 
                     return peaks;
                 }
@@ -433,144 +432,102 @@ public static class DemService
         return all;
     }
 
-    public static List<DemPeakRecord> ParsePeaksJson(string json, string tileKey)
+    /// <summary>
+    /// Parses a companion .peaks.gpx file string using streaming XmlReader for maximum performance.
+    /// </summary>
+    public static List<DemPeakRecord> ParsePeaksGpx(string gpx, string tileKey)
     {
-        if (string.IsNullOrWhiteSpace(json)) return [];
+        if (string.IsNullOrWhiteSpace(gpx)) return [];
 
         try
         {
-            // 1. Standard wrapper object: { "peaks": [...] } or { "points": [...] }
-            var doc = JsonSerializer.Deserialize<DemTilePeaks>(json, _jsonOptions);
-            var list = doc?.Peaks;
-            if (list == null || list.Count == 0)
-            {
-                list = doc?.Points;
-            }
+            using var reader = new StringReader(gpx);
+            return ParsePeaksGpxReader(reader, tileKey);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DemService] Error parsing peaks GPX for {tileKey}: {ex.Message}");
+        }
 
-            if (list is { Count: > 0 })
-            {
-                return [.. list.Where(p => !string.IsNullOrWhiteSpace(p.Name))];
-            }
+        return [];
+    }
 
-            // 2. Direct array: [ { "name": ... }, ... ]
-            var array = JsonSerializer.Deserialize<List<DemPeakRecord>>(json, _jsonOptions);
-            if (array is { Count: > 0 })
-            {
-                return [.. array.Where(p => !string.IsNullOrWhiteSpace(p.Name))];
-            }
+    /// <summary>
+    /// Parses a companion .peaks.gpx file from disk using streaming XmlReader for maximum performance.
+    /// </summary>
+    public static List<DemPeakRecord> ParsePeaksGpxFile(string filePath, string tileKey)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)) return [];
 
-            // 3. Dynamic JsonDocument inspection: locate array of points regardless of casing or schema
-            using var jsonDoc = JsonDocument.Parse(json);
-            var root = jsonDoc.RootElement;
-            JsonElement targetArray = default;
-            var found = false;
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+            return ParsePeaksGpxReader(reader, tileKey);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[DemService] Error reading peaks GPX '{filePath}': {ex.Message}");
+        }
 
-            if (root.ValueKind == JsonValueKind.Array)
+        return [];
+    }
+
+    private static List<DemPeakRecord> ParsePeaksGpxReader(TextReader textReader, string tileKey)
+    {
+        var list = new List<DemPeakRecord>();
+        using var xmlReader = XmlReader.Create(textReader, new XmlReaderSettings
+        {
+            IgnoreWhitespace = true,
+            IgnoreComments = true,
+            DtdProcessing = DtdProcessing.Prohibit
+        });
+
+        double lat = 0, lon = 0, ele = 0;
+        string name = "";
+        bool inWpt = false;
+
+        while (xmlReader.Read())
+        {
+            if (xmlReader.NodeType == XmlNodeType.Element)
             {
-                targetArray = root;
-                found = true;
-            }
-            else if (root.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var prop in root.EnumerateObject())
+                if (xmlReader.LocalName == "wpt")
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Array &&
-                        (prop.NameEquals("peaks") || prop.NameEquals("points") ||
-                         prop.Name.Equals("peaks", StringComparison.OrdinalIgnoreCase) ||
-                         prop.Name.Equals("points", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        targetArray = prop.Value;
-                        found = true;
-                        break;
-                    }
+                    inWpt = true;
+                    lat = double.TryParse(xmlReader.GetAttribute("lat"), System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out var pLat) ? pLat : 0;
+                    lon = double.TryParse(xmlReader.GetAttribute("lon"), System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out var pLon) ? pLon : 0;
+                    ele = 0;
+                    name = "";
                 }
-
-                if (!found)
+                else if (inWpt && xmlReader.LocalName == "ele")
                 {
-                    foreach (var prop in root.EnumerateObject())
-                    {
-                        if (prop.Value.ValueKind == JsonValueKind.Array)
-                        {
-                            targetArray = prop.Value;
-                            found = true;
-                            break;
-                        }
-                    }
+                    ele = double.TryParse(xmlReader.ReadElementContentAsString(), System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out var pEle) ? pEle : 0;
+                }
+                else if (inWpt && xmlReader.LocalName == "name")
+                {
+                    name = xmlReader.ReadElementContentAsString();
                 }
             }
-
-            if (found && targetArray.ValueKind == JsonValueKind.Array)
+            else if (xmlReader.NodeType == XmlNodeType.EndElement && xmlReader.LocalName == "wpt")
             {
-                var result = new List<DemPeakRecord>();
-                foreach (var item in targetArray.EnumerateArray())
+                inWpt = false;
+                if (!string.IsNullOrWhiteSpace(name))
                 {
-                    if (item.ValueKind != JsonValueKind.Object) continue;
-
-                    var name = "";
-                    foreach (var prop in item.EnumerateObject())
+                    list.Add(new DemPeakRecord
                     {
-                        if (prop.Name.Equals("name", StringComparison.OrdinalIgnoreCase) ||
-                            prop.Name.Equals("title", StringComparison.OrdinalIgnoreCase))
-                        {
-                            name = prop.Value.GetString() ?? "";
-                            break;
-                        }
-                    }
-
-                    if (string.IsNullOrWhiteSpace(name)) continue;
-
-                    double lat = 0, lon = 0, ele = 0;
-                    foreach (var prop in item.EnumerateObject())
-                    {
-                        if (prop.Name.Equals("lat", StringComparison.OrdinalIgnoreCase) ||
-                            prop.Name.Equals("latitude", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (prop.Value.TryGetDouble(out var v)) lat = v;
-                            else if (prop.Value.ValueKind == JsonValueKind.String &&
-                                     double.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Any,
-                                         System.Globalization.CultureInfo.InvariantCulture, out var sv)) lat = sv;
-                        }
-                        else if (prop.Name.Equals("lon", StringComparison.OrdinalIgnoreCase) ||
-                                 prop.Name.Equals("longitude", StringComparison.OrdinalIgnoreCase) ||
-                                 prop.Name.Equals("lng", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (prop.Value.TryGetDouble(out var v)) lon = v;
-                            else if (prop.Value.ValueKind == JsonValueKind.String &&
-                                     double.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Any,
-                                         System.Globalization.CultureInfo.InvariantCulture, out var sv)) lon = sv;
-                        }
-                        else if (prop.Name.Equals("ele", StringComparison.OrdinalIgnoreCase) ||
-                                 prop.Name.Equals("elevation", StringComparison.OrdinalIgnoreCase) ||
-                                 prop.Name.Equals("alt", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (prop.Value.TryGetDouble(out var v)) ele = v;
-                            else if (prop.Value.ValueKind == JsonValueKind.String &&
-                                     double.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Any,
-                                         System.Globalization.CultureInfo.InvariantCulture, out var sv)) ele = sv;
-                        }
-                    }
-
-                    result.Add(new DemPeakRecord
-                    {
-                        Name = name,
+                        Name = name.Trim(),
                         Lat = lat,
                         Lon = lon,
                         Ele = ele
                     });
                 }
-
-                if (result.Count > 0)
-                {
-                    return result;
-                }
             }
         }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[DemService] Error parsing peaks JSON for {tileKey}: {ex.Message}");
-        }
 
-        return [];
+        return list;
     }
 
     /// <summary>

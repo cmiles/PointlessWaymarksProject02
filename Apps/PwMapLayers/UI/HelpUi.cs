@@ -1,0 +1,55 @@
+using Spectre.Console;
+
+namespace PwMapLayers.UI;
+
+public static class HelpUi
+{
+    public static void Show()
+    {
+        AnsiConsole.Clear();
+        AnsiConsole.Write(new Rule("[bold cyan]PwMapLayers Help & Documentation[/]").LeftJustified());
+
+        var panel = new Panel("""
+[bold yellow]PwMapLayers Poweruser Map Processing Suite[/]
+
+This tool wraps all offline map layer generation for PointedHorizons and outdoor GIS mapping, producing standard cloud-optimized PMTiles (v3) archives.
+
+[bold green]1. Contours, Hillshade & 3D Terrain-RGB[/]
+* [bold]Contours:[/] Generates 40 ft (12.192m) vector contour lines from SRTM 1-arc-second (.hgt) DEM tiles via GDAL & Tippecanoe. Output: [code][state]_contours.pmtiles[/] (zooms 10-13).
+* [bold]Hillshade:[/] Generates Web Mercator multidirectional raster hillshades with pyramid overviews. Output: [code][state]_hillshade.pmtiles[/] (zooms 0-12).
+* [bold]Terrain-RGB:[/] Encodes elevation into 24-bit Mapbox Terrain-RGB format for 3D terrain mesh rendering in MapLibre/Mapbox. Output: [code][state]_terrain_rgb.pmtiles[/] (zooms 5-12).
+
+[bold green]2. Outdoor Vector Basemaps (Planetiler)[/]
+* Compiles Geofabrik OpenStreetMap extracts (.osm.pbf) into ultra-fast vector PMTiles basemaps using our custom [code]protomaps-basemap-outdoor[/] Planetiler profile.
+* Key features: hiking trails, footways, cycleways, dirt roads, trailheads, campgrounds, wilderness huts, water sources, and mountain peaks are rendered at zoom 8+ (instead of being hidden until zoom 13-15).
+
+[bold green]3. DEM Peaks & Summits Extractor[/]
+* Scans .hgt elevation files in your DEM directory and extracts named mountain peaks, summits, and volcanoes from OpenStreetMap Overpass API.
+* Automatically reads elevations directly from the binary .hgt grid when an OSM peak lacks an elevation tag.
+* Outputs standard GPX 1.1 files ([code][TileKey].peaks.gpx[/]) that can be viewed and edited in any GPS/GIS software.
+
+[bold green]4. GeoPDF to PMTiles Converter[/]
+* Converts USGS 7.5-minute topographic GeoPDFs or general GeoTIFFs into Web Mercator raster PMTiles.
+* Supports cropping map collars and neatlines, building pyramid overviews, and mosaicing multiple map sheets into one seamless PMTiles layer.
+
+[bold green]5. USDA Forest Service FSTopo Clearinghouse[/]
+* Connects directly to the USDA Forest Service Primary Base Series (PBS) raster gateway.
+* Lets you browse by state, search by quad name, or enter coordinates to download official FSTopo 7.5-minute GeoTIFFs and GeoPDFs.
+* Downloaded quads can be automatically converted into individual PMTiles or combined into a multi-quad seamless mosaic.
+
+[bold yellow]Prerequisites:[/]
+* Docker Desktop must be running for GDAL/Tippecanoe and Planetiler container tasks.
+* DEM .hgt files are expected in your DEM Directory (default [code]M:\PointlessWaymarksPublications\dem[/]).
+""")
+        {
+            Border = BoxBorder.Rounded,
+            BorderStyle = new Style(Color.DarkSlateGray1),
+            Padding = new Padding(2, 1, 2, 1)
+        };
+
+        AnsiConsole.Write(panel);
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine("[grey]Press any key to return to the main menu...[/]");
+        Console.ReadKey(true);
+    }
+}

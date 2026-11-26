@@ -75,12 +75,17 @@
                                                      Padding="0" Margin="0" Cursor="Hand" VerticalAlignment="Center"/>
                                 </StackPanel>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                                     <TextBlock Text="LinkedIn: " FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
                                     <HyperlinkButton Content="Charles Miles" NavigateUri="https://www.linkedin.com/in/charlesamiles/" TargetName="_blank"
                                                      Click="Hyperlink_Click"
                                                      FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" 
                                                      Padding="0" Margin="0" Cursor="Hand" VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <TextBlock Text="License: " FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                    <TextBlock Text="MIT License" FontSize="12" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </controls:WrapPanel>
                         </StackPanel>
@@ -145,13 +150,22 @@
                     </Border>
 
                     <!-- Package 6: Viewfinderpanoramas DEM -->
-                    <Border Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                    <Border Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
                             <TextBlock Text="Viewfinderpanoramas DEM" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,3"/>
                             <TextBlock Text="Digital elevation model (DEM) terrain elevation tiles curated by Jonathan de Ferranti for elevation adjustments."
                                        FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="viewfinderpanoramas.org ↗" NavigateUri="http://viewfinderpanoramas.org" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="#38BDF8" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Application License: MIT -->
+                    <Border Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="Application License (MIT)" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,3"/>
+                            <TextBlock Text="Pointless Waymarks Track Trimmer is open-source software licensed under the MIT License. Copyright © 2026 Charles Miles."
+                                       FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -165,7 +179,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Pointless Waymarks Project" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="0" Text="Pointless Waymarks Project • MIT License" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
                     <Button Grid.Column="1" Content="Close" Command="{Binding CloseAboutWindowCommand}"
                             Background="#334155" Foreground="#E2E8F0" BorderThickness="0" CornerRadius="4"
                             Padding="14,5" FontSize="11" FontWeight="SemiBold" Cursor="Hand"/>

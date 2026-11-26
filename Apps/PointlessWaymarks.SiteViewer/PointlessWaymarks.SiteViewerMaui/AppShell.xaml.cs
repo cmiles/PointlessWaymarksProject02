@@ -11,5 +11,6 @@ public partial class AppShell : Shell
 
         Routing.RegisterRoute(Routes.ConnectionEdit, typeof(ConnectionEditPage));
         Routing.RegisterRoute(Routes.Viewer, typeof(ViewerPage));
+        Routing.RegisterRoute(Routes.AppUpdate, typeof(AppUpdatePage));
     }
 }

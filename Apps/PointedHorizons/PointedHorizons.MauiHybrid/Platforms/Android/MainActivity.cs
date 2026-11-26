@@ -49,6 +49,7 @@ public class MainActivity : MauiAppCompatActivity
         };
 
         InitializeOfflineStorage();
+        PointedHorizons.Services.OfflineDataService.EnsureDirectoriesExist();
         AndroidAppUpdateHandler.Initialize();
 
         // Defer permission checks until after the splash screen has dismissed and the UI is active
@@ -174,6 +175,7 @@ public class MainActivity : MauiAppCompatActivity
             if (!string.IsNullOrEmpty(primaryTarget))
             {
                 PointedHorizons.Services.OfflineDataService.SetAndroidBaseDirectory(primaryTarget);
+                PointedHorizons.Services.OfflineDataService.EnsureDirectoriesExist();
             }
 
             // Register all discovered candidate directories in OfflineDataService

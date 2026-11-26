@@ -96,4 +96,11 @@ public partial class ViewerPage : ContentPage, IViewerControl
         _platformWebView?.LoadUrl(_viewModel.HomeUrl);
 #endif
     }
+
+    public void NavigateTo(string url)
+    {
+#if ANDROID
+        _platformWebView?.LoadUrl(url);
+#endif
+    }
 }

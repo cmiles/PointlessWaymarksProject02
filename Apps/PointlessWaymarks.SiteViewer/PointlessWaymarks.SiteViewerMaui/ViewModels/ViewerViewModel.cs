@@ -14,6 +14,7 @@ public interface IViewerControl
     void GoForward();
     void Reload();
     void GoHome();
+    void NavigateTo(string url);
 }
 
 public class ViewerViewModel : ObservableBase, IQueryAttributable
@@ -43,12 +44,32 @@ public class ViewerViewModel : ObservableBase, IQueryAttributable
         ForwardCommand = new Command(() => _control?.GoForward());
         HomeCommand = new Command(() => _control?.GoHome());
         RefreshCommand = new Command(() => _control?.Reload());
+        NavigateToAddressCommand = new Command(NavigateToAddress);
     }
 
     public string VirtualHostName => VirtualHost;
     public string SiteDomain { get; private set; } = string.Empty;
     public string HomeUrl => $"https://{VirtualHost}/index.html";
     public S3ContentService? ContentService { get; private set; }
+    public IReadOnlyList<ViewerNavigationItem> NavigationItems => ViewerNavigation.NavigationItems;
+
+    private ViewerNavigationItem? _selectedNavigationItem;
+
+    public ViewerNavigationItem? SelectedNavigationItem
+    {
+        get => _selectedNavigationItem;
+        set
+        {
+            if (!SetProperty(ref _selectedNavigationItem, value) || value is null) return;
+
+            _control?.NavigateTo($"https://{VirtualHost}{value.Path}");
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                _selectedNavigationItem = null;
+                OnPropertyChanged(nameof(SelectedNavigationItem));
+            });
+        }
+    }
 
     public string Title
     {
@@ -96,6 +117,7 @@ public class ViewerViewModel : ObservableBase, IQueryAttributable
     public ICommand ForwardCommand { get; }
     public ICommand HomeCommand { get; }
     public ICommand RefreshCommand { get; }
+    public ICommand NavigateToAddressCommand { get; }
 
     private Guid _pendingProfileId;
 
@@ -108,6 +130,15 @@ public class ViewerViewModel : ObservableBase, IQueryAttributable
     public void AttachControl(IViewerControl control)
     {
         _control = control;
+    }
+
+    private void NavigateToAddress()
+    {
+        var path = ViewerNavigation.NormalizeAddressInput(CurrentAddress, SiteDomain, VirtualHost);
+        if (path is null) return;
+
+        CurrentAddress = path;
+        _control?.NavigateTo($"https://{VirtualHost}{path}");
     }
 
     /// <summary>

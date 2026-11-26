@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8"?>
+
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:PointlessWaymarks.SiteViewerMaui.ViewModels"
@@ -8,14 +9,20 @@
 
     <Grid RowDefinitions="Auto,Auto,*">
 
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="8,6">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="8,6" ColumnSpacing="6">
             <HorizontalStackLayout Grid.Column="0" Spacing="6" HorizontalOptions="Start">
-                <Button Text="◀" Command="{Binding BackCommand}" />
-                <Button Text="▶" Command="{Binding ForwardCommand}" />
-                <Button Text="⌂" Command="{Binding HomeCommand}" />
-                <Button Text="⟳" Command="{Binding RefreshCommand}" />
+                <Button Text="◀" WidthRequest="44" HeightRequest="44" Padding="0" Command="{Binding BackCommand}" />
+                <Button Text="▶" WidthRequest="44" HeightRequest="44" Padding="0" Command="{Binding ForwardCommand}" />
+                <Button Text="⌂" WidthRequest="44" HeightRequest="44" Padding="0" Command="{Binding HomeCommand}" />
+                <Button Text="⟳" WidthRequest="44" HeightRequest="44" Padding="0" Command="{Binding RefreshCommand}" />
             </HorizontalStackLayout>
-            <ActivityIndicator Grid.Column="1"
+            <Picker Grid.Column="1"
+                    Title="Navigate To"
+                    ItemsSource="{Binding NavigationItems}"
+                    ItemDisplayBinding="{Binding Name}"
+                    SelectedItem="{Binding SelectedNavigationItem, Mode=TwoWay}"
+                    HorizontalOptions="Fill" />
+            <ActivityIndicator Grid.Column="2"
                                WidthRequest="22"
                                HeightRequest="22"
                                Margin="0,0,8,0"
@@ -25,9 +32,19 @@
                                InputTransparent="True" />
         </Grid>
 
-        <Label Grid.Row="1" Padding="10,0,10,6" FontSize="12" TextColor="Gray"
-               LineBreakMode="TailTruncation"
-               Text="{Binding CurrentAddress}" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="8,0,8,6" ColumnSpacing="6">
+            <Entry Grid.Column="0"
+                   Text="{Binding CurrentAddress, Mode=TwoWay}"
+                   Keyboard="Url"
+                   ReturnType="Go"
+                   ReturnCommand="{Binding NavigateToAddressCommand}"
+                   HorizontalOptions="Fill" />
+            <Button Grid.Column="1"
+                    Text="Go"
+                    Command="{Binding NavigateToAddressCommand}"
+                    MinimumWidthRequest="52"
+                    HeightRequest="44" />
+        </Grid>
 
         <Grid Grid.Row="2">
             <WebView x:Name="Web" />

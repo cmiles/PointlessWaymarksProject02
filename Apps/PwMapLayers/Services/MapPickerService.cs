@@ -1,0 +1,419 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using PwMapLayers.Models;
+using Spectre.Console;
+
+namespace PwMapLayers.Services;
+
+public record MapPickerResult(BoundingBox BBox, List<string> SelectedQuadIds);
+
+public class MapPickerService
+{
+    public static async Task<BoundingBox?> PickBoundingBoxAsync(
+        string title,
+        string instruction,
+        BoundingBox? initialBox = null,
+        bool isFsTopoMode = false,
+        CancellationToken ct = default)
+    {
+        var res = await PickAreaAsync(title, instruction, initialBox, isFsTopoMode, ct);
+        return res?.BBox;
+    }
+
+    public static async Task<MapPickerResult?> PickAreaAsync(
+        string title,
+        string instruction,
+        BoundingBox? initialBox = null,
+        bool isFsTopoMode = false,
+        CancellationToken ct = default)
+    {
+        int port = GetAvailablePort();
+        string prefix = $"http://127.0.0.1:{port}/";
+
+        var listener = new HttpListener();
+        listener.Prefixes.Add(prefix);
+        listener.Start();
+
+        var tcs = new TaskCompletionSource<MapPickerResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var initBbox = initialBox ?? new BoundingBox(-111.2, 32.1, -110.5, 32.7); // Coronado / Mount Lemmon region
+
+        string fstopoJson = isFsTopoMode ? FsTopoService.GetQuadsJson() : "[]";
+        string html = GenerateMapHtml(title, instruction, initBbox, isFsTopoMode, fstopoJson);
+
+        _ = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                try
+                {
+                    var ctx = await listener.GetContextAsync();
+                    var req = ctx.Request;
+                    var resp = ctx.Response;
+
+                    if (req.HttpMethod == "GET" && (req.Url?.AbsolutePath == "/" || req.Url?.AbsolutePath == "/index.html"))
+                    {
+                        byte[] buffer = Encoding.UTF8.GetBytes(html);
+                        resp.ContentType = "text/html; charset=utf-8";
+                        resp.ContentLength64 = buffer.Length;
+                        await resp.OutputStream.WriteAsync(buffer, ct);
+                        resp.OutputStream.Close();
+                    }
+                    else if (req.HttpMethod == "POST" && req.Url?.AbsolutePath == "/submit")
+                    {
+                        using var reader = new StreamReader(req.InputStream, req.ContentEncoding);
+                        string body = await reader.ReadToEndAsync(ct);
+                        using var doc = JsonDocument.Parse(body);
+                        var root = doc.RootElement;
+
+                        double minLon = root.GetProperty("minLon").GetDouble();
+                        double minLat = root.GetProperty("minLat").GetDouble();
+                        double maxLon = root.GetProperty("maxLon").GetDouble();
+                        double maxLat = root.GetProperty("maxLat").GetDouble();
+
+                        var quadIds = new List<string>();
+                        if (root.TryGetProperty("selectedQuadIds", out var qArray))
+                        {
+                            foreach (var q in qArray.EnumerateArray())
+                            {
+                                var id = q.GetString();
+                                if (!string.IsNullOrEmpty(id)) quadIds.Add(id);
+                            }
+                        }
+
+                        byte[] buffer = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
+                        resp.ContentType = "application/json";
+                        resp.ContentLength64 = buffer.Length;
+                        await resp.OutputStream.WriteAsync(buffer, ct);
+                        resp.OutputStream.Close();
+
+                        tcs.TrySetResult(new MapPickerResult(new BoundingBox(minLon, minLat, maxLon, maxLat), quadIds));
+                        break;
+                    }
+                    else if (req.HttpMethod == "POST" && req.Url?.AbsolutePath == "/cancel")
+                    {
+                        byte[] buffer = Encoding.UTF8.GetBytes("{\"status\":\"cancelled\"}");
+                        resp.ContentType = "application/json";
+                        resp.ContentLength64 = buffer.Length;
+                        await resp.OutputStream.WriteAsync(buffer, ct);
+                        resp.OutputStream.Close();
+
+                        tcs.TrySetResult(null);
+                        break;
+                    }
+                    else
+                    {
+                        resp.StatusCode = 404;
+                        resp.Close();
+                    }
+                }
+                catch
+                {
+                    break;
+                }
+            }
+        }, ct);
+
+        AnsiConsole.MarkupLine($"[cyan]Opening interactive map selector at [bold yellow]{prefix}[/] in your web browser...[/]");
+        AnsiConsole.MarkupLine("[grey]Drag the rectangle on the map to choose your area, then click 'Confirm Selection'.[/]");
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(prefix) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AnsiConsole.MarkupLine($"[yellow]Could not launch browser automatically ({Markup.Escape(ex.Message)}). Please open this link in your browser:[/] [bold]{prefix}[/]");
+        }
+
+        using var reg = ct.Register(() => tcs.TrySetCanceled());
+
+        MapPickerResult? result = null;
+        await AnsiConsole.Status()
+            .Spinner(Spinner.Known.Aesthetic)
+            .StartAsync("Waiting for area selection in web browser (or press Ctrl+C to cancel)...", async _ =>
+            {
+                result = await tcs.Task;
+            });
+
+        try { listener.Stop(); } catch { }
+
+        return result;
+    }
+
+    private static int GetAvailablePort()
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)socket.LocalEndPoint!).Port;
+    }
+
+    private static string GenerateMapHtml(string title, string instruction, BoundingBox init, bool isFsTopo, string fstopoJson)
+    {
+        string confirmBtnText = isFsTopo
+            ? "✓ Confirm Selection &amp; Generate Mosaic PMTiles"
+            : "✓ Confirm Selection &amp; Return to Console";
+
+        return $$"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{title}}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+    #map { width: 100%; height: 100%; }
+    .panel {
+      position: absolute; top: 14px; left: 60px; right: 14px; max-width: 900px;
+      background: rgba(28, 33, 40, 0.95); backdrop-filter: blur(8px);
+      border: 1px solid #444c56; border-radius: 8px; padding: 12px 18px;
+      color: #adbac7; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .panel h2 { font-size: 16px; color: #539bf5; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
+    .panel p { font-size: 13px; color: #768390; margin-bottom: 8px; }
+    .stats-bar {
+      display: flex; gap: 16px; font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px; background: #22272e; padding: 6px 12px; border-radius: 6px; border: 1px solid #373e47;
+      margin-bottom: 10px; flex-wrap: wrap; align-items: center;
+    }
+    .stats-item span { color: #539bf5; font-weight: bold; }
+    .stats-item span.highlight { color: #57ab5a; }
+    .btn-row { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+    button {
+      padding: 8px 16px; font-size: 13px; font-weight: 600; border-radius: 6px; cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
+    }
+    .btn-confirm { background: #238636; color: #ffffff; border-color: #2ea043; }
+    .btn-confirm:hover { background: #2ea043; }
+    .btn-cancel { background: #373e47; color: #adbac7; border-color: #444c56; }
+    .btn-cancel:hover { background: #444c56; }
+    .btn-tool { background: #2d333b; color: #539bf5; border-color: #444c56; font-size: 12px; padding: 5px 10px; }
+    .btn-tool:hover { background: #373e47; }
+    #successModal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 2000;
+      align-items: center; justify-content: center; text-align: center; color: #adbac7;
+    }
+    #successModal h1 { font-size: 28px; color: #57ab5a; margin-bottom: 12px; }
+    .leaflet-tooltip { background: #1c2128; color: #adbac7; border: 1px solid #444c56; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h2>
+      <span>{{title}}</span>
+      <span style="font-size: 12px; color: #768390;">PwMapLayers</span>
+    </h2>
+    <p>{{instruction}} Drag the rectangle or adjust its corners to select your area.</p>
+    <div class="stats-bar">
+      <div class="stats-item">West: <span id="valWest">{{init.MinLon:F4}}</span></div>
+      <div class="stats-item">South: <span id="valSouth">{{init.MinLat:F4}}</span></div>
+      <div class="stats-item">East: <span id="valEast">{{init.MaxLon:F4}}</span></div>
+      <div class="stats-item">North: <span id="valNorth">{{init.MaxLat:F4}}</span></div>
+      <div class="stats-item">Size: <span id="valSize">--</span></div>
+      <div class="stats-item">Area: <span id="valArea">--</span></div>
+      {{(isFsTopo ? "<div class=\"stats-item\">FSTopo Quads Selected: <span id=\"valQuads\" class=\"highlight\">0 quads</span></div>" : "")}}
+    </div>
+    <div class="btn-row">
+      <button class="btn-tool" onclick="resetToCoronado()">Coronado / Tucson</button>
+      <button class="btn-tool" onclick="resetToFourCorners()">Four Corners</button>
+      <button class="btn-tool" onclick="resetToSierra()">Sierra Nevada</button>
+      <button class="btn-cancel" onclick="cancelSelection()">Cancel</button>
+      <button class="btn-confirm" onclick="confirmSelection()">{{confirmBtnText}}</button>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <div id="successModal">
+    <div>
+      <h1>✓ Selection Confirmed</h1>
+      <p style="font-size: 16px; margin-bottom: 8px;">Selection sent to PwMapLayers console.</p>
+      <p style="color: #768390; font-size: 14px;">You can now close this browser tab and return to your terminal.</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const isFsTopo = {{isFsTopo.ToString().ToLowerInvariant()}};
+    const rawFstopoQuads = {{fstopoJson}};
+
+    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap contributors'
+    });
+
+    const topo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      attribution: 'Esri, USGS, NOAA'
+    });
+
+    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18,
+      attribution: 'Esri, Maxar'
+    });
+
+    const map = L.map('map', {
+      center: [{{(init.MinLat + init.MaxLat)/2.0}}, {{(init.MinLon + init.MaxLon)/2.0}}],
+      zoom: 8,
+      layers: [topo]
+    });
+
+    const layerControl = L.control.layers({
+      "Esri Topo": topo,
+      "OpenStreetMap": osm,
+      "Satellite Imagery": sat
+    }).addTo(map);
+
+    // Initial rectangle bounds
+    let s = {{init.MinLat}};
+    let w = {{init.MinLon}};
+    let n = {{init.MaxLat}};
+    let e = {{init.MaxLon}};
+
+    let rect = L.rectangle([[s, w], [n, e]], {
+      color: '#539bf5',
+      weight: 2,
+      fillColor: '#539bf5',
+      fillOpacity: 0.15
+    }).addTo(map);
+
+    let markerNW = L.marker([n, w], { draggable: true }).addTo(map);
+    let markerSE = L.marker([s, e], { draggable: true }).addTo(map);
+
+    // Setup FSTopo Quad footprints layer
+    let fstopoQuadItems = [];
+    if (isFsTopo && rawFstopoQuads && rawFstopoQuads.length > 0) {
+      const canvasRenderer = L.canvas({ padding: 0.5 });
+      const fstopoGroup = L.layerGroup().addTo(map);
+      layerControl.addOverlay(fstopoGroup, "FSTopo Quad Boundaries");
+
+      rawFstopoQuads.forEach(q => {
+        const qRect = L.rectangle([[q.s, q.w], [q.n, q.e]], {
+          renderer: canvasRenderer,
+          color: '#e67e22',
+          weight: 1,
+          fillColor: '#f39c12',
+          fillOpacity: 0.08
+        });
+        qRect.bindTooltip(`<b>${q.name}</b><br>Block: ${q.block}`, { sticky: true });
+        qRect.addTo(fstopoGroup);
+        fstopoQuadItems.push({ data: q, layer: qRect });
+      });
+    }
+
+    function updateFromMarkers() {
+      const posNW = markerNW.getLatLng();
+      const posSE = markerSE.getLatLng();
+
+      n = Math.max(posNW.lat, posSE.lat);
+      s = Math.min(posNW.lat, posSE.lat);
+      e = Math.max(posNW.lng, posSE.lng);
+      w = Math.min(posNW.lng, posSE.lng);
+
+      rect.setBounds([[s, w], [n, e]]);
+      updateStats();
+    }
+
+    markerNW.on('drag', updateFromMarkers);
+    markerSE.on('drag', updateFromMarkers);
+
+    function setBounds(newS, newW, newN, newE) {
+      s = newS; w = newW; n = newN; e = newE;
+      markerNW.setLatLng([n, w]);
+      markerSE.setLatLng([s, e]);
+      rect.setBounds([[s, w], [n, e]]);
+      map.fitBounds([[s, w], [n, e]], { padding: [80, 80] });
+      updateStats();
+    }
+
+    let currentSelectedQuadIds = [];
+
+    function updateStats() {
+      document.getElementById('valWest').textContent = w.toFixed(4);
+      document.getElementById('valSouth').textContent = s.toFixed(4);
+      document.getElementById('valEast').textContent = e.toFixed(4);
+      document.getElementById('valNorth').textContent = n.toFixed(4);
+
+      const dLon = Math.abs(e - w);
+      const dLat = Math.abs(n - s);
+      const area = dLon * dLat;
+
+      document.getElementById('valSize').textContent = `${dLon.toFixed(2)}° × ${dLat.toFixed(2)}°`;
+      document.getElementById('valArea').textContent = `${area.toFixed(2)} sq deg`;
+
+      if (isFsTopo && fstopoQuadItems.length > 0) {
+        currentSelectedQuadIds = [];
+        let selectedNames = [];
+
+        fstopoQuadItems.forEach(item => {
+          const q = item.data;
+          // Any quad boundary or center even partially picked
+          const overlaps = !(q.n <= s || q.s >= n || q.e <= w || q.w >= e);
+          if (overlaps) {
+            currentSelectedQuadIds.push(q.id);
+            if (selectedNames.length < 5) selectedNames.push(q.name);
+            item.layer.setStyle({ color: '#2ecc71', weight: 2, fillColor: '#2ecc71', fillOpacity: 0.35 });
+          } else {
+            item.layer.setStyle({ color: '#e67e22', weight: 1, fillColor: '#f39c12', fillOpacity: 0.08 });
+          }
+        });
+
+        const qElem = document.getElementById('valQuads');
+        if (qElem) {
+          let summary = `${currentSelectedQuadIds.length} quads`;
+          if (selectedNames.length > 0) {
+            summary += ` (${selectedNames.join(', ')}${currentSelectedQuadIds.length > 5 ? '...' : ''})`;
+          }
+          qElem.textContent = summary;
+        }
+      }
+    }
+
+    updateStats();
+
+    function resetToCoronado() {
+      setBounds(32.1, -111.2, 32.7, -110.5);
+    }
+
+    function resetToFourCorners() {
+      setBounds(36.5, -112.5, 38.0, -109.0);
+    }
+
+    function resetToSierra() {
+      setBounds(36.0, -119.5, 38.5, -118.0);
+    }
+
+    function confirmSelection() {
+      fetch('/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          minLon: w,
+          minLat: s,
+          maxLon: e,
+          maxLat: n,
+          selectedQuadIds: currentSelectedQuadIds
+        })
+      }).then(() => {
+        document.getElementById('successModal').style.display = 'flex';
+      }).catch(err => {
+        alert('Error sending selection to console: ' + err);
+      });
+    }
+
+    function cancelSelection() {
+      fetch('/cancel', { method: 'POST' }).then(() => {
+        window.close();
+      });
+    }
+  </script>
+</body>
+</html>
+""";
+    }
+}

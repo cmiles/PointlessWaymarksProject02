@@ -129,7 +129,7 @@
                                 Style="{StaticResource PillButtonStyle}" Padding="9,4" Margin="0,0,3,0" FontSize="10" FontWeight="SemiBold"
                                 ToolTipService.ToolTip="OpenTopoMap: Global topographic map with contours, hillshade, and trails" />
                         <Button x:Name="BtnLayerHybrid" Content="Hybrid" Click="BtnLayerHybrid_Click"
-                                Style="{StaticResource PillButtonStyle}" Padding="9,4" Margin="0,0,3,0" FontSize="10" FontWeight="SemiBold"
+                                Style="{StaticResource PillButtonStyle}" Padding="9,4" FontSize="10" FontWeight="SemiBold"
                                 ToolTipService.ToolTip="Satellite Imagery with Road, Boundary &amp; Place Name Labels" />
                     </StackPanel>
 

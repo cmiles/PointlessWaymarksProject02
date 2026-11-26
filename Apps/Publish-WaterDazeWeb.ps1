@@ -44,4 +44,12 @@ if (Test-Path $browserDir) {
 Write-Host "Building and publishing Browser project..."
 dotnet publish WaterDaze\WaterDaze.Browser\WaterDaze.Browser.csproj -c Release -o $browserDir
 
+$licensePath = ".\WaterDaze\LICENSE.txt"
+$noticesPath = ".\WaterDaze\THIRD_PARTY_NOTICES.md"
+$destDirs = @($browserDir, "$browserDir\wwwroot", $downloaderDir) | Where-Object { Test-Path $_ }
+foreach ($d in $destDirs) {
+    if (Test-Path $licensePath) { Copy-Item -Path $licensePath -Destination $d -Force }
+    if (Test-Path $noticesPath) { Copy-Item -Path $noticesPath -Destination $d -Force }
+}
+
 Write-Host "`nAll publishing steps completed successfully!" -ForegroundColor Green

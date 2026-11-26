@@ -11,7 +11,9 @@
        Outdoor hiking, running, and mountain biking features (trails, paths, cycleways, tracks/dirt roads,
        trailheads, campsites, toilets, drinking water, peaks, shelters, picnic sites) are rendered starting
        at minzoom 8 so topo_style.json has complete control over their styling and visibility at wider zoom
-       levels. Urban residential sidewalks are included starting at minzoom 11.
+       levels. Urban residential sidewalks are included starting at minzoom 11. Golf cart paths (tagged with
+       golf=cartpath, golf:cartpath, golf:path, golf=path, or service=golf_cart) are isolated at minzoom 12
+       and tagged as cartpaths so they receive subtle golf path styling instead of prominent trail styling.
        Source .osm.pbf extracts and auxiliary data (Natural Earth, water polygons, daylight landcover,
        Wikidata QRank) are cached in OsmDir (defaults to M:\PointlessWaymarksPublications\osm\sources)
        for fast repeated builds.
@@ -36,7 +38,8 @@
 .PARAMETER Mode
     Operation mode: "Build" (default) or "Extract".
     - "Build" downloads Geofabrik .osm.pbf extracts and compiles custom PMTiles with trails, dirt roads,
-      trailheads, campgrounds, toilets, drinking water, and peaks at minzoom 8, and sidewalks at minzoom 11.
+      trailheads, campgrounds, toilets, drinking water, and peaks at minzoom 8, sidewalks at minzoom 11,
+      and golf cart paths (including golf:path) at minzoom 12.
     - "Extract" clips directly from daily planet builds on build.protomaps.com via HTTP range requests.
 
 .PARAMETER OutputDir
@@ -143,6 +146,12 @@ param(
     [switch]$BaseMapOnly,
 
     [Parameter(Mandatory = $false)]
+    [double]$MaxStateMinutes = 120,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$RebuildDocker,
+
+    [Parameter(Mandatory = $false)]
     [switch]$List
 )
 
@@ -239,14 +248,40 @@ catch {
     return
 }
 
-# In Build mode, ensure custom protomaps-basemap-outdoor Docker image exists
+# In Build mode, ensure custom protomaps-basemap-outdoor Docker image exists and is up to date
 if ($Mode -eq "Build" -and -not $DryRun) {
     $imageExists = & docker images -q protomaps-basemap-outdoor 2>$null
-    if (-not $imageExists) {
-        $dockerfileDir = Join-Path $PSScriptRoot "planetiler-basemap"
+    $dockerfileDir = Join-Path $PSScriptRoot "planetiler-basemap"
+    $needsRebuild = -not $imageExists -or $RebuildDocker
+
+    if ($imageExists -and -not $needsRebuild -and (Test-Path $dockerfileDir)) {
+        try {
+            $createdStr = (& docker inspect --format '{{.Created}}' protomaps-basemap-outdoor 2>$null)
+            if ($createdStr) {
+                $imageCreated = [DateTime]::Parse($createdStr).ToUniversalTime()
+                $latestSource = Get-ChildItem -Path $dockerfileDir -Recurse -File |
+                    Where-Object { $_.FullName -notmatch '[\\/](target|\.git)[\\/]' } |
+                    Sort-Object LastWriteTimeUtc -Descending |
+                    Select-Object -First 1
+                if ($latestSource -and $latestSource.LastWriteTimeUtc -gt $imageCreated) {
+                    Write-Host "Source file '$($latestSource.Name)' is newer than Docker image 'protomaps-basemap-outdoor' ($($latestSource.LastWriteTimeUtc.ToString('s')) > $($imageCreated.ToString('s'))). Auto-rebuilding..." -ForegroundColor Yellow
+                    $needsRebuild = $true
+                }
+            }
+        }
+        catch { }
+    }
+
+    if ($needsRebuild) {
         if (Test-Path (Join-Path $dockerfileDir "Dockerfile")) {
-            Write-Host "Docker image 'protomaps-basemap-outdoor' not found." -ForegroundColor Yellow
-            Write-Host "Building Docker image from $dockerfileDir..." -ForegroundColor Cyan
+            if ($RebuildDocker) {
+                Write-Host "Rebuilding Docker image 'protomaps-basemap-outdoor' (-RebuildDocker specified)..." -ForegroundColor Cyan
+            } elseif ($imageExists) {
+                Write-Host "Rebuilding Docker image 'protomaps-basemap-outdoor' due to updated pipeline source files..." -ForegroundColor Cyan
+            } else {
+                Write-Host "Docker image 'protomaps-basemap-outdoor' not found." -ForegroundColor Yellow
+                Write-Host "Building Docker image from $dockerfileDir..." -ForegroundColor Cyan
+            }
             & docker build -t protomaps-basemap-outdoor "$dockerfileDir"
             if ($LASTEXITCODE -ne 0) {
                 Write-Host "Error: Failed to build protomaps-basemap-outdoor Docker image." -ForegroundColor Red
@@ -316,6 +351,125 @@ function Move-HostBasemapFilesToOutputDir {
             }
         }
     }
+}
+
+# -----------------------------------------------------------------------------
+# 3b. Download & Verify OpenStreetMap Extracts (with MD5 integrity check)
+# -----------------------------------------------------------------------------
+function Get-OsmExtractWithVerification {
+    param(
+        [string]$Slug,
+        [string]$PbfFile,
+        [string]$PrimaryUrl,
+        [string]$FallbackUrl,
+        [switch]$ForceOverwrite
+    )
+
+    $partFile = "$PbfFile.part"
+
+    function Get-RemoteMd5([string]$url) {
+        $md5Url = "$url.md5"
+        try {
+            $req = [System.Net.WebRequest]::Create($md5Url)
+            $req.Timeout = 8000
+            $resp = $req.GetResponse()
+            $reader = [System.IO.StreamReader]::new($resp.GetResponseStream())
+            $content = $reader.ReadToEnd().Trim()
+            $reader.Close()
+            $resp.Close()
+            if ($content -match "^([a-fA-F0-9]{32})") {
+                return $matches[1].ToLowerInvariant()
+            }
+        }
+        catch {
+            # Network issue or 404
+        }
+        return $null
+    }
+
+    function Get-LocalMd5([string]$filePath) {
+        if (-not (Test-Path $filePath)) { return $null }
+        return (Get-FileHash -Path $filePath -Algorithm MD5).Hash.ToLowerInvariant()
+    }
+
+    # If file exists, verify integrity against remote MD5
+    if (Test-Path $PbfFile) {
+        $remoteMd5 = Get-RemoteMd5 $PrimaryUrl
+        if (-not $remoteMd5) { $remoteMd5 = Get-RemoteMd5 $FallbackUrl }
+
+        if ($remoteMd5) {
+            $localMd5 = Get-LocalMd5 $PbfFile
+            if ($localMd5 -eq $remoteMd5) {
+                $mb = [math]::Round((Get-Item $PbfFile).Length / 1MB, 1)
+                Write-Host "  -> Verified existing OSM extract ($mb MB, MD5: $localMd5): $PbfFile" -ForegroundColor DarkGray
+                return $true
+            }
+            else {
+                Write-Host "  -> Warning: Existing OSM extract MD5 mismatch (expected $remoteMd5, found $localMd5). Corrupted or outdated - re-downloading..." -ForegroundColor Yellow
+                Remove-Item $PbfFile -Force -ErrorAction SilentlyContinue
+            }
+        }
+        elseif (-not $ForceOverwrite) {
+            if ((Get-Item $PbfFile).Length -gt 1MB) {
+                $mb = [math]::Round((Get-Item $PbfFile).Length / 1MB, 1)
+                Write-Host "  -> Using existing OSM extract ($mb MB): $PbfFile" -ForegroundColor DarkGray
+                return $true
+            }
+            else {
+                Write-Host "  -> Existing OSM extract is suspiciously small (< 1 MB). Re-downloading..." -ForegroundColor Yellow
+                Remove-Item $PbfFile -Force -ErrorAction SilentlyContinue
+            }
+        }
+        else {
+            # ForceOverwrite specified and remote MD5 could not be fetched
+            Remove-Item $PbfFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    if (Test-Path $partFile) { Remove-Item $partFile -Force -ErrorAction SilentlyContinue }
+
+    # Attempt download from Primary URL, then Fallback URL
+    $urlsToTry = @($PrimaryUrl, $FallbackUrl) | Select-Object -Unique
+    $downloadSuccess = $false
+
+    foreach ($url in $urlsToTry) {
+        Write-Host "  -> Downloading OpenStreetMap extract for $Slug..." -ForegroundColor Cyan
+        Write-Host "     URL: $url" -ForegroundColor DarkGray
+
+        $expectedMd5 = Get-RemoteMd5 $url
+
+        # Download directly to .part (no -C - to prevent corrupt chunk splicing across daily builds)
+        & curl.exe -L --fail --retry 3 --retry-delay 2 -o "$partFile" "$url"
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $partFile) -and (Get-Item $partFile).Length -gt 1MB) {
+            if ($expectedMd5) {
+                Write-Host "     Verifying MD5 checksum..." -ForegroundColor DarkGray
+                $actualMd5 = Get-LocalMd5 $partFile
+                if ($actualMd5 -ne $expectedMd5) {
+                    Write-Host "     MD5 mismatch for $url! Expected $expectedMd5, got $actualMd5. Retrying..." -ForegroundColor Red
+                    Remove-Item $partFile -Force -ErrorAction SilentlyContinue
+                    continue
+                }
+                Write-Host "     MD5 verified: $actualMd5" -ForegroundColor Green
+            }
+
+            Move-Item -Path $partFile -Destination $PbfFile -Force
+            $downloadSuccess = $true
+            break
+        }
+        else {
+            if (Test-Path $partFile) { Remove-Item $partFile -Force -ErrorAction SilentlyContinue }
+            Write-Host "     Download failed from $url. Trying fallback..." -ForegroundColor Yellow
+        }
+    }
+
+    if (-not $downloadSuccess -or -not (Test-Path $PbfFile)) {
+        Write-Host "  -> Error: Failed to download a valid OSM extract for $Slug." -ForegroundColor Red
+        return $false
+    }
+
+    $pbfMB = [math]::Round((Get-Item $PbfFile).Length / 1MB, 1)
+    Write-Host "  -> OSM extract ready ($pbfMB MB): $PbfFile" -ForegroundColor Green
+    return $true
 }
 
 # -----------------------------------------------------------------------------
@@ -569,26 +723,16 @@ try {
                     continue
                 }
 
-                # Download PBF if missing or -Overwrite
-                if (-not (Test-Path $pbfFile) -or $Overwrite) {
-                    Write-Host "  -> Downloading OpenStreetMap extract for $($item.Name) ($slug)..." -ForegroundColor Cyan
-                    Write-Host "     URL: $pbfUrl" -ForegroundColor DarkGray
-                    & curl.exe -L --fail --retry 3 --retry-delay 2 -C - -o "$pbfFile" "$pbfUrl"
-                    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pbfFile) -or (Get-Item $pbfFile).Length -lt 1000) {
-                        Write-Host "     Retrying with fallback URL: $fallbackUrl" -ForegroundColor Yellow
-                        & curl.exe -L --fail --retry 3 --retry-delay 2 -C - -o "$pbfFile" "$fallbackUrl"
-                    }
-                    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pbfFile) -or (Get-Item $pbfFile).Length -lt 1000) {
-                        Write-Host "  -> Error: Failed to download OSM extract for $($item.Name)." -ForegroundColor Red
-                        $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Failed (OSM Download)"; SizeMB = 0 })
-                        continue
-                    }
-                    $pbfMB = [math]::Round((Get-Item $pbfFile).Length / 1MB, 1)
-                    Write-Host "  -> OSM extract downloaded ($pbfMB MB)." -ForegroundColor Green
+                # If -Overwrite, remove existing target PMTiles basemap before re-generating
+                if ($Overwrite -and (Test-Path $destFile)) {
+                    Remove-Item $destFile -Force -ErrorAction SilentlyContinue
                 }
-                else {
-                    $pbfMB = [math]::Round((Get-Item $pbfFile).Length / 1MB, 1)
-                    Write-Host "  -> Using existing OSM extract ($pbfMB MB): $pbfFile" -ForegroundColor DarkGray
+
+                # Download and verify PBF extract (with MD5 integrity check)
+                $downloadOk = Get-OsmExtractWithVerification -Slug $slug -PbfFile $pbfFile -PrimaryUrl $pbfUrl -FallbackUrl $fallbackUrl -ForceOverwrite:$Overwrite
+                if (-not $downloadOk) {
+                    $results.Add([PSCustomObject]@{ State = $item.Name; Code = $item.Code; File = $snakeName; Status = "Failed (OSM Download)"; SizeMB = 0 })
+                    continue
                 }
 
                 Write-Host "  -> Building PMTiles basemap with Planetiler (outdoor minzoom 8, sidewalks minzoom 11)..." -ForegroundColor Cyan
@@ -601,7 +745,8 @@ try {
                     "--output=/out/$snakeName",
                     "--bounds=$($item.BBox)",
                     "--download",
-                    "--force"
+                    "--force",
+                    "--osm-lazy-reads=false"
                 )
                 if ($MaxZoom -gt 0) { $dockerArgs += "--maxzoom=$MaxZoom" }
 
@@ -688,9 +833,10 @@ if (-not $BaseMapOnly) {
 
         $stateCodes = @($selectedEntries.Code)
         $csParams = @{
-            States    = $stateCodes
-            OutputDir = $absOutputDir
-            DemDir    = $DemDir
+            States          = $stateCodes
+            OutputDir       = $absOutputDir
+            DemDir          = $DemDir
+            MaxStateMinutes = $MaxStateMinutes
         }
         if ($Overwrite) { $csParams["Overwrite"] = $true }
         if ($DryRun)    { $csParams["DryRun"] = $true }

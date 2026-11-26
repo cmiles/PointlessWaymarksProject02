@@ -1,26 +1,27 @@
 <#
 .SYNOPSIS
     Extracts named peaks, summits, and highpoints matching 1°x1° SRTM/DEM .hgt tiles
-    and saves them as [TileKey].peaks.json for PointedHorizons horizon rendering.
+    and saves them as [TileKey].peaks.gpx for PointedHorizons horizon rendering.
 
 .DESCRIPTION
     Scans a DEM directory containing 1°x1° .hgt (or .zip) elevation tiles, calculates
     the exact 1°x1° geographic bounding box for each tile, queries OpenStreetMap's
     Overpass API for all named summits and volcanoes within that box, and produces
-    a structured [TileKey].peaks.json file alongside the DEM file.
+    a structured [TileKey].peaks.gpx file alongside the DEM file.
 
     Features:
       - Supports individual tiles (-Tiles "N32W111"), states (-States "AZ", "UT"), or all tiles in DemDir.
       - Automatically extracts elevation from the binary .hgt file if the OSM node lacks an 'ele' tag.
       - Multi-mirror Overpass API support with automatic fallback and retry if a server is busy.
-      - Idempotent: skips existing .peaks.json files unless -Overwrite is specified.
+      - Idempotent: skips existing .peaks.gpx files unless -Overwrite is specified.
       - Deduplicates peaks sharing identical names within close proximity.
+      - Produces standard GPX 1.1 format easy for users to open and edit in GIS and GPS mapping apps.
 
 .PARAMETER DemDir
     Directory containing .hgt or .zip DEM files. Defaults to "M:\PointlessWaymarksPublications\dem".
 
 .PARAMETER OutputDir
-    Directory where [TileKey].peaks.json files will be saved. Defaults to $DemDir.
+    Directory where [TileKey].peaks.gpx files will be saved. Defaults to $DemDir.
 
 .PARAMETER OverpassServer
     Optional custom Overpass API endpoint URL (e.g. "http://localhost:12345" or "http://localhost:8080/api/interpreter").
@@ -41,13 +42,13 @@
     Delay in seconds between API calls to be polite to public Overpass servers (default is 2, or 0 when using local -OverpassServer).
 
 .PARAMETER Overwrite
-    Force re-extracting even if [TileKey].peaks.json already exists.
+    Force re-extracting even if [TileKey].peaks.gpx already exists.
 
 .PARAMETER DryRun
     Previews the tiles and bounding boxes that would be processed without making API calls.
 
 .PARAMETER List
-    Lists all DEM tiles found in DemDir and their current .peaks.json status.
+    Lists all DEM tiles found in DemDir and their current .peaks.gpx status.
 
 .EXAMPLE
     .\Extract-DemPeaks.ps1
@@ -67,7 +68,7 @@
 
 .EXAMPLE
     .\Extract-DemPeaks.ps1 -List
-    Lists all DEM tiles in the directory and indicates whether .peaks.json is present.
+    Lists all DEM tiles in the directory and indicates whether .peaks.gpx is present.
 #>
 
 [CmdletBinding(PositionalBinding = $false)]
@@ -412,14 +413,15 @@ $sortedTiles = $discoveredTiles.Values | Sort-Object -Property TileKey
 
 if ($List) {
     Write-Host "`nDiscovered DEM Tiles ($($sortedTiles.Count) total):" -ForegroundColor Cyan
-    Write-Host ("{0,-10} {1,-34} {2,-12} {3}" -f "TileKey", "Bounding Box (S, W, N, E)", "DEM File", "Peaks JSON Status") -ForegroundColor Yellow
+    Write-Host ("{0,-10} {1,-34} {2,-12} {3}" -f "TileKey", "Bounding Box (S, W, N, E)", "DEM File", "Peaks GPX Status") -ForegroundColor Yellow
     Write-Host ("-" * 80)
     foreach ($item in $sortedTiles) {
         $b = $item.Bounds
         $bboxStr = "{0:F1}, {1:F1} to {2:F1}, {3:F1}" -f $b.South, $b.West, $b.North, $b.East
-        $jsonPath = Join-Path $OutputDir "$($item.TileKey).peaks.json"
-        $status = if ([System.IO.File]::Exists($jsonPath)) {
-            $cnt = (Get-Content $jsonPath -Raw | ConvertFrom-Json).peakCount
+        $gpxPath = Join-Path $OutputDir "$($item.TileKey).peaks.gpx"
+        $status = if ([System.IO.File]::Exists($gpxPath)) {
+            $gpxText = [System.IO.File]::ReadAllText($gpxPath)
+            $cnt = ([regex]::Matches($gpxText, '<wpt\b')).Count
             "Present ($cnt peaks)"
         } else {
             "Missing"
@@ -453,10 +455,10 @@ $errorCount = 0
 foreach ($item in $sortedTiles) {
     $tileKey = $item.TileKey
     $bounds = $item.Bounds
-    $outputFile = Join-Path $OutputDir "$tileKey.peaks.json"
+    $outputFile = Join-Path $OutputDir "$tileKey.peaks.gpx"
 
     if (!$Overwrite -and [System.IO.File]::Exists($outputFile)) {
-        Write-Host "[$tileKey] peaks.json already exists. Skipping (use -Overwrite to replace)." -ForegroundColor DarkGray
+        Write-Host "[$tileKey] peaks.gpx already exists. Skipping (use -Overwrite to replace)." -ForegroundColor DarkGray
         $skippedCount++
         continue
     }
@@ -545,21 +547,27 @@ out body;
 
         $finalPeaks = $uniquePeaks | Sort-Object -Property ele -Descending
 
-        $payload = [PSCustomObject]@{
-            tile         = $tileKey
-            bounds       = [PSCustomObject]@{
-                south = $bounds.South
-                north = $bounds.North
-                west  = $bounds.West
-                east  = $bounds.East
-            }
-            extractedUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-            peakCount    = @($finalPeaks).Count
-            peaks        = @($finalPeaks)
+        $sb = [System.Text.StringBuilder]::new()
+        [void]$sb.AppendLine('<?xml version="1.0" encoding="UTF-8"?>')
+        [void]$sb.AppendLine('<gpx version="1.1" creator="PointedHorizons" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">')
+        [void]$sb.AppendLine('  <metadata>')
+        [void]$sb.AppendLine("    <name>$tileKey DEM Summits</name>")
+        [void]$sb.AppendLine("    <time>$((Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"))</time>")
+        [void]$sb.AppendLine('  </metadata>')
+        foreach ($p in $finalPeaks) {
+            $escapedName = [System.Security.SecurityElement]::Escape($p.name)
+            $latStr = [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, "{0:F5}", $p.lat)
+            $lonStr = [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, "{0:F5}", $p.lon)
+            $eleStr = [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, "{0:F1}", $p.ele)
+            [void]$sb.AppendLine("  <wpt lat=""$latStr"" lon=""$lonStr"">")
+            [void]$sb.AppendLine("    <ele>$eleStr</ele>")
+            [void]$sb.AppendLine("    <name>$escapedName</name>")
+            [void]$sb.AppendLine('    <sym>Summit</sym>')
+            [void]$sb.AppendLine('  </wpt>')
         }
+        [void]$sb.AppendLine('</gpx>')
 
-        $jsonStr = $payload | ConvertTo-Json -Depth 5
-        [System.IO.File]::WriteAllText($outputFile, $jsonStr, [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText($outputFile, $sb.ToString(), [System.Text.Encoding]::UTF8)
 
         Write-Host "[$tileKey] Extracted $($finalPeaks.Count) summits -> $([System.IO.Path]::GetFileName($outputFile))" -ForegroundColor Green
         $successCount++

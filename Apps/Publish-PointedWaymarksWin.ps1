@@ -33,6 +33,18 @@ if (Test-Path $iconPath) {
     Write-Host "Warning: app.ico not found at $iconPath" -ForegroundColor Red
 }
 
+$licensePath = ".\PointedWaymarks\LICENSE.txt"
+if (Test-Path $licensePath) {
+    Write-Host "Copying LICENSE.txt to publish target..." -ForegroundColor Cyan
+    Copy-Item -Path $licensePath -Destination $targetDir -Force
+}
+
+$noticesPath = ".\PointedWaymarks\THIRD_PARTY_NOTICES.md"
+if (Test-Path $noticesPath) {
+    Write-Host "Copying THIRD_PARTY_NOTICES.md to publish target..." -ForegroundColor Cyan
+    Copy-Item -Path $noticesPath -Destination $targetDir -Force
+}
+
 $topoStyle = ".\PointedWaymarks\PointedWaymarks\topo_style.json"
 if (Test-Path $topoStyle) {
     Write-Host "Copying topo_style.json to publish target..." -ForegroundColor Cyan

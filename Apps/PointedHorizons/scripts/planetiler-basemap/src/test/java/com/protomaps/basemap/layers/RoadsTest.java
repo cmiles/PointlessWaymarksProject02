@@ -577,6 +577,44 @@ class RoadsTest extends LayerTest {
     );
   }
 
+  @Test
+  void testGolfCartPaths() {
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true)),
+      processWith("highway", "path", "golf", "cartpath")
+    );
+
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true)),
+      processWith("highway", "service", "service", "golf_cart")
+    );
+
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true)),
+      processWith("golf", "cartpath")
+    );
+
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true)),
+      processWith("highway", "footway", "golf:cartpath", "yes")
+    );
+
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true, "golf:path", "yes")),
+      processWith("highway", "path", "golf:path", "yes")
+    );
+
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true, "golf:path", "designated")),
+      processWith("highway", "footway", "golf:path", "designated")
+    );
+
+    assertFeatures(12,
+      List.of(Map.of("kind", "path", "kind_detail", "cartpath", "golf", "cartpath", "is_cartpath", true, "golf:path", "yes")),
+      processWith("golf:path", "yes")
+    );
+  }
+
 }
 
 

@@ -216,12 +216,12 @@ public partial class PmTilesConfigControl
             {
                 TxtDemStatus.Text = peaksCount > 0
                     ? $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} and {peaksCount} companion peak file{(peaksCount == 1 ? "" : "s")} found"
-                    : $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} found (0 companion .peaks.json files found)";
+                    : $"✓ {demCount} local DEM tile{(demCount == 1 ? "" : "s")} found (0 companion .peaks.gpx files found)";
             }
             else
             {
                 TxtDemStatus.Text = peaksCount > 0
-                    ? $"No local DEM files found ({peaksCount} companion .peaks.json file{(peaksCount == 1 ? "" : "s")} found)"
+                    ? $"No local DEM files found ({peaksCount} companion .peaks.gpx file{(peaksCount == 1 ? "" : "s")} found)"
                     : "No local DEM files currently in folder (network DEMs will be cached when loaded)";
             }
 
@@ -251,7 +251,9 @@ public partial class PmTilesConfigControl
                 for (var i = 0; i < customStyles.Count; i++)
                 {
                     var styleName = customStyles[i];
-                    CmbStyleFile.Items.Add(styleName);
+                    var styleVersion = OfflineDataService.GetStyleFileVersion(styleName);
+                    var styleDisplay = styleVersion > 0 ? $"{styleName} (v{styleVersion})" : styleName;
+                    CmbStyleFile.Items.Add(styleDisplay);
                     if (!string.IsNullOrEmpty(OfflineDataService.SelectedStyleFile) &&
                         string.Equals(styleName, OfflineDataService.SelectedStyleFile,
                             StringComparison.OrdinalIgnoreCase))
@@ -270,7 +272,8 @@ public partial class PmTilesConfigControl
                 }
                 else if (string.IsNullOrEmpty(currentStyle) ||
                          string.Equals(currentStyle, OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(currentStyle, OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase))
+                         string.Equals(currentStyle, OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase) ||
+                         currentStyle.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase))
                 {
                     selectedStyleIndex = 0;
                 }
@@ -524,7 +527,7 @@ public partial class PmTilesConfigControl
         if (CmbStyleFile is { SelectedItem: string selectedStyle } &&
             !string.IsNullOrWhiteSpace(selectedStyle))
         {
-            if (selectedStyle.Equals(OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase) ||
+            if (selectedStyle.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase) ||
                 selectedStyle.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
             {
                 OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
@@ -536,7 +539,13 @@ public partial class PmTilesConfigControl
             }
             else if (!selectedStyle.StartsWith("(", StringComparison.Ordinal))
             {
-                OfflineDataService.SelectedStyleFile = selectedStyle;
+                var actualFileName = selectedStyle;
+                var vParen = actualFileName.LastIndexOf(" (v", StringComparison.OrdinalIgnoreCase);
+                if (vParen > 0 && actualFileName.EndsWith(")", StringComparison.Ordinal))
+                {
+                    actualFileName = actualFileName.Substring(0, vParen).Trim();
+                }
+                OfflineDataService.SelectedStyleFile = actualFileName;
             }
             else
             {

@@ -6,6 +6,7 @@ import static com.protomaps.basemap.feature.Matcher.getString;
 import static com.protomaps.basemap.feature.Matcher.rule;
 import static com.protomaps.basemap.feature.Matcher.use;
 import static com.protomaps.basemap.feature.Matcher.with;
+import static com.protomaps.basemap.feature.Matcher.without;
 import static com.protomaps.basemap.postprocess.LinkSimplify.linkSimplify;
 
 import com.onthegomap.planetiler.FeatureCollector;
@@ -81,6 +82,28 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
       with("highway", "corridor"),
       use("pm:kind", "path"),
       use("pm:kindDetail", "corridor") // fromTag("footway") fails tests
+    ),
+    rule(
+      with("golf", "cartpath", "path"),
+      use("pm:kind", "path"),
+      use("pm:kindDetail", "cartpath")
+    ),
+    rule(
+      with("golf:cartpath"),
+      without("golf:cartpath", "no", "false", "0"),
+      use("pm:kind", "path"),
+      use("pm:kindDetail", "cartpath")
+    ),
+    rule(
+      with("golf:path"),
+      without("golf:path", "no", "false", "0"),
+      use("pm:kind", "path"),
+      use("pm:kindDetail", "cartpath")
+    ),
+    rule(
+      with("service", "golf_cart"),
+      use("pm:kind", "path"),
+      use("pm:kindDetail", "cartpath")
     )
   )).index();
 
@@ -274,6 +297,7 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
     rule(with("pm:kind", "path"), with("pm:kindDetail", "path", "cycleway", "bridleway", "footway", "steps"),
       use("pm:minzoom", 8)),
     rule(with("pm:kind", "path"), with("pm:kindDetail", "sidewalk", "crossing", "corridor"), use("pm:minzoom", 11)),
+    rule(with("pm:kind", "path"), with("pm:kindDetail", "cartpath"), use("pm:minzoom", 12)),
 
     // Non-roads
     rule(with("pm:kind", "ferry"), use("pm:minzoom", 11)),
@@ -331,7 +355,12 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
 
   private void processOsmHighways(SourceFeature sf, FeatureCollector features) {
 
-    if (!sf.hasTag("highway")) {
+    boolean isCartpath = sf.hasTag("golf", "cartpath", "path")
+      || (sf.hasTag("golf:cartpath") && !sf.hasTag("golf:cartpath", "no", "false", "0"))
+      || (sf.hasTag("golf:path") && !sf.hasTag("golf:path", "no", "false", "0"))
+      || sf.hasTag("service", "golf_cart");
+
+    if (!sf.hasTag("highway") && !isCartpath) {
       return;
     }
 
@@ -340,6 +369,9 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
     }
 
     String highway = sf.getString("highway");
+    if (highway == null || highway.isEmpty()) {
+      highway = "cartpath";
+    }
 
     var locale = new CartographicLocale();
 
@@ -373,6 +405,10 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
 
     String kind = getString(sf, matches, "pm:kind", "other");
     String kindDetail = getString(sf, matches, "pm:kindDetail", "");
+    if (isCartpath) {
+      kind = "path";
+      kindDetail = "cartpath";
+    }
     int minZoom;
     int minZoomShieldText;
     int minZoomNames;
@@ -390,6 +426,9 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
     minZoomNames = getInteger(sf2, zoomMatches, "pm:minzoomName", 99);
 
     minZoom = sf.hasTag("access", "private", "no") ? Math.max(minZoom, 15) : minZoom;
+    if (isCartpath || "cartpath".equals(kindDetail)) {
+      minZoom = Math.max(minZoom, 12);
+    }
 
     var feat = features.line("roads")
       .setId(FeatureId.create(sf))
@@ -424,6 +463,66 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
       feat.setAttr("kind_detail", kindDetail);
     } else {
       feat.setAttr("kind_detail", highway);
+    }
+
+    // Preserve surface, paving status, and outdoor cycling/trail metadata
+    String surface = sf.getString("surface");
+    if (surface == null || surface.isEmpty()) {
+      surface = sf.getString("footway:surface");
+    }
+    if (surface == null || surface.isEmpty()) {
+      surface = sf.getString("cycleway:surface");
+    }
+    if (surface != null && !surface.isEmpty()) {
+      feat.setAttrWithMinzoom("surface", surface, 10);
+    }
+
+    boolean isPaved = sf.hasTag("surface", "paved", "asphalt", "concrete", "paving_stones", "sett", "tarmac", "concrete:lanes", "concrete:plates")
+      || sf.hasTag("footway:surface", "paved", "asphalt", "concrete", "paving_stones", "sett", "tarmac")
+      || sf.hasTag("cycleway:surface", "paved", "asphalt", "concrete", "paving_stones", "sett", "tarmac")
+      || sf.hasTag("surface:paved", "yes", "true", "1")
+      || sf.hasTag("surface:concrete", "yes", "true", "1");
+    if (isPaved) {
+      feat.setAttrWithMinzoom("is_paved", true, 10);
+    }
+
+    boolean isUnpaved = sf.hasTag("surface", "unpaved", "dirt", "gravel", "ground", "compacted", "fine_gravel", "earth", "grass", "sand", "woodchips", "mud");
+    if (isUnpaved) {
+      feat.setAttrWithMinzoom("is_unpaved", true, 10);
+    }
+
+    if (sf.hasTag("bicycle")) {
+      feat.setAttrWithMinzoom("bicycle", sf.getString("bicycle"), 10);
+    }
+
+    if (sf.hasTag("foot")) {
+      feat.setAttrWithMinzoom("foot", sf.getString("foot"), 11);
+    }
+
+    if (sf.hasTag("trail_visibility")) {
+      feat.setAttrWithMinzoom("trail_visibility", sf.getString("trail_visibility"), 11);
+    }
+
+    if (sf.hasTag("informal", "yes")) {
+      feat.setAttrWithMinzoom("informal", "yes", 11);
+    }
+
+    if (isCartpath || "cartpath".equals(kindDetail)) {
+      feat.setAttr("kind_detail", "cartpath");
+      feat.setAttrWithMinzoom("golf", "cartpath", 12);
+      feat.setAttrWithMinzoom("is_cartpath", true, 12);
+    }
+    if (sf.hasTag("golf")) {
+      feat.setAttrWithMinzoom("golf", sf.getString("golf"), 12);
+    }
+    if (sf.hasTag("golf:cartpath")) {
+      feat.setAttrWithMinzoom("golf:cartpath", sf.getString("golf:cartpath"), 12);
+    }
+    if (sf.hasTag("golf:path")) {
+      feat.setAttrWithMinzoom("golf:path", sf.getString("golf:path"), 12);
+    }
+    if (sf.hasTag("service")) {
+      feat.setAttrWithMinzoom("service", sf.getString("service"), 12);
     }
 
     // Core OSM tags for different kinds of places

@@ -72,19 +72,4 @@ namespace PointedWaymarks.Models
             set { if (_ele == 0) _ele = value; }
         }
     }
-
-    public class DemTilePeaks
-    {
-        [JsonPropertyName("tile")]
-        public string Tile { get; set; } = string.Empty;
-
-        [JsonPropertyName("peakCount")]
-        public int PeakCount { get; set; }
-
-        [JsonPropertyName("peaks")]
-        public System.Collections.Generic.List<DemPeakRecord> Peaks { get; set; } = [];
-
-        [JsonPropertyName("points")]
-        public System.Collections.Generic.List<DemPeakRecord>? Points { get; set; }
-    }
 }

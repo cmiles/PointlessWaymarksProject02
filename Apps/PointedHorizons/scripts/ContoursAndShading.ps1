@@ -34,7 +34,7 @@
     Maximum zoom level for Hillshade and Terrain-RGB raster PMTiles. Default is 12.
 
 .PARAMETER MaxStateMinutes
-    Hard timeout limit in minutes per state before terminating the container. Default is 30 minutes.
+    Hard timeout limit in minutes per state before terminating the container. Default is 180 minutes (3 hours). Use 0 for unlimited.
 
 .PARAMETER DebugGdal
     Enables verbose GDAL debug logging (CPL_DEBUG=ON, CPL_LOG_ERRORS=ON, CPL_TIMESTAMP=YES).
@@ -91,7 +91,7 @@ param(
     [int]$MaxZoom = 12,
 
     [Parameter(Mandatory = $false)]
-    [int]$MaxStateMinutes = 30,
+    [double]$MaxStateMinutes = 180,
 
     [Parameter(Mandatory = $false)]
     [switch]$DebugGdal,
@@ -197,6 +197,62 @@ if (-not (Test-Path $OutputDir)) {
     New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 }
 $absOutputDir = (Resolve-Path $OutputDir).Path
+
+# Safe, thread-pool-independent watchdog timer for Docker container processes
+if (-not ('PointedHorizons.Tools.ContainerWatchdog' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.Threading;
+
+namespace PointedHorizons.Tools {
+    public class ContainerWatchdog : IDisposable {
+        private readonly Timer _timer;
+        private readonly string _containerName;
+        private readonly double _timeoutMinutes;
+        public bool TimedOut { get; private set; }
+
+        public ContainerWatchdog(string containerName, double timeoutMinutes) {
+            _containerName = containerName;
+            _timeoutMinutes = timeoutMinutes;
+            if (timeoutMinutes > 0) {
+                long timeoutMs = (long)(timeoutMinutes * 60 * 1000);
+                if (timeoutMs > int.MaxValue) timeoutMs = int.MaxValue;
+                _timer = new Timer(OnTimeout, null, (int)timeoutMs, Timeout.Infinite);
+            }
+        }
+
+        private void OnTimeout(object state) {
+            TimedOut = true;
+            Console.WriteLine(string.Format("\n  -> [TIMEOUT] Processing exceeded {0} minutes! Terminating container {1}...", _timeoutMinutes, _containerName));
+            try {
+                var psiKill = new ProcessStartInfo("docker", string.Format("kill {0}", _containerName)) {
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                };
+                var pKill = Process.Start(psiKill);
+                if (pKill != null) pKill.WaitForExit(10000);
+
+                var psiRm = new ProcessStartInfo("docker", string.Format("rm -f {0}", _containerName)) {
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                };
+                var pRm = Process.Start(psiRm);
+                if (pRm != null) pRm.WaitForExit(10000);
+            } catch (Exception ex) {
+                Console.WriteLine(string.Format("  -> Watchdog termination error: {0}", ex.Message));
+            }
+        }
+
+        public void Dispose() {
+            if (_timer != null) {
+                _timer.Dispose();
+            }
+        }
+    }
+}
+'@
+}
 
 # Safety function: Ensures all .pmtiles in scratch are moved to output directory, then cleans up stray intermediate files
 function Cleanup-HostTempFiles {
@@ -509,27 +565,24 @@ fi
 # A. Contours Layer
 if [ "$DO_CONTOURS" = "1" ]; then
     echo "  [$(date +%T)] [Step 2/4] Generating ${CONTOUR_INTERVAL}m Contours & Packaging Vector PMTiles..."
-    mkdir -p /scratch/tippecanoe_tmp
+    mkdir -p /tmp/tippecanoe_tmp
     
     # Stream GeoJSONSeq directly to Tippecanoe to eliminate multi-gigabyte intermediate files
     gdal_contour -f GeoJSONSeq -a ele -i $CONTOUR_INTERVAL \
         --config GDAL_CACHEMAX 1024 \
         /tmp/${STATE_NAME}_dem.vrt /vsistdout/ | \
     tippecanoe --force \
-        -t /scratch/tippecanoe_tmp \
+        -t /tmp/tippecanoe_tmp \
         -o /tmp/${STATE_NAME}_contours.mbtiles \
         -l "contours" \
         -Z10 -z13 \
         --simplify-only-low-zooms \
-        --no-tile-size-limit \
-        --no-simplification-of-shared-nodes \
-        --coalesce \
-        --reorder
+        --no-tile-size-limit
     
     echo "  [$(date +%T)]            Converting to vector PMTiles..."
     pmtiles convert --force /tmp/${STATE_NAME}_contours.mbtiles /out/${STATE_NAME}_contours.pmtiles
     rm -f /tmp/${STATE_NAME}_contours.mbtiles
-    rm -rf /scratch/tippecanoe_tmp
+    rm -rf /tmp/tippecanoe_tmp
     echo "  [$(date +%T)]            -> Saved /out/${STATE_NAME}_contours.pmtiles"
 else
     echo "  [$(date +%T)] [Step 2/4] Contours skipped."
@@ -639,16 +692,10 @@ rm -f /tmp/${STATE_NAME}_dem.vrt
 '@
         )
 
-        # Set up watchdog timer to enforce hard timeout limit per state
-        $script:timedOut = $false
-        $timeoutMs = [int]($MaxStateMinutes * 60 * 1000)
-        $watchdog = [System.Threading.Timer]::new({
-            param($cName)
-            $script:timedOut = $true
-            Write-Host "`n  -> [TIMEOUT] Processing exceeded $MaxStateMinutes minutes! Terminating container $cName..." -ForegroundColor Red
-            & docker kill $cName 2>$null
-            & docker rm -f $cName 2>$null
-        }, $containerName, $timeoutMs, [System.Threading.Timeout]::Infinite)
+        # Set up watchdog timer to enforce hard timeout limit per state (if enabled)
+        $watchdog = if ($MaxStateMinutes -gt 0) {
+            [PointedHorizons.Tools.ContainerWatchdog]::new($containerName, $MaxStateMinutes)
+        } else { $null }
 
         try {
             & docker @dockerArgs
@@ -657,7 +704,9 @@ rm -f /tmp/${STATE_NAME}_dem.vrt
             Write-Host "  -> Container execution exception: $_" -ForegroundColor Red
         }
         finally {
-            $watchdog.Dispose()
+            if ($null -ne $watchdog) {
+                $watchdog.Dispose()
+            }
         }
 
         $stateTimer.Stop()
@@ -679,7 +728,8 @@ rm -f /tmp/${STATE_NAME}_dem.vrt
         $hOk = Test-Path $hillshadeFile
         $tOk = Test-Path $terrainRgbFile
 
-        if ($script:timedOut) {
+        $timedOut = ($null -ne $watchdog -and $watchdog.TimedOut)
+        if ($timedOut) {
             $results.Add([PSCustomObject]@{ State = $stateName; Code = $stateCode; Contours = $cOk; Hillshade = $hOk; TerrainRgb = $tOk; Status = "Timeout (${MaxStateMinutes}m)" })
         }
         elseif ($LASTEXITCODE -eq 0) {

@@ -5,4 +5,5 @@ public static class Routes
 {
     public const string ConnectionEdit = "ConnectionEditPage";
     public const string Viewer = "ViewerPage";
+    public const string AppUpdate = "AppUpdatePage";
 }

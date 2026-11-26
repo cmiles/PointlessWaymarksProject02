@@ -26,11 +26,13 @@ public static class MauiProgram
         builder.Services.AddTransient<ConnectionsListViewModel>();
         builder.Services.AddTransient<ConnectionEditViewModel>();
         builder.Services.AddTransient<ViewerViewModel>();
+        builder.Services.AddTransient<AppUpdateViewModel>();
 
         // Pages
         builder.Services.AddTransient<ConnectionsListPage>();
         builder.Services.AddTransient<ConnectionEditPage>();
         builder.Services.AddTransient<ViewerPage>();
+        builder.Services.AddTransient<AppUpdatePage>();
 
 #if DEBUG
         builder.Logging.AddDebug();

@@ -60,12 +60,17 @@
                                                  Padding="0" Margin="0" Cursor="Hand" VerticalAlignment="Center"/>
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
                                 <TextBlock Text="LinkedIn: " FontSize="{Binding Theme.FontSizeMedium}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <HyperlinkButton Content="Charles Miles" NavigateUri="https://www.linkedin.com/in/charlesamiles/" TargetName="_blank"
                                                  Click="Hyperlink_Click"
                                                  FontSize="{Binding Theme.FontSizeMedium}" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
                                                  Padding="0" Margin="0" Cursor="Hand" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="License: " FontSize="{Binding Theme.FontSizeMedium}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="MIT License" FontSize="{Binding Theme.FontSizeMedium}" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </controls:WrapPanel>
                     </StackPanel>
@@ -97,7 +102,7 @@
                 </Border>
 
                 <!-- Package 3: Photino.NET -->
-                <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16,12">
+                <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="0,0,0,10">
                     <StackPanel>
                         <TextBlock Text="Photino.NET" FontSize="{Binding Theme.FontSizeMedium}" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,4"/>
                         <TextBlock Text="Lightweight, cross-platform native desktop webview container for Windows, macOS, and Linux."
@@ -106,12 +111,28 @@
                                          Click="Hyperlink_Click" FontSize="{Binding Theme.FontSizeBody}" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,8,0,0" Cursor="Hand" Padding="0"/>
                     </StackPanel>
                 </Border>
+
+                <!-- Application License: MIT -->
+                <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16,12">
+                    <StackPanel>
+                        <TextBlock Text="Application License (MIT)" FontSize="{Binding Theme.FontSizeMedium}" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Historic Tempests is open-source software licensed under the MIT License. Copyright © 2026 Charles Miles."
+                                   FontSize="{Binding Theme.FontSizeBody}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
 
             <!-- Window Footer -->
             <Border Grid.Row="2" Background="{StaticResource SubtleCardBackgroundBrush}" CornerRadius="0,0,9,9" Padding="18,12" 
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0">
-                <TextBlock Text="Pointless Waymarks Project" FontSize="{Binding Theme.FontSizeBody}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Pointless Waymarks Project" FontSize="{Binding Theme.FontSizeBody}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="MIT License" FontSize="{Binding Theme.FontSizeBody}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                </Grid>
             </Border>
         </Grid>
     </Border>

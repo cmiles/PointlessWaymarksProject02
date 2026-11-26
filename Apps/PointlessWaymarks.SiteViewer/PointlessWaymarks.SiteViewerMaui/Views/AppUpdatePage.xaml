@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:PointlessWaymarks.SiteViewerMaui.ViewModels"
+             x:Class="PointlessWaymarks.SiteViewerMaui.Views.AppUpdatePage"
+             x:DataType="vm:AppUpdateViewModel"
+             Title="Updates">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="16">
+
+            <!-- Header Card -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8"
+                    Stroke="{AppThemeBinding Light=#CBD5E1, Dark=#334155}"
+                    BackgroundColor="{AppThemeBinding Light=#F8FAFC, Dark=#1E293B}">
+                <VerticalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Label Text="🚀" FontSize="20" VerticalOptions="Center" />
+                        <Label Text="PW Viewer Updates" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding StatusMessage}" FontSize="13" TextColor="{AppThemeBinding Light=#475569, Dark=#94A3B8}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Version Comparison Card -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8"
+                    Stroke="{AppThemeBinding Light=#CBD5E1, Dark=#334155}"
+                    BackgroundColor="{AppThemeBinding Light=White, Dark=#0F172A}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
+                        <!-- Current Version -->
+                        <Border Grid.Column="0" Padding="12,10" StrokeShape="RoundRectangle 6"
+                                Stroke="{AppThemeBinding Light=#E2E8F0, Dark=#334155}"
+                                BackgroundColor="{AppThemeBinding Light=#F1F5F9, Dark=#1E293B}">
+                            <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                                <Label Text="CURRENT" FontSize="10" FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#64748B, Dark=#94A3B8}" HorizontalOptions="Center" />
+                                <Label Text="{Binding InstalledVersion}" FontSize="13" FontAttributes="Bold"
+                                       HorizontalOptions="Center" LineBreakMode="MiddleTruncation" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Arrow -->
+                        <Label Grid.Column="1" Text="➔" FontSize="16" FontAttributes="Bold"
+                               VerticalOptions="Center" HorizontalOptions="Center"
+                               TextColor="{AppThemeBinding Light=#3B82F6, Dark=#60A5FA}" />
+
+                        <!-- Available Version -->
+                        <Border Grid.Column="2" Padding="12,10" StrokeShape="RoundRectangle 6"
+                                Stroke="{AppThemeBinding Light=#86EFAC, Dark=#166534}"
+                                BackgroundColor="{AppThemeBinding Light=#F0FDF4, Dark=#14532D}">
+                            <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                                <Label Text="LATEST" FontSize="10" FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#15803D, Dark=#4ADE80}" HorizontalOptions="Center" />
+                                <Label Text="{Binding AvailableVersion}" FontSize="13" FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#15803D, Dark=#4ADE80}"
+                                       HorizontalOptions="Center" LineBreakMode="MiddleTruncation" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <!-- Package Info (when update is available) -->
+                    <VerticalStackLayout Spacing="4" IsVisible="{Binding HasUpdate}">
+                        <Label Text="Package File:" FontSize="11" TextColor="{AppThemeBinding Light=#64748B, Dark=#94A3B8}" />
+                        <Label Text="{Binding AvailableRelease.InstallerFileName}" FontSize="12" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#2563EB, Dark=#93C5FD}" LineBreakMode="CharacterWrap" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Install Unknown Apps Permission Notice -->
+            <Border Padding="14" StrokeShape="RoundRectangle 8"
+                    Stroke="{AppThemeBinding Light=#FCD34D, Dark=#B45309}"
+                    BackgroundColor="{AppThemeBinding Light=#FFFBEB, Dark=#78350F}"
+                    IsVisible="{Binding NeedsInstallPermission}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="⚠️ Installation Permission Required" FontSize="13" FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#B45309, Dark=#FDE68A}" />
+                    <Label Text="To install updates directly, Android requires permission to install unknown apps for PW Viewer."
+                           FontSize="12" TextColor="{AppThemeBinding Light=#92400E, Dark=#FEF3C7}" />
+                    <Button Text="Open Permission Settings"
+                            Command="{Binding GrantPermissionCommand}"
+                            BackgroundColor="{AppThemeBinding Light=#D97706, Dark=#B45309}" TextColor="White"
+                            HeightRequest="38" Padding="12,0" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Download Progress Section (Placed right before action buttons) -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8"
+                    Stroke="{AppThemeBinding Light=#93C5FD, Dark=#1E40AF}"
+                    BackgroundColor="{AppThemeBinding Light=#EFF6FF, Dark=#172554}"
+                    IsVisible="{Binding IsDownloading}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Grid.Column="0" Text="{Binding DownloadStatusText}" FontSize="12" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#1D4ED8, Dark=#93C5FD}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding DownloadProgressText}" FontSize="13" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#1D4ED8, Dark=#93C5FD}" VerticalOptions="Center" />
+                    </Grid>
+                    <ProgressBar Progress="{Binding DownloadProgressRatio}" HeightRequest="8" />
+                    <Button Text="Cancel Download" Command="{Binding CancelDownloadCommand}"
+                            BackgroundColor="{AppThemeBinding Light=#DC2626, Dark=#991B1B}" TextColor="White"
+                            HeightRequest="38" Padding="12,0" HorizontalOptions="End" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Download Success & Installer Launch Box -->
+            <Border Padding="16" StrokeShape="RoundRectangle 8"
+                    Stroke="{AppThemeBinding Light=#86EFAC, Dark=#166534}"
+                    BackgroundColor="{AppThemeBinding Light=#F0FDF4, Dark=#14532D}"
+                    IsVisible="{Binding IsInstallReady}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="✅ Update Package Ready" FontSize="14" FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#15803D, Dark=#4ADE80}" />
+                    <Label Text="{Binding DownloadedFilePath}" FontSize="11"
+                           TextColor="{AppThemeBinding Light=#166534, Dark=#86EFAC}" LineBreakMode="CharacterWrap" />
+                    <Label Text="If the installer did not automatically open, tap 'Start Installation' below."
+                           FontSize="12" TextColor="{AppThemeBinding Light=#15803D, Dark=#BBF7D0}" />
+                    <Button Text="Start Installation"
+                            Command="{Binding RelaunchInstallerCommand}"
+                            BackgroundColor="{AppThemeBinding Light=#16A34A, Dark=#15803D}" TextColor="White"
+                            FontAttributes="Bold"
+                            HeightRequest="44" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Error Box -->
+            <Border Padding="14" StrokeShape="RoundRectangle 8"
+                    Stroke="{AppThemeBinding Light=#FCA5A5, Dark=#991B1B}"
+                    BackgroundColor="{AppThemeBinding Light=#FEF2F2, Dark=#450A0A}"
+                    IsVisible="{Binding IsFailed}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="⚠️ Error" FontSize="13" FontAttributes="Bold" TextColor="#EF4444" />
+                    <Label Text="{Binding ErrorMessage}" FontSize="12" TextColor="#DC2626" LineBreakMode="CharacterWrap" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Primary Action Buttons -->
+            <VerticalStackLayout Spacing="10" Margin="0,8,0,16">
+                <!-- Download & Install Button -->
+                <Button Text="{Binding DownloadButtonText}"
+                        Command="{Binding StartDownloadCommand}"
+                        IsVisible="{Binding HasUpdate}"
+                        IsEnabled="{Binding IsNotBusy}"
+                        BackgroundColor="{AppThemeBinding Light=#16A34A, Dark=#15803D}"
+                        TextColor="White"
+                        FontAttributes="Bold"
+                        HeightRequest="48" />
+
+                <!-- Check for Updates Button -->
+                <Button Text="Check for Updates"
+                        Command="{Binding CheckForUpdatesCommand}"
+                        IsEnabled="{Binding IsNotBusy}"
+                        HeightRequest="44" />
+            </VerticalStackLayout>
+
+            <!-- Activity Indicator -->
+            <ActivityIndicator IsRunning="{Binding IsChecking}" IsVisible="{Binding IsChecking}"
+                               HorizontalOptions="Center" VerticalOptions="Center" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

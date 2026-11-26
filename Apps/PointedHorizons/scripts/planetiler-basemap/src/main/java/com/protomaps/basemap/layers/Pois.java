@@ -38,7 +38,6 @@ public class Pois implements ForwardingProfile.LayerPostProcessor {
     "station", new int[][]{{10, 50000}, {12, 20000}, {13, 10000}},
     "aerodrome", new int[][]{{10, 50000}, {12, 20000}, {13, 5000}, {14, 2500}},
     "park", new int[][]{{11, 20000}, {12, 10000}, {13, 5000}, {14, 2500}},
-    "peak", new int[][]{{11, 20000}, {12, 10000}, {13, 5000}, {14, 2500}},
     "attraction", new int[][]{{12, 40000}, {13, 20000}, {14, 10000}},
     "university", new int[][]{{12, 40000}, {13, 20000}, {14, 10000}}
   );
@@ -94,7 +93,7 @@ public class Pois implements ForwardingProfile.LayerPostProcessor {
         with("landuse", "cemetery", "recreation_ground", "winter_sports", "quarry", "park", "forest", "military",
           "village_green", "allotments"),
         with("leisure"),
-        with("natural", "beach", "peak"),
+        with("natural", "beach", "peak", "spring"),
         with("railway", "station"),
         with("shop"),
         Expression.and(with("tourism"), without("historic", "district"))
@@ -165,7 +164,7 @@ public class Pois implements ForwardingProfile.LayerPostProcessor {
 
     // Remaining things
 
-    rule(with("natural", "peak"), use("pm:kind", fromTag("natural"))),
+    rule(with("natural", "peak", "spring"), use("pm:kind", fromTag("natural"))),
     rule(with("highway", "bus_stop"), use("pm:kind", fromTag("highway"))),
     rule(with("tourism", "attraction", "camp_site", "hotel"), use("pm:kind", fromTag("tourism"))),
     rule(with("shop", "grocery", "supermarket"), use("pm:kind", fromTag("shop"))),
@@ -247,8 +246,7 @@ public class Pois implements ForwardingProfile.LayerPostProcessor {
       Expression.or(
         with("pm:kind", "aerodrome"),
         with("pm:kind", "library", "post_office", "townhall"),
-        with("pm:kind", "golf_course", "marina", "stadium"),
-        with("pm:kind", "peak")
+        with("pm:kind", "golf_course", "marina", "stadium")
       ),
       use("pm:minzoom", 13)
     ),

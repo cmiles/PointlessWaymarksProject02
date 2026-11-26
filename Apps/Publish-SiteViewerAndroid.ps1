@@ -55,6 +55,14 @@ $timestamp = Get-Date -Format "yyyy-MM-dd-HH-mm"
 $newName = "$appId-Signed--$timestamp.apk"
 $destination = Join-Path $targetDir $newName
 
+# Embed version marker file for runtime discovery
+$rawDir = ".\PointlessWaymarks.SiteViewer\PointlessWaymarks.SiteViewerMaui\Resources\Raw"
+if (-not (Test-Path $rawDir)) {
+    New-Item -ItemType Directory -Path $rawDir -Force | Out-Null
+}
+Remove-Item -Path "$rawDir\PublishVersion--*.txt" -Force -ErrorAction SilentlyContinue
+Set-Content -Path "$rawDir\PublishVersion--$timestamp.txt" -Value $timestamp
+
 # 3. Build arguments and run dotnet publish
 Write-Host "Publishing PointlessWaymarks.SiteViewer MAUI Android app..." -ForegroundColor Cyan
 
@@ -67,7 +75,9 @@ $publishArgs = @(
     "-p:AndroidKeyStore=true",
     "-p:AndroidSigningKeyStore=$keyStorePath",
     "-p:AndroidSigningKeyPass=$Password",
-    "-p:AndroidSigningStorePass=$StorePassword"
+    "-p:AndroidSigningStorePass=$StorePassword",
+    "-p:ApplicationDisplayVersion=$timestamp",
+    "-p:InformationalVersion=$timestamp"
 )
 
 if (-not [string]::IsNullOrWhiteSpace($KeyAlias)) {

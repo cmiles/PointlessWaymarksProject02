@@ -1338,6 +1338,20 @@ public partial class FullScreenMapControl
             BtnMenuResetView.Foreground = tm.TextPrimary;
         }
 
+        if (MenuLegendBorder != null)
+        {
+            MenuLegendBorder.Background = tm.MapOverlayBackground;
+            MenuLegendBorder.BorderBrush = tm.HeaderBorder;
+        }
+
+        if (MenuDividerLegend != null) MenuDividerLegend.Background = tm.HeaderBorder;
+        if (TxtSectionLegend != null) TxtSectionLegend.Foreground = tm.TextSecondary;
+        if (MenuLegendDividerTrails != null) MenuLegendDividerTrails.Background = tm.HeaderBorder;
+        if (MenuLegendPanel != null)
+        {
+            ApplyThemeToLegendPanel(MenuLegendPanel, tm.TextPrimary);
+        }
+
         if (BtnDrawRoute != null)
         {
             BtnDrawRoute.Background = _isRouteDrawingActive ? tm.ButtonActiveBackground : tm.ButtonInactiveBackground;
@@ -1464,6 +1478,26 @@ public partial class FullScreenMapControl
         }
         catch
         {
+        }
+    }
+
+    private void ApplyThemeToLegendPanel(Panel panel, Brush textBrush)
+    {
+        if (panel == null) return;
+        foreach (var child in panel.Children)
+        {
+            if (child is TextBlock tb && (string)tb.Tag == "LegendLabel")
+            {
+                tb.Foreground = textBrush;
+            }
+            else if (child is Panel innerPanel)
+            {
+                ApplyThemeToLegendPanel(innerPanel, textBrush);
+            }
+            else if (child is Border b && b.Child is Panel borderInnerPanel)
+            {
+                ApplyThemeToLegendPanel(borderInnerPanel, textBrush);
+            }
         }
     }
 

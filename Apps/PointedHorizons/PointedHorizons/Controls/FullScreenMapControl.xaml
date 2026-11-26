@@ -226,7 +226,6 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="BtnLayerQuads" Grid.Column="0" Content="Quads" Click="BtnLayerQuads_Click"
                                 Style="{StaticResource PillButtonStyle}" MinHeight="44" Padding="2,10" Margin="0,0,2,0" FontSize="12" FontWeight="Bold"
@@ -235,7 +234,7 @@
                                 Style="{StaticResource PillButtonStyle}" MinHeight="44" Padding="2,10" Margin="2,0,2,0" FontSize="11" FontWeight="Bold"
                                 ToolTipService.ToolTip="OpenTopoMap: Global topographic map with contours, hillshade, and trails" />
                         <Button x:Name="BtnLayerHybrid" Grid.Column="2" Content="Hybrid" Click="BtnLayerHybrid_Click"
-                                Style="{StaticResource PillButtonStyle}" MinHeight="44" Padding="2,10" Margin="2,0,2,0" FontSize="12" FontWeight="Bold"
+                                Style="{StaticResource PillButtonStyle}" MinHeight="44" Padding="2,10" Margin="2,0,0,0" FontSize="12" FontWeight="Bold"
                                 ToolTipService.ToolTip="Satellite Imagery with Road, Boundary &amp; Place Name Labels" />
                     </Grid>
 
@@ -458,6 +457,188 @@
                             Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Stretch"
                             MinHeight="48" Padding="10,12" Margin="0,0,0,10" FontSize="12.5" FontWeight="Bold"
                             ToolTipService.ToolTip="Reset camera to flat top-down 2D view and recover if stuck" />
+
+                    <Border x:Name="MenuDividerLegend" Height="1" Margin="0,0,0,10" />
+
+                    <!-- 6. Map Markers & Symbols Legend -->
+                    <TextBlock x:Name="TxtSectionLegend" Text="MAP MARKER LEGEND" FontSize="10" FontWeight="Bold" Margin="0,0,0,6" />
+
+                    <Border x:Name="MenuLegendBorder" BorderThickness="1" CornerRadius="8" Padding="10,10" Margin="0,0,0,6">
+                        <StackPanel x:Name="MenuLegendPanel" Orientation="Vertical">
+                            <Grid x:Name="MenuLegendGrid">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Row 0: Trailhead & Parking -->
+                                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Trailhead (TH) - Starting point or access for hiking trails">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#2E7D32" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="TH" Foreground="#FFFFFF" FontWeight="Bold" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Trailhead" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Parking (P) - Trailhead or public parking area">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#1976D2" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="P" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Parking" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Row 1: Viewpoint & Waterfall -->
+                                <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Viewpoint (V) - Scenic vista, overlook, or viewpoint">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#0284C7" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="V" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Viewpoint" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Waterfall (WF) - Named waterfall or cascade">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#06B6D4" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="WF" Foreground="#FFFFFF" FontWeight="Bold" FontSize="8.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Waterfall" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Row 2: Water Source (Spring) & Drinking Water (Tap) -->
+                                <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Water Source (W) - Natural spring, stream, or seep">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#1D4ED8" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="W" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Spring / Water" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Drinking Water - Potable water tap or fountain">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#0284C7" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <Path Data="M 10,4.5 C 10,4.5 6.5,9.5 6.5,12 C 6.5,13.9 8.1,15.5 10,15.5 C 11.9,15.5 13.5,13.9 13.5,12 C 13.5,9.5 10,4.5 10,4.5 Z" Fill="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Drinking Water" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Row 3: Campground & Restrooms -->
+                                <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Campground - Campsite or campground area">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#15803D" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <Path Data="M 10,4.5 L 4.5,15 L 7,15 L 10,9.5 L 13,15 L 15.5,15 Z M 10,9.5 L 7.8,15 L 12.2,15 Z" Fill="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Campground" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Restrooms (WC) - Public toilets or latrine">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#475569" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="WC" Foreground="#FFFFFF" FontWeight="Bold" FontSize="8.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Restrooms" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Row 4: Lookout Tower & Mountain Pass -->
+                                <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Lookout Tower (T) - Fire tower or observation lookout">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#D97706" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="T" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Lookout Tower" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Mountain Pass ()( ) - Col, saddle, notch, or mountain pass">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#78350F" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text=")(" Foreground="#FFFFFF" FontWeight="Bold" FontSize="8.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Pass / Saddle" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Row 5: Trail Ford & Trail Gate -->
+                                <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Trail Ford (F) - Stream or river crossing along trail">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#0284C7" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="F" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Trail Ford" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Trail Gate (G) - Gate, stile, or fence pass-through on trail">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#334155" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="G" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Trail Gate" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Row 6: Wilderness Hut & Peak -->
+                                <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,4,3"
+                                            ToolTipService.ToolTip="Hut (H) - Wilderness hut or alpine mountain refuge">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="#854D0E" BorderBrush="#FFFFFF" BorderThickness="1.5" />
+                                        <TextBlock Text="H" Foreground="#FFFFFF" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Wilderness Hut" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3"
+                                            ToolTipService.ToolTip="Peak (▲) - Mountain summit with name and elevation">
+                                    <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Path Data="M 10,4.5 L 16.5,15.5 L 3.5,15.5 Z" Fill="#8B5A2B" Stroke="#FFFFFF" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="Peak / Summit" Tag="LegendLabel" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Path & Trail Line Types -->
+                            <Border x:Name="MenuLegendDividerTrails" Height="1" Margin="0,8,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" ToolTipService.ToolTip="Dirt / Foot Trail (Red dashed line on map)">
+                                    <Path Data="M 0,2 L 6,2 M 9,2 L 15,2" Stroke="#D9381E" StrokeThickness="2.5" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="Trail" Tag="LegendLabel" FontSize="10.5" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" ToolTipService.ToolTip="Paved Path / Sidewalk (Solid gray line on map)">
+                                    <Path Data="M 0,2 L 15,2" Stroke="#888888" StrokeThickness="2.5" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="Paved" Tag="LegendLabel" FontSize="10.5" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" ToolTipService.ToolTip="Golf Cart Path (Subtle gold dashed line on map)">
+                                    <Path Data="M 0,2 L 4,2 M 6.5,2 L 10.5,2 M 13,2 L 17,2" Stroke="#A19777" StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="Golf Path" Tag="LegendLabel" FontSize="10.5" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
             </Grid>
