@@ -235,8 +235,10 @@ public static class Db
     /// <param name="db"></param>
     /// <param name="contentId"></param>
     /// <returns></returns>
-    public static async Task<dynamic?> ContentFromContentId(this PointlessWaymarksContext db, Guid contentId)
+    public static async Task<dynamic?> ContentFromContentId(this PointlessWaymarksContext db, Guid? contentId)
     {
+        if (contentId is null) return null;
+        
         //!!Content Type List!!
         var possibleFile = await db.FileContents.SingleOrDefaultAsync(x => x.ContentId == contentId)
             .ConfigureAwait(false);
@@ -2198,15 +2200,19 @@ public static class Db
         return returnList;
     }
 
-    public static async Task<PointContentDto?> PointContentDto(Guid pointContentId)
+    public static async Task<PointContentDto?> PointContentDto(Guid? pointContentId)
     {
+        if (pointContentId is null) return null;
+        
         var db = await Context().ConfigureAwait(false);
 
         return await PointContentDto(pointContentId, db).ConfigureAwait(false);
     }
 
-    public static async Task<PointContentDto?> PointContentDto(Guid pointContentId, PointlessWaymarksContext db)
+    public static async Task<PointContentDto?> PointContentDto(Guid? pointContentId, PointlessWaymarksContext db)
     {
+        if (pointContentId is null) return null;
+        
         var point = await db.PointContents.SingleAsync(x => x.ContentId == pointContentId).ConfigureAwait(false);
 
         return await PointContentDtoFromPoint(point, db).ConfigureAwait(false);

@@ -191,8 +191,7 @@ Notes:
         var newContext = new FileContentEditorContext(factoryStatusContext, FileContent.CreateInstance())
             { StatusContext = { BlockUi = true } };
 
-        if (initialFile is { Exists: true }) newContext.InitialFile = initialFile;
-        await newContext.LoadData(null);
+        await newContext.LoadData(null, initialFile);
 
         newContext.StatusContext.BlockUi = false;
 
@@ -207,7 +206,7 @@ Notes:
         var factoryStatusContext = await StatusControlContext.CreateInstance(statusContext);
 
         var newContext = new FileContentEditorContext(factoryStatusContext, FileContent.CreateInstance());
-        await newContext.LoadData(initialContent, skipMetadataLoadFromFile:skipMetadataLoadFromFile);
+        await newContext.LoadData(initialContent, null, skipMetadataLoadFromFile:skipMetadataLoadFromFile);
         return newContext;
     }
 
@@ -349,12 +348,15 @@ Notes:
         await StatusContext.ToastSuccess($"To Clipboard: {linkString}");
     }
 
-    private async Task LoadData(FileContent? toLoad, bool skipMediaDirectoryCheck = false, bool skipMetadataLoadFromFile = false)
+    private async Task LoadData(FileContent? toLoad, FileInfo? initialFile = null, bool skipMediaDirectoryCheck = false, bool skipMetadataLoadFromFile = false)
     {
         await ThreadSwitcher.ResumeBackgroundAsync();
 
         StatusContext.Progress("Loading Data...");
 
+        //11/26/2026 - Hack for the Property Change which expects BodyContent to be set - this will be reset later
+        BodyContent = await BodyContentEditorContext.CreateInstance(StatusContext, NewContentModels.InitializeFileContent(null));
+        
         DbEntry = NewContentModels.InitializeFileContent(toLoad);
 
         PublicDownloadLink = await BoolDataEntryContext.CreateInstance();
@@ -457,6 +459,11 @@ Notes:
             }
         }
 
+        if (initialFile is { Exists: true })
+        {
+            InitialFile = initialFile;
+        }
+        
         if (DbEntry.Id < 1 && InitialFile is { Exists: true })
         {
             SelectedFile = InitialFile;
