@@ -25,3 +25,4 @@ nuget.exe
 BuildTools/PointlessWaymarks.PublishReadmeHelper.exe
 pointless-waymarks-tools.fossil
 *PublishVersion--*.txt
+*/planetiler-basemap/target/
