@@ -64,6 +64,49 @@ public class PhotoListContextFindRelatedFilesTests
     }
 
     [Test]
+    public void FindRelatedFiles_GreycardExportsAndGcdSidecars_AreGroupedFromAnyAnchor()
+    {
+        var photo = new FileInfo(Path.Combine(_testDirectory!.FullName, "capture.with.dots.jpg"));
+        var photoSidecar = new FileInfo(Path.Combine(_testDirectory.FullName, "capture.with.dots.jpg.gcd"));
+        var greycardJpg = new FileInfo(Path.Combine(_testDirectory.FullName, "capture.with.dots.greycard.jpg"));
+        var greycardTiff = new FileInfo(Path.Combine(_testDirectory.FullName, "capture.with.dots.greycard.tif"));
+        var greycardSidecar = new FileInfo(Path.Combine(_testDirectory.FullName, "capture.with.dots.greycard.jpg.gcd"));
+        var unrelated = new FileInfo(Path.Combine(_testDirectory.FullName, "other.greycard.jpg"));
+
+        foreach (var file in new[] { photo, photoSidecar, greycardJpg, greycardTiff, greycardSidecar, unrelated })
+            File.WriteAllText(file.FullName, "test");
+
+        var expected = new[] { photo.Name, photoSidecar.Name, greycardJpg.Name, greycardTiff.Name, greycardSidecar.Name };
+
+        foreach (var anchor in new[] { photo, greycardJpg, photoSidecar })
+        {
+            var related = PhotoListContext.FindRelatedFiles(anchor);
+            Assert.That(related.Select(x => x.Name).ToList(), Is.EquivalentTo(expected));
+        }
+    }
+
+    [Test]
+    public void FindRelatedFiles_GreycardNumberedAndEditedVariants_AreGrouped()
+    {
+        var root = new FileInfo(Path.Combine(_testDirectory!.FullName, "photo.jpg"));
+        var rootGreycard = new FileInfo(Path.Combine(_testDirectory.FullName, "photo.greycard.jpg"));
+        var numbered = new FileInfo(Path.Combine(_testDirectory.FullName, "photo_1.jpg"));
+        var numberedGreycard = new FileInfo(Path.Combine(_testDirectory.FullName, "photo_1.greycard.jpg"));
+        var editedGreycard = new FileInfo(Path.Combine(_testDirectory.FullName, "photo-Deep Prime 3.greycard.jpg"));
+
+        foreach (var file in new[] { root, rootGreycard, numbered, numberedGreycard, editedGreycard })
+            File.WriteAllText(file.FullName, "test");
+
+        var relatedFromRoot = PhotoListContext.FindRelatedFiles(root);
+        Assert.That(relatedFromRoot.Select(x => x.Name).ToList(),
+            Is.EquivalentTo(new[] { root.Name, rootGreycard.Name, numbered.Name, numberedGreycard.Name, editedGreycard.Name }));
+
+        var relatedFromNumberedGreycard = PhotoListContext.FindRelatedFiles(numberedGreycard);
+        Assert.That(relatedFromNumberedGreycard.Select(x => x.Name).ToList(),
+            Is.EquivalentTo(new[] { root.Name, rootGreycard.Name, numbered.Name, numberedGreycard.Name }));
+    }
+
+    [Test]
     public void FindRelatedFiles_CameraSequenceNumberFiles_AreNotGrouped()
     {
         var dsc1 = new FileInfo(Path.Combine(_testDirectory!.FullName, "_DSC1234.NEF"));

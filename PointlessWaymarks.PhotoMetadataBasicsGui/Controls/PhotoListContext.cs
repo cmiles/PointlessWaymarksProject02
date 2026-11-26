@@ -716,6 +716,21 @@ public partial class PhotoListContext : IDropTarget
         SelectedItem = visible.First();
     }
 
+    internal static string GetGroupingBaseName(string fileName)
+    {
+        var extension = Path.GetExtension(fileName);
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+
+        if (extension.Equals(".gcd", StringComparison.OrdinalIgnoreCase))
+            baseName = Path.GetFileNameWithoutExtension(baseName);
+
+        const string greycardSuffix = ".greycard";
+        if (baseName.EndsWith(greycardSuffix, StringComparison.OrdinalIgnoreCase))
+            baseName = baseName[..^greycardSuffix.Length];
+
+        return baseName;
+    }
+
     /// <summary>
     ///     Given an anchor file, finds all related files in the same directory by matching
     ///     base name prefixes (bidirectional with separator boundary) and numbered suffix
@@ -726,7 +741,7 @@ public partial class PhotoListContext : IDropTarget
         var dir = anchor.Directory;
         if (dir is not { Exists: true }) return [anchor];
 
-        var baseName = Path.GetFileNameWithoutExtension(anchor.Name);
+        var baseName = GetGroupingBaseName(anchor.Name);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { anchor.FullName };
         var result = new List<FileInfo> { anchor };
 
@@ -740,14 +755,14 @@ public partial class PhotoListContext : IDropTarget
 
         var hasRootFile = numberRoot is not null
                           && dirFiles.Any(f =>
-                              Path.GetFileNameWithoutExtension(f.Name)
+                              GetGroupingBaseName(f.Name)
                                   .Equals(numberRoot, StringComparison.OrdinalIgnoreCase));
 
         foreach (var f in dirFiles)
         {
             if (!seen.Add(f.FullName)) continue;
 
-            var candidateBase = Path.GetFileNameWithoutExtension(f.Name);
+            var candidateBase = GetGroupingBaseName(f.Name);
 
             // Same base name, different extension
             if (candidateBase.Equals(baseName, StringComparison.OrdinalIgnoreCase))

@@ -192,7 +192,7 @@ public partial class ImportPhotosContext
         var dir = anchor.Directory;
         if (dir is not { Exists: true }) return [anchor];
 
-        var baseName = Path.GetFileNameWithoutExtension(anchor.Name);
+        var baseName = PhotoListContext.GetGroupingBaseName(anchor.Name);
         var result = new List<FileInfo> { anchor };
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { anchor.FullName };
 
@@ -200,7 +200,7 @@ public partial class ImportPhotosContext
         {
             if (!seen.Add(candidate.FullName)) continue;
 
-            if (Path.GetFileNameWithoutExtension(candidate.Name)
+            if (PhotoListContext.GetGroupingBaseName(candidate.Name)
                 .Equals(baseName, StringComparison.OrdinalIgnoreCase))
                 result.Add(candidate);
         }
