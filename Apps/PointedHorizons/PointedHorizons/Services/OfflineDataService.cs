@@ -948,14 +948,22 @@ public static class OfflineDataService
     }
 
     /// <summary>
+    /// Clears the in-memory cached PMTiles layers so subsequent requests re-scan available files from disk.
+    /// </summary>
+    public static void ClearLayersCache()
+    {
+        _cachedLayers = null;
+    }
+
+    /// <summary>
     /// Gets the current user configuration for layered PMTiles.
     /// Synchronizes with currently available files on disk.
     /// </summary>
-    public static List<PmTileLayerConfig> GetConfiguredLayers()
+    public static List<PmTileLayerConfig> GetConfiguredLayers(bool forceRescan = false)
     {
         if (!IsPmTilesSupported) return [];
         EnsureSettingsLoaded();
-        if (_cachedLayers != null && _cachedLayers.Count > 0) return _cachedLayers;
+        if (!forceRescan && _cachedLayers != null && _cachedLayers.Count > 0) return _cachedLayers;
 
         var available = GetAvailablePmTileFiles();
         var layers = new List<PmTileLayerConfig>();
@@ -974,7 +982,7 @@ public static class OfflineDataService
                     if (!string.IsNullOrWhiteSpace(json))
                     {
                         var saved = JsonSerializer.Deserialize<List<PmTileLayerConfig>>(json);
-                        if (saved != null && saved.Count > 0)
+                        if (saved != null)
                         {
                             layers = saved;
                             loadedFromDisk = true;
@@ -1003,26 +1011,45 @@ public static class OfflineDataService
             catch { }
         }
 
+        // Migration from legacy behavior where all files on disk were auto-dumped into layers as disabled
+        try
+        {
+            var settingsDir = GetSettingsDirectory();
+            if (!string.IsNullOrEmpty(settingsDir))
+            {
+                var v3Marker = Path.Combine(settingsDir, "pmtiles_layers_v3.marker");
+                if (!File.Exists(v3Marker))
+                {
+                    if (layers.Any(l => l.IsEnabled))
+                    {
+                        layers = layers.Where(l => l.IsEnabled).ToList();
+                        for (var i = 0; i < layers.Count; i++) layers[i].Order = i;
+                    }
+                    var json = JsonSerializer.Serialize(layers);
+                    var layersFile = Path.Combine(settingsDir, "pmtiles_layers.json");
+                    File.WriteAllText(layersFile, json);
+                    File.WriteAllText(v3Marker, DateTime.UtcNow.ToString("O"));
+                }
+            }
+        }
+        catch { }
+
         // Remove layers for files that no longer exist (if available files were discovered)
         if (available.Count > 0)
         {
             layers.RemoveAll(l => !available.Any(a => string.Equals(a.FileName, l.FileName, StringComparison.OrdinalIgnoreCase)));
+        }
 
-            // Add any newly discovered PMTiles files that weren't previously saved (disabled by default)
-            var orderIndex = layers.Count > 0 ? layers.Max(l => l.Order) + 1 : 0;
-            foreach (var file in available)
+        if (layers.Count == 0 && available.Count > 0 && !loadedFromDisk)
+        {
+            // First run on brand new install without prior configuration: pick the first available layer
+            layers.Add(new PmTileLayerConfig
             {
-                if (!layers.Any(l => string.Equals(l.FileName, file.FileName, StringComparison.OrdinalIgnoreCase)))
-                {
-                    layers.Add(new PmTileLayerConfig
-                    {
-                        FileName = file.FileName,
-                        IsEnabled = layers.Count == 0, // Auto-enable first file if list was empty
-                        Opacity = 1.0,
-                        Order = orderIndex++
-                    });
-                }
-            }
+                FileName = available[0].FileName,
+                IsEnabled = true,
+                Opacity = 1.0,
+                Order = 0
+            });
         }
 
         _cachedLayers = [.. layers.OrderBy(l => l.Order)];
