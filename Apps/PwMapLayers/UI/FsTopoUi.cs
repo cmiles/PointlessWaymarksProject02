@@ -32,7 +32,7 @@ public static class FsTopoUi
         {
             var result = await MapPickerService.PickAreaAsync(
                 "FSTopo Quad Selector & Mosaic Builder",
-                "View official FSTopo quad boundaries and adjust the rectangle. Any quad boundary or center even partially picked is included.",
+                "View FSTopo quad boundaries and adjust rectangle, or Ctrl+Click individual topos to select/deselect them.",
                 isFsTopoMode: true,
                 ct: ct);
 
@@ -43,7 +43,7 @@ public static class FsTopoUi
                 return;
             }
 
-            if (result.SelectedQuadIds.Count > 0)
+            if (result.SelectedQuadIds != null)
             {
                 var idSet = result.SelectedQuadIds.ToHashSet();
                 selectedQuads = FsTopoService.GetAllQuads().Where(q => idSet.Contains(q.FullIdentifier)).ToList();
@@ -127,6 +127,16 @@ public static class FsTopoUi
             outName += ".pmtiles";
         }
 
+        var zoomChoice = AnsiConsole.Prompt(
+            new SelectionPrompt<string>()
+                .Title("Select Maximum Detail Zoom Level:")
+                .AddChoices(
+                    "Zoom 16 (Recommended - Native 1:24k FSTopo detail, ~2.4m/px)",
+                    "Zoom 15 (Faster / Compact - Great for large regional coverage, ~4.8m/px)",
+                    "Zoom 17 (Ultra high resolution - 4x file size, ~1.2m/px)"));
+
+        int maxZoom = zoomChoice.StartsWith("Zoom 15") ? 15 : (zoomChoice.StartsWith("Zoom 17") ? 17 : 16);
+
         var downloadDir = Path.Combine(settings.TempDir, "fstopo_downloads");
         Directory.CreateDirectory(downloadDir);
 
@@ -138,7 +148,7 @@ public static class FsTopoUi
         for (int i = 0; i < selectedQuads.Count; i++)
         {
             var quad = selectedQuads[i];
-            AnsiConsole.MarkupLine($"[cyan][{i + 1}/{selectedQuads.Count}][/] Downloading GeoTIFF: {quad.CleanName}...");
+            AnsiConsole.MarkupLine($"[cyan][[{i + 1}/{selectedQuads.Count}]][/] Downloading GeoTIFF: {Markup.Escape(quad.CleanName)}...");
             try
             {
                 var downloaded = await FsTopoService.DownloadQuadAsync(quad, isTiff: true, downloadDir, ct);
@@ -146,7 +156,7 @@ public static class FsTopoUi
             }
             catch (Exception ex)
             {
-                AnsiConsole.MarkupLine($"[red]Failed to download {quad.CleanName}:[/] {Markup.Escape(ex.Message)}");
+                AnsiConsole.MarkupLine($"[red]Failed to download {Markup.Escape(quad.CleanName)}:[/] {Markup.Escape(ex.Message)}");
             }
         }
 
@@ -158,12 +168,19 @@ public static class FsTopoUi
         }
 
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine($"[cyan]Generating seamless mosaic PMTiles [bold]{outName}[/]...[/]");
+        AnsiConsole.MarkupLine($"[cyan]Generating seamless mosaic PMTiles [bold]{Markup.Escape(outName)}[/]...[/]");
 
-        await GeoPdfService.ConvertAsync(downloadedFiles, outName, settings, mosaic: true, ct: ct);
+        var success = await GeoPdfService.ConvertAsync(downloadedFiles, outName, settings, mosaic: true, maxZoom: maxZoom, ct: ct);
 
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine($"[green]✓ Mosaic generated successfully:[/] [bold]{Path.Combine(settings.OutputDir, outName)}[/]");
+        if (success)
+        {
+            AnsiConsole.MarkupLine($"[green]✓ Mosaic generated successfully:[/] [bold]{Markup.Escape(Path.Combine(settings.OutputDir, outName))}[/]");
+        }
+        else
+        {
+            AnsiConsole.MarkupLine($"[red]✗ Mosaic generation failed. Check errors above.[/]");
+        }
         AnsiConsole.MarkupLine("[grey]Press any key to return to main menu...[/]");
         Console.ReadKey(true);
     }

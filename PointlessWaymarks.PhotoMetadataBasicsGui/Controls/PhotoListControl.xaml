@@ -287,6 +287,17 @@
                 </StackPanel>
                 <CheckBox IsChecked="{Binding FilterNoRatingOnly}" VerticalAlignment="Center" Margin="8,4,4,4"
                           Content="No Rating Only" ToolTip="Show only items with no rating (0 stars)" />
+                <Border BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Margin="4" Padding="4">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <starRating:StarRatingControl DataContext="{Binding BulkRatingEntry}" VerticalAlignment="Center" />
+                        <Button Command="{Binding SetRatingForSelectedGroupsCommand}" HorizontalAlignment="Left" Margin="4">
+                            To Selected
+                        </Button>
+                        <Button Command="{Binding ClearRatingForSelectedGroupsCommand}" HorizontalAlignment="Left" Margin="4">
+                            Clear Stars - Selected
+                        </Button>
+                    </StackPanel>
+                </Border>
                 <Button Command="{Binding MergeSelectedGroupsCommand}" HorizontalAlignment="Left" Margin="4">
                     Merge Selected Groups
                 </Button>

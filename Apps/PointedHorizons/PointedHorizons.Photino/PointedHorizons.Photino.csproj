@@ -43,6 +43,9 @@
         <Content Include="..\PointedHorizons\topo_style.json" Link="topo_style.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
+        <Content Include="..\PointedHorizons\topo_style_dark.json" Link="topo_style_dark.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>

@@ -24,6 +24,9 @@
     <Content Include="..\PointedHorizons\topo_style.json" Link="wwwroot\topo_style.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\PointedHorizons\topo_style_dark.json" Link="wwwroot\topo_style_dark.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

@@ -165,6 +165,11 @@ public static class OfflineDataService
     public static bool CanConfigurePaths => !IsAndroid && IsPmTilesSupported;
 
     public const string DefaultStyleFileName = "topo_style.json";
+    public const string DefaultDarkStyleFileName = "topo_style_dark.json";
+    public const string AutoStyleSettingValue = "auto";
+    public const string LightStyleSettingValue = "light";
+    public const string DarkStyleSettingValue = "dark";
+    public const string NoStyleOptionName = "(No Style / Raw Vector Layers)";
 
     /// <summary>
     /// Gets the version number of the bundled topo_style.json file.
@@ -172,18 +177,45 @@ public static class OfflineDataService
     public static int BundledTopoStyleVersion => GetTopoStyleVersion(GetBundledTopoStyleJson());
 
     /// <summary>
-    /// Gets the display name for the default style file in the options dropdown, including version number.
+    /// Gets the version number of the bundled topo_style_dark.json file.
+    /// </summary>
+    public static int BundledTopoStyleDarkVersion => GetTopoStyleVersion(GetBundledTopoStyleDarkJson());
+
+    /// <summary>
+    /// Gets the display name for the default light style file in the options dropdown.
     /// </summary>
     public static string DefaultStyleDisplayName
     {
         get
         {
             var v = BundledTopoStyleVersion;
-            return v > 0 ? $"Default (topo_style.json v{v})" : "Default (topo_style.json)";
+            return v > 0 ? $"Default Light (topo_style.json v{v})" : "Default Light (topo_style.json)";
         }
     }
 
-    public const string NoStyleOptionName = "(No Style / Raw Vector Layers)";
+    /// <summary>
+    /// Gets the display name for the default dark style file in the options dropdown.
+    /// </summary>
+    public static string DefaultDarkStyleDisplayName
+    {
+        get
+        {
+            var v = BundledTopoStyleDarkVersion;
+            return v > 0 ? $"Default Dark (topo_style_dark.json v{v})" : "Default Dark (topo_style_dark.json)";
+        }
+    }
+
+    /// <summary>
+    /// Gets the display name for the auto light/dark style option in the dropdown.
+    /// </summary>
+    public static string DefaultAutoStyleDisplayName
+    {
+        get
+        {
+            var v = BundledTopoStyleVersion;
+            return v > 0 ? $"Default (Auto Light/Dark - v{v})" : "Default (Auto Light/Dark)";
+        }
+    }
 
     /// <summary>
     /// Ensures that persistent settings have been loaded from localStorage if the JS environment is ready.
@@ -195,26 +227,55 @@ public static class OfflineDataService
     }
 
     /// <summary>
+    /// Gets the stored raw style setting (auto, light, dark, none, or custom file name).
+    /// Defaults to auto.
+    /// </summary>
+    public static string StyleSetting
+    {
+        get
+        {
+            EnsureSettingsLoaded();
+            if (string.IsNullOrWhiteSpace(_selectedStyleFile) ||
+                string.Equals(_selectedStyleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_selectedStyleFile, "Default (topo_style.json)", StringComparison.OrdinalIgnoreCase) ||
+                _selectedStyleFile.StartsWith("Default (Auto", StringComparison.OrdinalIgnoreCase))
+            {
+                return AutoStyleSettingValue;
+            }
+            return _selectedStyleFile;
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the selected style JSON file name (located in the PMTiles directory or bundled).
-    /// Defaults to topo_style.json. Returns null only if explicitly set to 'none' (raw vector tiles).
+    /// Resolves auto to topo_style_dark.json in dark mode or topo_style.json in light mode.
+    /// Returns null only if explicitly set to 'none' (raw vector tiles).
     /// </summary>
     public static string? SelectedStyleFile
     {
         get
         {
             EnsureSettingsLoaded();
-            if (_selectedStyleFile == null)
-            {
-                var available = GetAvailableStyleFiles();
-                var defaultStyle = available.FirstOrDefault(f => f.Equals(DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
-                                ?? available.FirstOrDefault(f => f.Equals("arizona_style.json", StringComparison.OrdinalIgnoreCase));
-                _selectedStyleFile = defaultStyle ?? DefaultStyleFileName;
-            }
-            if (string.Equals(_selectedStyleFile, "none", StringComparison.OrdinalIgnoreCase))
+            var setting = StyleSetting;
+            if (string.Equals(setting, "none", StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
-            return string.IsNullOrWhiteSpace(_selectedStyleFile) ? DefaultStyleFileName : _selectedStyleFile;
+            if (string.Equals(setting, AutoStyleSettingValue, StringComparison.OrdinalIgnoreCase))
+            {
+                return ThemeManager.Current.IsDark ? DefaultDarkStyleFileName : DefaultStyleFileName;
+            }
+            if (string.Equals(setting, LightStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(setting, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return DefaultStyleFileName;
+            }
+            if (string.Equals(setting, DarkStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(setting, DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return DefaultDarkStyleFileName;
+            }
+            return setting;
         }
         set => SetSelectedStyleFile(value);
     }
@@ -224,20 +285,36 @@ public static class OfflineDataService
     /// </summary>
     public static void SetSelectedStyleFile(string? fileName)
     {
-        var normalized = string.IsNullOrWhiteSpace(fileName) ? DefaultStyleFileName : fileName.Trim();
-        if (normalized.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase) ||
-            normalized.Equals(DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+        var normalized = string.IsNullOrWhiteSpace(fileName) ? AutoStyleSettingValue : fileName.Trim();
+        if (normalized.StartsWith("Default (Auto", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Equals(AutoStyleSettingValue, StringComparison.OrdinalIgnoreCase))
         {
-            normalized = DefaultStyleFileName;
+            normalized = AutoStyleSettingValue;
+        }
+        else if (normalized.StartsWith("Default Light", StringComparison.OrdinalIgnoreCase) ||
+                 normalized.Equals(LightStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                 normalized.Equals(DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            normalized = LightStyleSettingValue;
+        }
+        else if (normalized.StartsWith("Default Dark", StringComparison.OrdinalIgnoreCase) ||
+                 normalized.Equals(DarkStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                 normalized.Equals(DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            normalized = DarkStyleSettingValue;
         }
         else if (normalized.Equals(NoStyleOptionName, StringComparison.OrdinalIgnoreCase) ||
                  normalized.Equals("none", StringComparison.OrdinalIgnoreCase))
         {
             normalized = "none";
         }
+        else if (normalized.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase))
+        {
+            normalized = AutoStyleSettingValue;
+        }
         else if (normalized.StartsWith("(", StringComparison.Ordinal))
         {
-            normalized = DefaultStyleFileName;
+            normalized = AutoStyleSettingValue;
         }
         else
         {
@@ -820,14 +897,15 @@ public static class OfflineDataService
     {
         if (string.IsNullOrWhiteSpace(fileName)) return null;
 
-        // If resolving topo_style.json, ensure the primary deployed copy is updated before resolving
-        if (string.Equals(fileName, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+        // If resolving bundled style files, ensure the primary deployed copy is updated before resolving
+        if (string.Equals(fileName, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(fileName, DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
         {
             try
             {
                 var targetDir = PmTilesDirectory;
                 DeployBundledTopoStyleTo(targetDir);
-                var deployed = Path.Combine(targetDir, DefaultStyleFileName);
+                var deployed = Path.Combine(targetDir, fileName);
                 if (File.Exists(deployed))
                 {
                     return deployed;
@@ -854,13 +932,14 @@ public static class OfflineDataService
             catch { }
         }
 
-        if (string.Equals(fileName, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(fileName, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(fileName, DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
         {
             try
             {
                 var targetDir = PmTilesDirectory;
                 DeployBundledTopoStyleTo(targetDir);
-                var deployed = Path.Combine(targetDir, DefaultStyleFileName);
+                var deployed = Path.Combine(targetDir, fileName);
                 if (File.Exists(deployed))
                 {
                     return deployed;
@@ -1106,10 +1185,14 @@ public static class OfflineDataService
                 }
                 catch { }
             }
-            // Always ensure topo_style.json is available as an option if bundled
+            // Always ensure default light and dark styles are available as options if bundled
             if (HasBundledTopoStyle() && seen.Add(DefaultStyleFileName))
             {
                 result.Add(DefaultStyleFileName);
+            }
+            if (HasBundledTopoStyleDark() && seen.Add(DefaultDarkStyleFileName))
+            {
+                result.Add(DefaultDarkStyleFileName);
             }
         }
         catch (Exception ex)
@@ -1128,20 +1211,51 @@ public static class OfflineDataService
         try
         {
             var baseDir = AppContext.BaseDirectory;
-            if (!string.IsNullOrEmpty(baseDir) && File.Exists(Path.Combine(baseDir, "topo_style.json")))
+            if (!string.IsNullOrEmpty(baseDir) && File.Exists(Path.Combine(baseDir, DefaultStyleFileName)))
             {
                 return true;
             }
 
             var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
-            if (!string.IsNullOrEmpty(appDomainBase) && File.Exists(Path.Combine(appDomainBase, "topo_style.json")))
+            if (!string.IsNullOrEmpty(appDomainBase) && File.Exists(Path.Combine(appDomainBase, DefaultStyleFileName)))
             {
                 return true;
             }
 
             var asm = typeof(OfflineDataService).Assembly;
             var resNames = asm.GetManifestResourceNames();
-            if (resNames.Any(n => n.EndsWith("topo_style.json", StringComparison.OrdinalIgnoreCase)))
+            if (resNames.Any(n => n.EndsWith(DefaultStyleFileName, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets whether a bundled copy of topo_style_dark.json is available as an embedded resource or next to the executable.
+    /// </summary>
+    public static bool HasBundledTopoStyleDark()
+    {
+        try
+        {
+            var baseDir = AppContext.BaseDirectory;
+            if (!string.IsNullOrEmpty(baseDir) && File.Exists(Path.Combine(baseDir, DefaultDarkStyleFileName)))
+            {
+                return true;
+            }
+
+            var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
+            if (!string.IsNullOrEmpty(appDomainBase) && File.Exists(Path.Combine(appDomainBase, DefaultDarkStyleFileName)))
+            {
+                return true;
+            }
+
+            var asm = typeof(OfflineDataService).Assembly;
+            var resNames = asm.GetManifestResourceNames();
+            if (resNames.Any(n => n.EndsWith(DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase)))
             {
                 return true;
             }
@@ -1162,7 +1276,7 @@ public static class OfflineDataService
             string? embeddedContent = null;
             var asm = typeof(OfflineDataService).Assembly;
             var resName = asm.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith("topo_style.json", StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(n => n.EndsWith(DefaultStyleFileName, StringComparison.OrdinalIgnoreCase));
             if (resName != null)
             {
                 using var stream = asm.GetManifestResourceStream(resName);
@@ -1179,7 +1293,7 @@ public static class OfflineDataService
             var baseDir = AppContext.BaseDirectory;
             if (!string.IsNullOrEmpty(baseDir))
             {
-                var candidate = Path.Combine(baseDir, "topo_style.json");
+                var candidate = Path.Combine(baseDir, DefaultStyleFileName);
                 if (File.Exists(candidate))
                 {
                     var text = File.ReadAllText(candidate);
@@ -1192,7 +1306,7 @@ public static class OfflineDataService
                 var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
                 if (!string.IsNullOrEmpty(appDomainBase))
                 {
-                    var candidate = Path.Combine(appDomainBase, "topo_style.json");
+                    var candidate = Path.Combine(appDomainBase, DefaultStyleFileName);
                     if (File.Exists(candidate))
                     {
                         var text = File.ReadAllText(candidate);
@@ -1210,7 +1324,7 @@ public static class OfflineDataService
                 {
                     try
                     {
-                        var candidate = Path.Combine(baseDir, "topo_style.json");
+                        var candidate = Path.Combine(baseDir, DefaultStyleFileName);
                         if (File.Exists(candidate) && fileVersion < embeddedVersion)
                         {
                             File.WriteAllText(candidate, embeddedContent);
@@ -1237,6 +1351,91 @@ public static class OfflineDataService
     }
 
     /// <summary>
+    /// Reads and returns the content of the bundled topo_style_dark.json file from the application base directory or embedded resources.
+    /// Always selects whichever copy is newer (highest version number) and updates outdated local files.
+    /// </summary>
+    public static string? GetBundledTopoStyleDarkJson()
+    {
+        try
+        {
+            string? embeddedContent = null;
+            var asm = typeof(OfflineDataService).Assembly;
+            var resName = asm.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith(DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase));
+            if (resName != null)
+            {
+                using var stream = asm.GetManifestResourceStream(resName);
+                if (stream != null)
+                {
+                    using var reader = new StreamReader(stream);
+                    embeddedContent = reader.ReadToEnd()?.Trim();
+                }
+            }
+
+            var embeddedVersion = GetTopoStyleVersion(embeddedContent);
+
+            string? fileContent = null;
+            var baseDir = AppContext.BaseDirectory;
+            if (!string.IsNullOrEmpty(baseDir))
+            {
+                var candidate = Path.Combine(baseDir, DefaultDarkStyleFileName);
+                if (File.Exists(candidate))
+                {
+                    var text = File.ReadAllText(candidate);
+                    if (!string.IsNullOrWhiteSpace(text)) fileContent = text.Trim();
+                }
+            }
+
+            if (fileContent == null)
+            {
+                var appDomainBase = AppDomain.CurrentDomain.BaseDirectory;
+                if (!string.IsNullOrEmpty(appDomainBase))
+                {
+                    var candidate = Path.Combine(appDomainBase, DefaultDarkStyleFileName);
+                    if (File.Exists(candidate))
+                    {
+                        var text = File.ReadAllText(candidate);
+                        if (!string.IsNullOrWhiteSpace(text)) fileContent = text.Trim();
+                    }
+                }
+            }
+
+            var fileVersion = GetTopoStyleVersion(fileContent);
+
+            // Always prefer whichever content is newer!
+            if (!string.IsNullOrEmpty(embeddedContent) && (string.IsNullOrEmpty(fileContent) || embeddedVersion >= fileVersion))
+            {
+                if (!string.IsNullOrEmpty(baseDir) && !string.IsNullOrEmpty(embeddedContent))
+                {
+                    try
+                    {
+                        var candidate = Path.Combine(baseDir, DefaultDarkStyleFileName);
+                        if (File.Exists(candidate) && fileVersion < embeddedVersion)
+                        {
+                            File.WriteAllText(candidate, embeddedContent);
+                        }
+                    }
+                    catch { }
+                }
+                return embeddedContent;
+            }
+
+            if (!string.IsNullOrEmpty(fileContent))
+            {
+                return fileContent;
+            }
+
+            return embeddedContent;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[OfflineDataService] GetBundledTopoStyleDarkJson error: {ex.Message}");
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Gets the version number of the specified style file (0 if untracked/unversioned).
     /// </summary>
     public static int GetStyleFileVersion(string fileName)
@@ -1254,8 +1453,8 @@ public static class OfflineDataService
     }
 
     /// <summary>
-    /// Deploys the bundled topo_style.json file to the specified target directory if it does not already exist there,
-    /// or overwrites it if the bundled version is newer than the existing file in storage or if forced.
+    /// Deploys the bundled topo_style.json and topo_style_dark.json files to the specified target directory if they do not already exist there,
+    /// or overwrites them if the bundled version is newer than the existing file in storage or if forced.
     /// </summary>
     public static void DeployBundledTopoStyleTo(string targetDirectory, bool force = false)
     {
@@ -1269,33 +1468,37 @@ public static class OfflineDataService
                 Directory.CreateDirectory(targetDirectory);
             }
 
-            var targetFile = Path.Combine(targetDirectory, DefaultStyleFileName);
-            var bundledContent = GetBundledTopoStyleJson();
-            if (string.IsNullOrEmpty(bundledContent)) return;
-
-            var bundledVersion = GetTopoStyleVersion(bundledContent);
-
-            if (File.Exists(targetFile))
-            {
-                var existingContent = File.ReadAllText(targetFile);
-                var existingVersion = GetTopoStyleVersion(existingContent);
-
-                if (force || bundledVersion > existingVersion ||
-                    !string.Equals(bundledContent.Trim(), existingContent.Trim(), StringComparison.Ordinal))
-                {
-                    File.WriteAllText(targetFile, bundledContent);
-                    Debug.WriteLine($"[OfflineDataService] Updated {targetFile} from version {existingVersion} to bundled version {bundledVersion}");
-                }
-                return;
-            }
-
-            File.WriteAllText(targetFile, bundledContent);
-            Debug.WriteLine($"[OfflineDataService] Deployed bundled topo_style.json to: {targetFile}");
+            DeploySingleBundledStyle(targetDirectory, DefaultStyleFileName, GetBundledTopoStyleJson(), force);
+            DeploySingleBundledStyle(targetDirectory, DefaultDarkStyleFileName, GetBundledTopoStyleDarkJson(), force);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[OfflineDataService] DeployBundledTopoStyleTo error: {ex.Message}");
         }
+    }
+
+    private static void DeploySingleBundledStyle(string targetDirectory, string fileName, string? bundledContent, bool force)
+    {
+        if (string.IsNullOrEmpty(bundledContent)) return;
+        var targetFile = Path.Combine(targetDirectory, fileName);
+        var bundledVersion = GetTopoStyleVersion(bundledContent);
+
+        if (File.Exists(targetFile))
+        {
+            var existingContent = File.ReadAllText(targetFile);
+            var existingVersion = GetTopoStyleVersion(existingContent);
+
+            if (force || bundledVersion > existingVersion ||
+                !string.Equals(bundledContent.Trim(), existingContent.Trim(), StringComparison.Ordinal))
+            {
+                File.WriteAllText(targetFile, bundledContent);
+                Debug.WriteLine($"[OfflineDataService] Updated {targetFile} from version {existingVersion} to bundled version {bundledVersion}");
+            }
+            return;
+        }
+
+        File.WriteAllText(targetFile, bundledContent);
+        Debug.WriteLine($"[OfflineDataService] Deployed bundled {fileName} to: {targetFile}");
     }
 
     public static int GetTopoStyleVersion(string? json)
@@ -1367,7 +1570,10 @@ public static class OfflineDataService
 
         try
         {
-            if (string.Equals(styleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            var isDefaultLight = string.Equals(styleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase);
+            var isDefaultDark = string.Equals(styleFile, DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase);
+
+            if (isDefaultLight || isDefaultDark)
             {
                 DeployBundledTopoStyleTo(PmTilesDirectory);
             }
@@ -1382,11 +1588,11 @@ public static class OfflineDataService
                 var text = File.ReadAllText(path);
                 if (!string.IsNullOrWhiteSpace(text))
                 {
-                    // Guard: If this is the default topo_style.json, verify that the loaded content is not older than bundled!
-                    if (string.Equals(styleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+                    // Guard: If this is default light or dark, verify that loaded content is not older than bundled!
+                    if (isDefaultLight || isDefaultDark)
                     {
                         var onDiskVersion = GetTopoStyleVersion(text);
-                        var bundledContent = GetBundledTopoStyleJson();
+                        var bundledContent = isDefaultLight ? GetBundledTopoStyleJson() : GetBundledTopoStyleDarkJson();
                         var bundledVersion = GetTopoStyleVersion(bundledContent);
                         if (!string.IsNullOrEmpty(bundledContent) && (bundledVersion > onDiskVersion ||
                             (bundledVersion == onDiskVersion && !string.Equals(bundledContent.Trim(), text.Trim(), StringComparison.Ordinal))))
@@ -1403,9 +1609,17 @@ public static class OfflineDataService
                 }
             }
 
-            if (string.Equals(styleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            if (isDefaultLight)
             {
                 var bundled = GetBundledTopoStyleJson();
+                if (!string.IsNullOrWhiteSpace(bundled))
+                {
+                    return bundled.Trim();
+                }
+            }
+            else if (isDefaultDark)
+            {
+                var bundled = GetBundledTopoStyleDarkJson();
                 if (!string.IsNullOrWhiteSpace(bundled))
                 {
                     return bundled.Trim();
@@ -2155,6 +2369,12 @@ public static class OfflineDataService
                     }
                 }
 
+                if (string.Equals(_selectedStyleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(_selectedStyleFile, "Default (topo_style.json)", StringComparison.OrdinalIgnoreCase))
+                {
+                    _selectedStyleFile = AutoStyleSettingValue;
+                }
+
                 _settingsLoaded = true;
                 return;
             }
@@ -2163,6 +2383,11 @@ public static class OfflineDataService
 
         if (diskLoaded)
         {
+            if (string.Equals(_selectedStyleFile, DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_selectedStyleFile, "Default (topo_style.json)", StringComparison.OrdinalIgnoreCase))
+            {
+                _selectedStyleFile = AutoStyleSettingValue;
+            }
             _settingsLoaded = true;
         }
     }

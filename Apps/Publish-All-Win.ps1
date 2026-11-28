@@ -3,7 +3,7 @@
     Runs all Windows publish scripts in the Apps directory.
 .DESCRIPTION
     Discovers and executes all Publish-*Win.ps1 scripts (HistoricTempests, PointedHorizons, PointedWaymarks,
-    PwImageMetadataViewer, PwTrackTrimmer, WaterDaze, etc.), reporting progress and a final status summary.
+    PwImageMetadataViewer, PwMapLayers, PwTrackTrimmer, WaterDaze, etc.), reporting progress and a final status summary.
 #>
 
 [CmdletBinding()]

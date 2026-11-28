@@ -194,12 +194,14 @@ public class MapPickerService
     .btn-cancel:hover { background: #444c56; }
     .btn-tool { background: #2d333b; color: #539bf5; border-color: #444c56; font-size: 12px; padding: 5px 10px; }
     .btn-tool:hover { background: #373e47; }
+    .btn-tool-active { background: #1f6feb !important; color: #ffffff !important; border-color: #388bfd !important; }
     #successModal {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 2000;
       align-items: center; justify-content: center; text-align: center; color: #adbac7;
     }
     #successModal h1 { font-size: 28px; color: #57ab5a; margin-bottom: 12px; }
-    .leaflet-tooltip { background: #1c2128; color: #adbac7; border: 1px solid #444c56; border-radius: 4px; font-size: 12px; }
+    .leaflet-tooltip { background: #1c2128; color: #adbac7; border: 1px solid #444c56; border-radius: 4px; font-size: 12px; pointer-events: none; }
+    body.ctrl-pressed #map { cursor: crosshair !important; }
   </style>
 </head>
 <body>
@@ -208,7 +210,7 @@ public class MapPickerService
       <span>{{title}}</span>
       <span style="font-size: 12px; color: #768390;">PwMapLayers</span>
     </h2>
-    <p>{{instruction}} Drag the rectangle or adjust its corners to select your area.</p>
+    <p>{{instruction}} Drag the rectangle or adjust its corners. {{(isFsTopo ? "Hold <b>Ctrl</b> and click any quad boundary to toggle its selection." : "")}}</p>
     <div class="stats-bar">
       <div class="stats-item">West: <span id="valWest">{{init.MinLon:F4}}</span></div>
       <div class="stats-item">South: <span id="valSouth">{{init.MinLat:F4}}</span></div>
@@ -219,6 +221,8 @@ public class MapPickerService
       {{(isFsTopo ? "<div class=\"stats-item\">FSTopo Quads Selected: <span id=\"valQuads\" class=\"highlight\">0 quads</span></div>" : "")}}
     </div>
     <div class="btn-row">
+      {{(isFsTopo ? "<button class=\"btn-tool\" id=\"btnClearOverrides\" onclick=\"clearOverrides()\" style=\"display:none; color: #f85149;\">Clear Overrides</button>" : "")}}
+      {{(isFsTopo ? "<button class=\"btn-tool\" id=\"btnMode\" onclick=\"toggleClickMode()\" title=\"Toggle whether clicks require holding the Control key\">Mode: Ctrl+Click</button>" : "")}}
       <button class="btn-tool" onclick="resetToCoronado()">Coronado / Tucson</button>
       <button class="btn-tool" onclick="resetToFourCorners()">Four Corners</button>
       <button class="btn-tool" onclick="resetToSierra()">Sierra Nevada</button>
@@ -279,11 +283,28 @@ public class MapPickerService
       color: '#539bf5',
       weight: 2,
       fillColor: '#539bf5',
-      fillOpacity: 0.15
+      fillOpacity: 0.15,
+      interactive: false
     }).addTo(map);
 
     let markerNW = L.marker([n, w], { draggable: true }).addTo(map);
     let markerSE = L.marker([s, e], { draggable: true }).addTo(map);
+
+    let manualIncluded = new Set();
+    let manualExcluded = new Set();
+    let directClickMode = false;
+
+    window.addEventListener('keydown', function(e) {
+      if (e.key === 'Control' || e.key === 'Meta') {
+        document.body.classList.add('ctrl-pressed');
+      }
+    });
+
+    window.addEventListener('keyup', function(e) {
+      if (e.key === 'Control' || e.key === 'Meta') {
+        document.body.classList.remove('ctrl-pressed');
+      }
+    });
 
     // Setup FSTopo Quad footprints layer
     let fstopoQuadItems = [];
@@ -301,9 +322,65 @@ public class MapPickerService
           fillOpacity: 0.08
         });
         qRect.bindTooltip(`<b>${q.name}</b><br>Block: ${q.block}`, { sticky: true });
+
+        qRect.on('click', function(e) {
+          if (directClickMode || e.originalEvent.ctrlKey || e.originalEvent.metaKey) {
+            L.DomEvent.stopPropagation(e);
+            L.DomEvent.preventDefault(e);
+            toggleQuadSelection(q.id);
+          }
+        });
+
         qRect.addTo(fstopoGroup);
         fstopoQuadItems.push({ data: q, layer: qRect });
       });
+    }
+
+    function isQuadSelected(q) {
+      if (manualExcluded.has(q.id)) return false;
+      if (manualIncluded.has(q.id)) return true;
+      return !(q.n <= s || q.s >= n || q.e <= w || q.w >= e);
+    }
+
+    function toggleQuadSelection(qId) {
+      const qItem = fstopoQuadItems.find(it => it.data.id === qId);
+      if (!qItem) return;
+      const q = qItem.data;
+      const currentlySelected = isQuadSelected(q);
+      const inRect = !(q.n <= s || q.s >= n || q.e <= w || q.w >= e);
+
+      if (currentlySelected) {
+        manualIncluded.delete(q.id);
+        if (inRect) {
+          manualExcluded.add(q.id);
+        }
+      } else {
+        manualExcluded.delete(q.id);
+        if (!inRect) {
+          manualIncluded.add(q.id);
+        }
+      }
+
+      updateStats();
+    }
+
+    function toggleClickMode() {
+      directClickMode = !directClickMode;
+      const btn = document.getElementById('btnMode');
+      if (btn) {
+        btn.textContent = directClickMode ? "Mode: Direct Click (Active)" : "Mode: Ctrl+Click";
+        if (directClickMode) {
+          btn.classList.add('btn-tool-active');
+        } else {
+          btn.classList.remove('btn-tool-active');
+        }
+      }
+    }
+
+    function clearOverrides() {
+      manualIncluded.clear();
+      manualExcluded.clear();
+      updateStats();
     }
 
     function updateFromMarkers() {
@@ -349,27 +426,102 @@ public class MapPickerService
       if (isFsTopo && fstopoQuadItems.length > 0) {
         currentSelectedQuadIds = [];
         let selectedNames = [];
+        let manualIncludedCount = 0;
+        let manualExcludedCount = 0;
 
         fstopoQuadItems.forEach(item => {
           const q = item.data;
-          // Any quad boundary or center even partially picked
-          const overlaps = !(q.n <= s || q.s >= n || q.e <= w || q.w >= e);
-          if (overlaps) {
+          const inRect = !(q.n <= s || q.s >= n || q.e <= w || q.w >= e);
+          const isExcluded = manualExcluded.has(q.id);
+          const isIncluded = manualIncluded.has(q.id);
+
+          let isSelected = false;
+          if (isExcluded) {
+            isSelected = false;
+            if (inRect) manualExcludedCount++;
+          } else if (isIncluded) {
+            isSelected = true;
+            manualIncludedCount++;
+          } else {
+            isSelected = inRect;
+          }
+
+          if (isSelected) {
             currentSelectedQuadIds.push(q.id);
             if (selectedNames.length < 5) selectedNames.push(q.name);
-            item.layer.setStyle({ color: '#2ecc71', weight: 2, fillColor: '#2ecc71', fillOpacity: 0.35 });
+
+            if (isIncluded) {
+              item.layer.setStyle({
+                color: '#3498db',
+                weight: 2.5,
+                fillColor: '#2ecc71',
+                fillOpacity: 0.40
+              });
+            } else {
+              item.layer.setStyle({
+                color: '#2ecc71',
+                weight: 2,
+                dashArray: null,
+                fillColor: '#2ecc71',
+                fillOpacity: 0.35
+              });
+            }
           } else {
-            item.layer.setStyle({ color: '#e67e22', weight: 1, fillColor: '#f39c12', fillOpacity: 0.08 });
+            if (isExcluded && inRect) {
+              item.layer.setStyle({
+                color: '#e74c3c',
+                weight: 2,
+                dashArray: '4, 4',
+                fillColor: '#c0392b',
+                fillOpacity: 0.20
+              });
+            } else {
+              item.layer.setStyle({
+                color: '#e67e22',
+                weight: 1,
+                dashArray: null,
+                fillColor: '#f39c12',
+                fillOpacity: 0.08
+              });
+            }
           }
+
+          let statusBadge = '';
+          if (isExcluded && inRect) {
+            statusBadge = '<span style="color:#e74c3c;font-weight:bold;">✕ Manually Excluded</span>';
+          } else if (isIncluded) {
+            statusBadge = '<span style="color:#3498db;font-weight:bold;">✓ Manually Selected</span>';
+          } else if (isSelected) {
+            statusBadge = '<span style="color:#2ecc71;font-weight:bold;">✓ Selected (in box)</span>';
+          } else {
+            statusBadge = '<span style="color:#768390;">Not Selected</span>';
+          }
+
+          const actionHint = isSelected
+            ? '<span style="color:#e74c3c;font-size:11px;">Ctrl+Click to Deselect</span>'
+            : '<span style="color:#2ecc71;font-size:11px;">Ctrl+Click to Select</span>';
+
+          item.layer.setTooltipContent(`<b>${q.name}</b><br>Block: ${q.block}<br>${statusBadge}<br>${actionHint}`);
         });
 
         const qElem = document.getElementById('valQuads');
         if (qElem) {
           let summary = `${currentSelectedQuadIds.length} quads`;
+          let overrideNotes = [];
+          if (manualIncludedCount > 0) overrideNotes.push(`+${manualIncludedCount} added`);
+          if (manualExcludedCount > 0) overrideNotes.push(`-${manualExcludedCount} excluded`);
+          if (overrideNotes.length > 0) {
+            summary += ` (${overrideNotes.join(', ')})`;
+          }
           if (selectedNames.length > 0) {
-            summary += ` (${selectedNames.join(', ')}${currentSelectedQuadIds.length > 5 ? '...' : ''})`;
+            summary += ` [${selectedNames.join(', ')}${currentSelectedQuadIds.length > 5 ? '...' : ''}]`;
           }
           qElem.textContent = summary;
+        }
+
+        const btnClear = document.getElementById('btnClearOverrides');
+        if (btnClear) {
+          btnClear.style.display = (manualIncluded.size > 0 || manualExcluded.size > 0) ? 'inline-block' : 'none';
         }
       }
     }
@@ -377,14 +529,17 @@ public class MapPickerService
     updateStats();
 
     function resetToCoronado() {
+      clearOverrides();
       setBounds(32.1, -111.2, 32.7, -110.5);
     }
 
     function resetToFourCorners() {
+      clearOverrides();
       setBounds(36.5, -112.5, 38.0, -109.0);
     }
 
     function resetToSierra() {
+      clearOverrides();
       setBounds(36.0, -119.5, 38.5, -118.0);
     }
 

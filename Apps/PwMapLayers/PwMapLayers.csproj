@@ -10,11 +10,23 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyTitle>Pointless Waymarks Map Layers</AssemblyTitle>
+    <Product>Pointless Waymarks Map Layers</Product>
+    <Description>PointlessWaymarks Offline Map Processing Suite</Description>
+    <Company>Charles Miles</Company>
+    <Copyright>Copyright © 2026 Charles Miles</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CliWrap" Version="3.10.5" />
     <PackageReference Include="Spectre.Console" Version="0.57.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="app.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

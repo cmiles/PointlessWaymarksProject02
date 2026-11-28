@@ -60,6 +60,7 @@
         <!-- Static web assets for BlazorWebView -->
         <MauiAsset Include="wwwroot\**\*" />
         <MauiAsset Include="..\PointedHorizons\topo_style.json" LogicalName="topo_style.json" />
+        <MauiAsset Include="..\PointedHorizons\topo_style_dark.json" LogicalName="topo_style_dark.json" />
     </ItemGroup>
 
 

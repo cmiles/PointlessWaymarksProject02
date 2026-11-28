@@ -255,41 +255,53 @@ public partial class PmTilesConfigControl
             if (CmbStyleFile != null)
             {
                 CmbStyleFile.Items.Clear();
+                CmbStyleFile.Items.Add(OfflineDataService.DefaultAutoStyleDisplayName);
                 CmbStyleFile.Items.Add(OfflineDataService.DefaultStyleDisplayName);
+                CmbStyleFile.Items.Add(OfflineDataService.DefaultDarkStyleDisplayName);
 
                 var customStyles = availableStyles
-                    .Where(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+                    .Where(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) &&
+                                !s.Equals(OfflineDataService.DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
-                var selectedStyleIndex = 0;
                 for (var i = 0; i < customStyles.Count; i++)
                 {
                     var styleName = customStyles[i];
                     var styleVersion = OfflineDataService.GetStyleFileVersion(styleName);
                     var styleDisplay = styleVersion > 0 ? $"{styleName} (v{styleVersion})" : styleName;
                     CmbStyleFile.Items.Add(styleDisplay);
-                    if (!string.IsNullOrEmpty(OfflineDataService.SelectedStyleFile) &&
-                        string.Equals(styleName, OfflineDataService.SelectedStyleFile,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        selectedStyleIndex = i + 1;
-                    }
                 }
 
                 CmbStyleFile.Items.Add(OfflineDataService.NoStyleOptionName);
 
-                var currentStyle = OfflineDataService.SelectedStyleFile;
-                if (string.Equals(currentStyle, "none", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(currentStyle, OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase))
+                var selectedStyleIndex = 0;
+                var rawSetting = OfflineDataService.StyleSetting;
+                if (string.Equals(rawSetting, "none", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(rawSetting, OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase))
                 {
                     selectedStyleIndex = CmbStyleFile.Items.Count - 1;
                 }
-                else if (string.IsNullOrEmpty(currentStyle) ||
-                         string.Equals(currentStyle, OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(currentStyle, OfflineDataService.DefaultStyleDisplayName, StringComparison.OrdinalIgnoreCase) ||
-                         currentStyle.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(rawSetting, OfflineDataService.LightStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(rawSetting, OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedStyleIndex = 1;
+                }
+                else if (string.Equals(rawSetting, OfflineDataService.DarkStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(rawSetting, OfflineDataService.DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedStyleIndex = 2;
+                }
+                else if (string.Equals(rawSetting, OfflineDataService.AutoStyleSettingValue, StringComparison.OrdinalIgnoreCase) ||
+                         string.IsNullOrEmpty(rawSetting) ||
+                         rawSetting.StartsWith("Default (Auto", StringComparison.OrdinalIgnoreCase) ||
+                         rawSetting.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase))
                 {
                     selectedStyleIndex = 0;
+                }
+                else
+                {
+                    var matchIdx = customStyles.FindIndex(s => string.Equals(s, rawSetting, StringComparison.OrdinalIgnoreCase));
+                    selectedStyleIndex = matchIdx >= 0 ? matchIdx + 3 : 0;
                 }
 
                 CmbStyleFile.SelectedIndex = selectedStyleIndex;
@@ -297,10 +309,11 @@ public partial class PmTilesConfigControl
 
             if (TxtStyleFoundCount != null)
             {
-                var customCount = availableStyles.Count(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase));
+                var customCount = availableStyles.Count(s => !s.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase) &&
+                                                             !s.Equals(OfflineDataService.DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase));
                 TxtStyleFoundCount.Text = customCount > 0
                     ? $"({customCount} additional style file{(customCount == 1 ? "" : "s")} found)"
-                    : "(Default bundled style active)";
+                    : "(Default auto light/dark style active)";
             }
 
             RebuildBothLists();
@@ -821,15 +834,24 @@ public partial class PmTilesConfigControl
         if (CmbStyleFile is { SelectedItem: string selectedStyle } &&
             !string.IsNullOrWhiteSpace(selectedStyle))
         {
-            if (selectedStyle.StartsWith("Default (topo_style.json", StringComparison.OrdinalIgnoreCase) ||
-                selectedStyle.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            if (selectedStyle.StartsWith("Default (Auto", StringComparison.OrdinalIgnoreCase))
             {
-                OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+                OfflineDataService.SetSelectedStyleFile(OfflineDataService.AutoStyleSettingValue);
+            }
+            else if (selectedStyle.StartsWith("Default Light", StringComparison.OrdinalIgnoreCase) ||
+                     selectedStyle.Equals(OfflineDataService.DefaultStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                OfflineDataService.SetSelectedStyleFile(OfflineDataService.LightStyleSettingValue);
+            }
+            else if (selectedStyle.StartsWith("Default Dark", StringComparison.OrdinalIgnoreCase) ||
+                     selectedStyle.Equals(OfflineDataService.DefaultDarkStyleFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                OfflineDataService.SetSelectedStyleFile(OfflineDataService.DarkStyleSettingValue);
             }
             else if (selectedStyle.Equals(OfflineDataService.NoStyleOptionName, StringComparison.OrdinalIgnoreCase) ||
                      selectedStyle.Equals("none", StringComparison.OrdinalIgnoreCase))
             {
-                OfflineDataService.SelectedStyleFile = "none";
+                OfflineDataService.SetSelectedStyleFile("none");
             }
             else if (!selectedStyle.StartsWith("(", StringComparison.Ordinal))
             {
@@ -839,16 +861,16 @@ public partial class PmTilesConfigControl
                 {
                     actualFileName = actualFileName.Substring(0, vParen).Trim();
                 }
-                OfflineDataService.SelectedStyleFile = actualFileName;
+                OfflineDataService.SetSelectedStyleFile(actualFileName);
             }
             else
             {
-                OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+                OfflineDataService.SetSelectedStyleFile(OfflineDataService.AutoStyleSettingValue);
             }
         }
         else
         {
-            OfflineDataService.SelectedStyleFile = OfflineDataService.DefaultStyleFileName;
+            OfflineDataService.SetSelectedStyleFile(OfflineDataService.AutoStyleSettingValue);
         }
 
         for (var i = 0; i < _workingLayers.Count; i++)

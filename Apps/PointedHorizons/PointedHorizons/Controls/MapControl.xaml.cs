@@ -29,7 +29,14 @@ public partial class MapControl
 
         ThemeManager.Current.ThemeChanged += (s, e) =>
         {
-            Dispatcher.BeginInvoke(() => UpdateTheme(ThemeManager.Current.IsDark));
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdateTheme(ThemeManager.Current.IsDark);
+                if (OfflineDataService.IsPmTilesSupported)
+                {
+                    UpdatePmTilesLayers();
+                }
+            });
         };
 
         OfflineDataService.ConfigChanged += (s, e) => { Dispatcher.BeginInvoke(UpdatePmTilesLayers); };

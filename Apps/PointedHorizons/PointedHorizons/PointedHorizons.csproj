@@ -78,7 +78,11 @@
   <ItemGroup>
     <Resource Include="IconImage.png" />
     <EmbeddedResource Include="topo_style.json" />
+    <EmbeddedResource Include="topo_style_dark.json" />
     <Content Include="topo_style.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="topo_style_dark.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

@@ -1,0 +1,7316 @@
+{
+  "version": 8,
+  "name": "Universal Topo & Hiking 3D Dark",
+  "zoom": 10,
+  "glyphs": "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  "sources": {
+    "base": {
+      "type": "vector",
+      "url": "pmtiles://basemap.pmtiles"
+    },
+    "hillshade": {
+      "type": "raster",
+      "url": "pmtiles://hillshade.pmtiles",
+      "tileSize": 256
+    },
+    "contours": {
+      "type": "vector",
+      "url": "pmtiles://contours.pmtiles"
+    },
+    "terrain": {
+      "type": "raster-dem",
+      "url": "pmtiles://terrain_rgb.pmtiles",
+      "tileSize": 256,
+      "encoding": "mapbox"
+    }
+  },
+  "terrain": {
+    "source": "terrain",
+    "exaggeration": 1.25
+  },
+  "sky": {
+    "sky-color": "#0b0f19",
+    "horizon-color": "#1e293b"
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#0f172a"
+      }
+    },
+    {
+      "id": "terrain-hillshade",
+      "type": "raster",
+      "source": "hillshade",
+      "paint": {
+        "raster-opacity": 0.35
+      }
+    },
+    {
+      "id": "landcover-wood",
+      "type": "fill",
+      "source": "base",
+      "source-layer": "landcover",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Polygon"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "wood",
+              "forest"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "#12281c",
+        "fill-opacity": 0.6
+      }
+    },
+    {
+      "id": "landcover-scrub",
+      "type": "fill",
+      "source": "base",
+      "source-layer": "landcover",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Polygon"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "scrub",
+              "grass"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "#1c2820",
+        "fill-opacity": 0.4
+      }
+    },
+    {
+      "id": "landuse-parks",
+      "type": "fill",
+      "source": "base",
+      "source-layer": "landuse",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Polygon"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "park",
+              "nature_reserve",
+              "national_park",
+              "protected_area",
+              "recreation_ground",
+              "wilderness"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "fill-color": "#163323",
+        "fill-opacity": 0.5
+      }
+    },
+    {
+      "id": "landuse-parks-border",
+      "type": "line",
+      "source": "base",
+      "source-layer": "landuse",
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "park",
+            "nature_reserve",
+            "national_park",
+            "protected_area",
+            "recreation_ground",
+            "wilderness"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#4ade80",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          1.0,
+          12,
+          1.8,
+          15,
+          2.6
+        ],
+        "line-dasharray": [
+          4,
+          2
+        ],
+        "line-opacity": 0.65
+      }
+    },
+    {
+      "id": "parking-areas",
+      "type": "fill",
+      "source": "base",
+      "source-layer": "landuse",
+      "minzoom": 11,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "parking"
+      ],
+      "paint": {
+        "fill-color": "#1e293b",
+        "fill-outline-color": "#475569",
+        "fill-opacity": 0.85
+      }
+    },
+    {
+      "id": "water-areas",
+      "type": "fill",
+      "source": "base",
+      "source-layer": "water",
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Polygon"
+      ],
+      "paint": {
+        "fill-color": "#0c3559",
+        "fill-outline-color": "#1d4ed8"
+      }
+    },
+    {
+      "id": "water-lines-intermittent",
+      "type": "line",
+      "source": "base",
+      "source-layer": "water",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "LineString"
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "intermittent"
+            ],
+            "yes"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "intermittent"
+            ],
+            1
+          ],
+          [
+            "==",
+            [
+              "get",
+              "intermittent"
+            ],
+            true
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#38bdf8",
+        "line-dasharray": [
+          3,
+          2.5
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          8,
+          0.7,
+          14,
+          1.8
+        ],
+        "line-opacity": 0.7
+      }
+    },
+    {
+      "id": "water-lines-perennial",
+      "type": "line",
+      "source": "base",
+      "source-layer": "water",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "LineString"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "intermittent"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "intermittent"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "intermittent"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#60a5fa",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          8,
+          0.9,
+          14,
+          2.2
+        ],
+        "line-opacity": 0.9
+      }
+    },
+    {
+      "id": "contour-lines-standard",
+      "type": "line",
+      "source": "contours",
+      "source-layer": "contours",
+      "minzoom": 8.5,
+      "filter": [
+        "!=",
+        [
+          "%",
+          [
+            "round",
+            [
+              "/",
+              [
+                "get",
+                "ele"
+              ],
+              12.192
+            ]
+          ],
+          5
+        ],
+        0
+      ],
+      "paint": {
+        "line-color": "#645543",
+        "line-width": 0.65,
+        "line-opacity": 0.65
+      }
+    },
+    {
+      "id": "contour-lines-index",
+      "type": "line",
+      "source": "contours",
+      "source-layer": "contours",
+      "minzoom": 7.0,
+      "filter": [
+        "==",
+        [
+          "%",
+          [
+            "round",
+            [
+              "/",
+              [
+                "get",
+                "ele"
+              ],
+              12.192
+            ]
+          ],
+          5
+        ],
+        0
+      ],
+      "paint": {
+        "line-color": "#9a7b56",
+        "line-width": 1.4,
+        "line-opacity": 0.85
+      }
+    },
+    {
+      "id": "roads-minor-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 7.0,
+      "filter": [
+        "all",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "minor_road",
+              "medium_road"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "paint": {
+        "line-color": "#090d16",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          1.2,
+          14,
+          2.5
+        ]
+      }
+    },
+    {
+      "id": "roads-minor",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 7.0,
+      "filter": [
+        "all",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "minor_road",
+              "medium_road"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "paint": {
+        "line-color": "#334155",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          0.8,
+          14,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "roads-major-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 7,
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "highway",
+            "major_road"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#090d16",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          2.0,
+          14,
+          5.0
+        ]
+      }
+    },
+    {
+      "id": "roads-major",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 7,
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "highway",
+            "major_road"
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#d97706",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          1.2,
+          14,
+          3.5
+        ]
+      }
+    },
+    {
+      "id": "tracks-and-unpaved",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 0,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind_detail"
+        ],
+        "track"
+      ],
+      "paint": {
+        "line-color": "#a16207",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          2,
+          0.5,
+          4,
+          0.7,
+          6,
+          1.0,
+          10,
+          1.4,
+          12,
+          1.9,
+          14,
+          2.5
+        ],
+        "line-dasharray": [
+          5,
+          2.5
+        ]
+      }
+    },
+    {
+      "id": "trails-and-paths-unofficial",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 0,
+      "filter": [
+        "all",
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "footway:sidewalk"
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "separate"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "traffic_island"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "subclass"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "subclass"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "separate"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "right"
+        ],
+        [
+          "case",
+          [
+            "any",
+            [
+              "==",
+              [
+                "get",
+                "kind_detail"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "highway"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "highway"
+              ],
+              "cyclepath"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "subclass"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "subclass"
+              ],
+              "cyclepath"
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "surface"
+            ],
+            [
+              "literal",
+              [
+                "unpaved",
+                "dirt",
+                "gravel",
+                "ground",
+                "compacted",
+                "fine_gravel",
+                "earth",
+                "grass",
+                "sand"
+              ]
+            ]
+          ],
+          true
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "informal"
+            ],
+            "yes"
+          ],
+          [
+            "in",
+            [
+              "get",
+              "trail_visibility"
+            ],
+            [
+              "literal",
+              [
+                "bad",
+                "horrible",
+                "no"
+              ]
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "paved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "concrete"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "asphalt"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "paved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "concrete"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "asphalt"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "paint": {
+        "line-color": "#fb923c",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          2,
+          0.5,
+          4,
+          0.6,
+          6,
+          0.9,
+          10,
+          1.2,
+          12,
+          1.6,
+          14,
+          2.2
+        ],
+        "line-dasharray": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "id": "golf-cartpaths",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 12,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "true"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          1
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "1"
+        ],
+        [
+          "all",
+          [
+            "has",
+            "golf:cartpath"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            "no"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            "false"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            0
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            "0"
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "all",
+          [
+            "has",
+            "golf:path"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            "no"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            "false"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            0
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            "0"
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#64748b",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          0.4,
+          14,
+          0.7,
+          16,
+          1.1,
+          18,
+          1.5
+        ],
+        "line-opacity": 0.6
+      }
+    },
+    {
+      "id": "sidewalks",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 0,
+      "filter": [
+        "all",
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "unpaved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "dirt"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "gravel"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "ground"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "compacted"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "fine_gravel"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "earth"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "grass"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "sand"
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "is_sidewalk"
+            ],
+            true
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_sidewalk"
+            ],
+            "yes"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_sidewalk"
+            ],
+            1
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_sidewalk"
+            ],
+            "1"
+          ],
+          [
+            "has",
+            "footway:sidewalk"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway:sidewalk"
+            ],
+            "yes"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway:sidewalk"
+            ],
+            "both"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway:sidewalk"
+            ],
+            "left"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway:sidewalk"
+            ],
+            "right"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway:sidewalk"
+            ],
+            "separate"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway:sidewalk"
+            ],
+            true
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway"
+            ],
+            "sidewalk"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway"
+            ],
+            "crossing"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway"
+            ],
+            "traffic_island"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway"
+            ],
+            "both"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway"
+            ],
+            "left"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "footway"
+            ],
+            "right"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "sidewalk"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "crossing"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "subclass"
+            ],
+            "sidewalk"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "subclass"
+            ],
+            "crossing"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "sidewalk"
+            ],
+            "yes"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "sidewalk"
+            ],
+            "separate"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "sidewalk"
+            ],
+            "both"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "sidewalk"
+            ],
+            "left"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "sidewalk"
+            ],
+            "right"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "cycleway"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "highway"
+            ],
+            "cycleway"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "highway"
+            ],
+            "cyclepath"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "subclass"
+            ],
+            "cycleway"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "subclass"
+            ],
+            "cyclepath"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_paved"
+            ],
+            true
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_paved"
+            ],
+            "yes"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_paved"
+            ],
+            1
+          ],
+          [
+            "==",
+            [
+              "get",
+              "is_paved"
+            ],
+            "1"
+          ],
+          [
+            "all",
+            [
+              "any",
+              [
+                "in",
+                [
+                  "get",
+                  "kind_detail"
+                ],
+                [
+                  "literal",
+                  [
+                    "path",
+                    "footway",
+                    "trail",
+                    "footpath",
+                    "bridleway",
+                    "cycleway",
+                    "steps",
+                    "pedestrian"
+                  ]
+                ]
+              ],
+              [
+                "in",
+                [
+                  "get",
+                  "highway"
+                ],
+                [
+                  "literal",
+                  [
+                    "path",
+                    "footway",
+                    "trail",
+                    "footpath",
+                    "bridleway",
+                    "cycleway",
+                    "steps",
+                    "pedestrian"
+                  ]
+                ]
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "kind"
+                ],
+                "path"
+              ],
+              [
+                "in",
+                [
+                  "get",
+                  "class"
+                ],
+                [
+                  "literal",
+                  [
+                    "path",
+                    "footway",
+                    "trail",
+                    "footpath",
+                    "bridleway",
+                    "cycleway",
+                    "steps",
+                    "pedestrian"
+                  ]
+                ]
+              ],
+              [
+                "in",
+                [
+                  "get",
+                  "subclass"
+                ],
+                [
+                  "literal",
+                  [
+                    "path",
+                    "footway",
+                    "trail",
+                    "footpath",
+                    "bridleway",
+                    "cycleway",
+                    "steps",
+                    "pedestrian"
+                  ]
+                ]
+              ]
+            ],
+            [
+              "any",
+              [
+                "in",
+                [
+                  "get",
+                  "surface"
+                ],
+                [
+                  "literal",
+                  [
+                    "paved",
+                    "concrete",
+                    "asphalt",
+                    "paving_stones",
+                    "sett",
+                    "tarmac"
+                  ]
+                ]
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:paved"
+                ],
+                "yes"
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:paved"
+                ],
+                true
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:paved"
+                ],
+                1
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:paved"
+                ],
+                "1"
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:concrete"
+                ],
+                "yes"
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:concrete"
+                ],
+                true
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:concrete"
+                ],
+                1
+              ],
+              [
+                "==",
+                [
+                  "get",
+                  "surface:concrete"
+                ],
+                "1"
+              ],
+              [
+                "in",
+                [
+                  "get",
+                  "footway:surface"
+                ],
+                [
+                  "literal",
+                  [
+                    "paved",
+                    "concrete",
+                    "asphalt"
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "paint": {
+        "line-color": "#475569",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          8,
+          0.4,
+          11,
+          0.5,
+          13,
+          0.8,
+          15,
+          1.2,
+          17,
+          1.6
+        ],
+        "line-dasharray": [
+          2.5,
+          1.5
+        ],
+        "line-opacity": 0.7
+      }
+    },
+    {
+      "id": "trails-and-paths",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 0,
+      "filter": [
+        "all",
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "informal"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "footway:sidewalk"
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "separate"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "traffic_island"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "subclass"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "subclass"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "separate"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "paved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "concrete"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "asphalt"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "paving_stones"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "sett"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "tarmac"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "paved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "concrete"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "asphalt"
+        ],
+        [
+          "case",
+          [
+            "any",
+            [
+              "==",
+              [
+                "get",
+                "kind_detail"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "highway"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "highway"
+              ],
+              "cyclepath"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "subclass"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "subclass"
+              ],
+              "cyclepath"
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "surface"
+            ],
+            [
+              "literal",
+              [
+                "unpaved",
+                "dirt",
+                "gravel",
+                "ground",
+                "compacted",
+                "fine_gravel",
+                "earth",
+                "grass",
+                "sand"
+              ]
+            ]
+          ],
+          true
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "path",
+                "footway",
+                "trail",
+                "bridleway",
+                "cycleway",
+                "steps"
+              ]
+            ]
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "path"
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "paint": {
+        "line-color": "#ef4444",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          2,
+          0.6,
+          4,
+          0.8,
+          6,
+          1.1,
+          10,
+          1.5,
+          12,
+          2.0,
+          14,
+          2.7
+        ],
+        "line-dasharray": [
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "id": "trail-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 0,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "informal"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_sidewalk"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "footway:sidewalk"
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          "separate"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:sidewalk"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "traffic_island"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "subclass"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "subclass"
+          ],
+          "crossing"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "separate"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "both"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "left"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "sidewalk"
+          ],
+          "right"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_paved"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "paved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "concrete"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "asphalt"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "paving_stones"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "sett"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface"
+          ],
+          "tarmac"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:paved"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "surface:concrete"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "paved"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "concrete"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "footway:surface"
+          ],
+          "asphalt"
+        ],
+        [
+          "case",
+          [
+            "any",
+            [
+              "==",
+              [
+                "get",
+                "kind_detail"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "highway"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "highway"
+              ],
+              "cyclepath"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "subclass"
+              ],
+              "cycleway"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "subclass"
+              ],
+              "cyclepath"
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "surface"
+            ],
+            [
+              "literal",
+              [
+                "unpaved",
+                "dirt",
+                "gravel",
+                "ground",
+                "compacted",
+                "fine_gravel",
+                "earth",
+                "grass",
+                "sand"
+              ]
+            ]
+          ],
+          true
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "path",
+                "footway",
+                "trail",
+                "bridleway",
+                "cycleway"
+              ]
+            ]
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "path"
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          true
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "is_cartpath"
+          ],
+          "1"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "service"
+          ],
+          "golf_cart"
+        ]
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          4,
+          7.5,
+          6,
+          8.0,
+          8,
+          9.0,
+          11,
+          10.0,
+          12,
+          11.0,
+          14,
+          12.5
+        ],
+        "text-letter-spacing": 0.05,
+        "symbol-spacing": 250
+      },
+      "paint": {
+        "text-color": "#fca5a5",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "boundaries",
+      "type": "line",
+      "source": "base",
+      "source-layer": "boundaries",
+      "paint": {
+        "line-color": "#94a3b8",
+        "line-width": 1.0,
+        "line-dasharray": [
+          3,
+          3
+        ],
+        "line-opacity": 0.5
+      }
+    },
+    {
+      "id": "contour-labels",
+      "type": "symbol",
+      "source": "contours",
+      "source-layer": "contours",
+      "minzoom": 9.0,
+      "filter": [
+        "==",
+        [
+          "%",
+          [
+            "round",
+            [
+              "/",
+              [
+                "get",
+                "ele"
+              ],
+              12.192
+            ]
+          ],
+          5
+        ],
+        0
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": [
+          "concat",
+          [
+            "to-string",
+            [
+              "round",
+              [
+                "*",
+                [
+                  "get",
+                  "ele"
+                ],
+                3.28084
+              ]
+            ]
+          ],
+          "'"
+        ],
+        "text-size": 10,
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "symbol-spacing": 350
+      },
+      "paint": {
+        "text-color": "#c4a57b",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "peaks-poi",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "peak"
+      ],
+      "layout": {
+        "text-field": [
+          "case",
+          [
+            "has",
+            "elevation"
+          ],
+          [
+            "concat",
+            "\u25b2 ",
+            [
+              "get",
+              "name"
+            ],
+            " (",
+            [
+              "to-string",
+              [
+                "round",
+                [
+                  "*",
+                  [
+                    "get",
+                    "elevation"
+                  ],
+                  3.28084
+                ]
+              ]
+            ],
+            "')"
+          ],
+          [
+            "concat",
+            "\u25b2 ",
+            [
+              "get",
+              "name"
+            ]
+          ]
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          9.5,
+          12,
+          11,
+          14,
+          13
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-anchor": "bottom",
+        "text-offset": [
+          0,
+          -0.5
+        ],
+        "text-optional": true
+      },
+      "paint": {
+        "text-color": "#f8fafc",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "parking-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "parking"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "parking"
+          ]
+        ],
+        [
+          "case",
+          [
+            "has",
+            "name"
+          ],
+          [
+            "==",
+            [
+              "index-of",
+              "trailhead",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          5.5,
+          12,
+          8.5
+        ],
+        "circle-color": "#2563eb",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "parking-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "parking"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "parking"
+          ]
+        ],
+        [
+          "case",
+          [
+            "has",
+            "name"
+          ],
+          [
+            "==",
+            [
+              "index-of",
+              "trailhead",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ],
+          true
+        ]
+      ],
+      "layout": {
+        "text-field": "P",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          7.0,
+          12,
+          10.0
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "trailhead-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "amenity"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "tourism"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "highway"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "parking"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "subclass"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "information"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "information"
+          ],
+          "guidepost"
+        ],
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "information"
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "trailhead",
+                "guidepost"
+              ]
+            ]
+          ]
+        ],
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "parking"
+          ],
+          [
+            "has",
+            "name"
+          ],
+          [
+            "!=",
+            [
+              "index-of",
+              "trailhead",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          2,
+          4.0,
+          4,
+          5.5,
+          6,
+          7.0,
+          10,
+          9.0,
+          12,
+          11.0
+        ],
+        "circle-color": "#16a34a",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "trailhead-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "amenity"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "tourism"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "highway"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "parking"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "subclass"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "information"
+          ],
+          "trailhead"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "information"
+          ],
+          "guidepost"
+        ],
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "information"
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "trailhead",
+                "guidepost"
+              ]
+            ]
+          ]
+        ],
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "parking"
+          ],
+          [
+            "has",
+            "name"
+          ],
+          [
+            "!=",
+            [
+              "index-of",
+              "trailhead",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "TH",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          2,
+          5.0,
+          4,
+          6.5,
+          6,
+          7.5,
+          10,
+          9.0,
+          12,
+          10.5
+        ],
+        "text-allow-overlap": true
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "trailhead-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "amenity"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "tourism"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "highway"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "parking"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "subclass"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "information"
+            ],
+            "trailhead"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "information"
+            ],
+            "guidepost"
+          ],
+          [
+            "all",
+            [
+              "==",
+              [
+                "get",
+                "kind"
+              ],
+              "information"
+            ],
+            [
+              "in",
+              [
+                "get",
+                "kind_detail"
+              ],
+              [
+                "literal",
+                [
+                  "trailhead",
+                  "guidepost"
+                ]
+              ]
+            ]
+          ],
+          [
+            "all",
+            [
+              "==",
+              [
+                "get",
+                "kind"
+              ],
+              "parking"
+            ],
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "index-of",
+                "trailhead",
+                [
+                  "downcase",
+                  [
+                    "get",
+                    "name"
+                  ]
+                ]
+              ],
+              -1
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          2,
+          7.0,
+          4,
+          8.5,
+          6,
+          9.5,
+          8,
+          10.5,
+          10,
+          11.5,
+          12,
+          12.5,
+          14,
+          13.5
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          1.0
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#86efac",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "viewpoint-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "viewpoint"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "viewpoint"
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          5.5,
+          13,
+          8.5
+        ],
+        "circle-color": "#0284c7",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "viewpoint-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "viewpoint"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "viewpoint"
+        ]
+      ],
+      "layout": {
+        "text-field": "V",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          7.5,
+          13,
+          10.0
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "viewpoint-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "viewpoint"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "viewpoint"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          1.0
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#7dd3fc",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "waterfall-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "waterfall"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "waterfall"
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          5.0,
+          12,
+          7.5
+        ],
+        "circle-color": "#06b6d4",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "waterfall-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "waterfall"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "waterfall"
+        ]
+      ],
+      "layout": {
+        "text-field": "WF",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          6.5,
+          12,
+          8.5
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "waterfall-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "waterfall"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "waterfall"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          0.9
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#67e8f9",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "lookout-tower-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "all",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "tower",
+                "observation_tower"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "observation",
+                "lookout",
+                "fire_lookout",
+                "tower"
+              ]
+            ]
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "lookout"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "fire_lookout"
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          5.5,
+          12,
+          8.0
+        ],
+        "circle-color": "#d97706",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "lookout-tower-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "all",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "tower",
+                "observation_tower"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "observation",
+                "lookout",
+                "fire_lookout",
+                "tower"
+              ]
+            ]
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "lookout"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "fire_lookout"
+        ]
+      ],
+      "layout": {
+        "text-field": "T",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9.5,
+          7.0,
+          12,
+          9.5
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "lookout-tower-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "all",
+            [
+              "in",
+              [
+                "get",
+                "kind"
+              ],
+              [
+                "literal",
+                [
+                  "tower",
+                  "observation_tower"
+                ]
+              ]
+            ],
+            [
+              "in",
+              [
+                "get",
+                "kind_detail"
+              ],
+              [
+                "literal",
+                [
+                  "observation",
+                  "lookout",
+                  "fire_lookout",
+                  "tower"
+                ]
+              ]
+            ]
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "lookout"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "fire_lookout"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          0.9
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#fcd34d",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "water-source-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "natural"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "subclass"
+          ],
+          "spring"
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          5.5,
+          13,
+          8.5
+        ],
+        "circle-color": "#2563eb",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "water-source-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "natural"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "spring"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "subclass"
+          ],
+          "spring"
+        ]
+      ],
+      "layout": {
+        "text-field": "W",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          7.5,
+          13,
+          9.5
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "water-source-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "natural"
+            ],
+            "spring"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "spring"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "spring"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "spring"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "subclass"
+            ],
+            "spring"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          0.8
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#93c5fd",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "drinking-water-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "drinking_water",
+              "water_point"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "drinking_water",
+              "water_point"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "amenity"
+          ],
+          [
+            "literal",
+            [
+              "drinking_water",
+              "water_point"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          7.0,
+          13,
+          8.5
+        ],
+        "circle-color": "#0284c7",
+        "circle-stroke-width": 1.2,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "drinking-water-badge-symbol",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "drinking_water",
+              "water_point"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "drinking_water",
+              "water_point"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "amenity"
+          ],
+          [
+            "literal",
+            [
+              "drinking_water",
+              "water_point"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "icon-image": "drinking-water",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          0.65,
+          13,
+          0.85
+        ],
+        "icon-allow-overlap": false
+      }
+    },
+    {
+      "id": "drinking-water-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "drinking_water",
+                "water_point"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "drinking_water",
+                "water_point"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "amenity"
+            ],
+            [
+              "literal",
+              [
+                "drinking_water",
+                "water_point"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          0.8
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#7dd3fc",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "campground-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "tourism"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "amenity"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "leisure"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "all",
+          [
+            "has",
+            "name"
+          ],
+          [
+            "!=",
+            [
+              "index-of",
+              "campground",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7.5,
+          4.0,
+          9.5,
+          5.5,
+          12,
+          8.5
+        ],
+        "circle-color": "#16a34a",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "campground-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "tourism"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "amenity"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "leisure"
+          ],
+          [
+            "literal",
+            [
+              "camp_site",
+              "campsite",
+              "caravan_site",
+              "campground"
+            ]
+          ]
+        ],
+        [
+          "all",
+          [
+            "has",
+            "name"
+          ],
+          [
+            "!=",
+            [
+              "index-of",
+              "campground",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ]
+        ]
+      ],
+      "layout": {
+        "icon-image": "campsite",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7.5,
+          0.45,
+          9.5,
+          0.6,
+          12,
+          0.85
+        ],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true
+      },
+      "paint": {}
+    },
+    {
+      "id": "campground-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "tourism"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "amenity"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "subclass"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "leisure"
+            ],
+            [
+              "literal",
+              [
+                "camp_site",
+                "campsite",
+                "caravan_site",
+                "campground"
+              ]
+            ]
+          ],
+          [
+            "!=",
+            [
+              "index-of",
+              "campground",
+              [
+                "downcase",
+                [
+                  "get",
+                  "name"
+                ]
+              ]
+            ],
+            -1
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          9.0,
+          12,
+          10.5,
+          14,
+          12.0,
+          16,
+          14.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          1.25
+        ],
+        "text-max-width": 12,
+        "text-padding": 2
+      },
+      "paint": {
+        "text-color": "#86efac",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "hut-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10.5,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "wilderness_hut",
+              "alpine_hut"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "wilderness_hut",
+              "alpine_hut"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "tourism"
+          ],
+          [
+            "literal",
+            [
+              "wilderness_hut",
+              "alpine_hut"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          5.5,
+          12,
+          8.0
+        ],
+        "circle-color": "#a16207",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "hut-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10.5,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "wilderness_hut",
+              "alpine_hut"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "wilderness_hut",
+              "alpine_hut"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "tourism"
+          ],
+          [
+            "literal",
+            [
+              "wilderness_hut",
+              "alpine_hut"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "H",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          7.0,
+          12,
+          9.5
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "hut-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "wilderness_hut",
+                "alpine_hut"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "wilderness_hut",
+                "alpine_hut"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "tourism"
+            ],
+            [
+              "literal",
+              [
+                "wilderness_hut",
+                "alpine_hut"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          0.9
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#fde047",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "mountain-pass-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "saddle",
+              "pass",
+              "mountain_pass"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "saddle",
+              "pass",
+              "mountain_pass"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          5.5,
+          12,
+          8.0
+        ],
+        "circle-color": "#b45309",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "mountain-pass-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "saddle",
+              "pass",
+              "mountain_pass"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "saddle",
+              "pass",
+              "mountain_pass"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": ")(",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          7.0,
+          12,
+          9.5
+        ],
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "mountain-pass-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 10,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "saddle",
+                "pass",
+                "mountain_pass"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "saddle",
+                "pass",
+                "mountain_pass"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          8.5,
+          13,
+          10.0
+        ],
+        "text-anchor": "top",
+        "text-offset": [
+          0,
+          0.8
+        ],
+        "text-max-width": 10
+      },
+      "paint": {
+        "text-color": "#fde047",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "trail-ford-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "ford"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "ford"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "ford"
+          ],
+          "yes"
+        ]
+      ],
+      "paint": {
+        "circle-radius": 7,
+        "circle-color": "#0284c7",
+        "circle-stroke-width": 1.2,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "trail-ford-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "ford"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "ford"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "ford"
+          ],
+          "yes"
+        ]
+      ],
+      "layout": {
+        "text-field": "F",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": 8.5,
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "trail-gate-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "gate",
+              "lift_gate",
+              "cattle_grid"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "gate",
+              "lift_gate",
+              "cattle_grid"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": 6,
+        "circle-color": "#64748b",
+        "circle-stroke-width": 1.2,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "trail-gate-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "gate",
+              "lift_gate",
+              "cattle_grid"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "gate",
+              "lift_gate",
+              "cattle_grid"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": "G",
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": 7.5,
+        "text-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#ffffff"
+      }
+    },
+    {
+      "id": "toilets-badge-circle",
+      "type": "circle",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "amenity"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          5,
+          4.0,
+          7,
+          5.5,
+          10,
+          7.5,
+          12,
+          9.0
+        ],
+        "circle-color": "#64748b",
+        "circle-stroke-width": 1.2,
+        "circle-stroke-color": "#0f172a"
+      }
+    },
+    {
+      "id": "toilets-badge-text",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "amenity"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ],
+        [
+          "in",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "literal",
+            [
+              "toilet",
+              "toilets",
+              "restroom",
+              "bathroom",
+              "washroom",
+              "wc"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "icon-image": "toilets",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          5,
+          0.4,
+          7,
+          0.5,
+          10,
+          0.7,
+          12,
+          0.9
+        ],
+        "icon-allow-overlap": true
+      },
+      "paint": {}
+    },
+    {
+      "id": "parks-labels-poi",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "pois",
+      "minzoom": 7.5,
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "park",
+            "nature_reserve",
+            "national_park",
+            "wilderness",
+            "protected_area",
+            "recreation_ground"
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "get",
+            "name"
+          ],
+          ""
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7.5,
+          9.5,
+          9,
+          10.5,
+          13,
+          13.5,
+          16,
+          16
+        ],
+        "text-letter-spacing": 0.08,
+        "text-transform": "uppercase",
+        "text-max-width": 12,
+        "symbol-placement": "point"
+      },
+      "paint": {
+        "text-color": "#4ade80",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "parks-labels-landuse",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "landuse",
+      "minzoom": 8.5,
+      "filter": [
+        "all",
+        [
+          "has",
+          "name"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "park",
+              "nature_reserve",
+              "national_park",
+              "wilderness",
+              "protected_area",
+              "recreation_ground"
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "get",
+            "name"
+          ],
+          ""
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          8.5,
+          10.0,
+          10,
+          11.0,
+          14,
+          14.5
+        ],
+        "text-letter-spacing": 0.08,
+        "text-transform": "uppercase",
+        "text-max-width": 12
+      },
+      "paint": {
+        "text-color": "#4ade80",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "place-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "places",
+      "minzoom": 7,
+      "layout": {
+        "text-field": [
+          "coalesce",
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "get",
+            "name"
+          ],
+          ""
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "kind_detail"
+              ],
+              "city"
+            ],
+            14,
+            10
+          ],
+          12,
+          [
+            "case",
+            [
+              "==",
+              [
+                "get",
+                "kind_detail"
+              ],
+              "city"
+            ],
+            20,
+            14
+          ]
+        ]
+      },
+      "paint": {
+        "text-color": "#f1f5f9",
+        "text-halo-color": "rgba(15, 23, 42, 0.95)",
+        "text-halo-width": 2.0
+      }
+    }
+  ],
+  "metadata": {
+    "version": 14,
+    "pointedhorizons:style_version": 14
+  }
+}

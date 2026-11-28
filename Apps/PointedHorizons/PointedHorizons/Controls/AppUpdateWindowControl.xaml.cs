@@ -85,7 +85,8 @@ public partial class AppUpdateWindowControl
                 or nameof(MainViewModel.ShowNewVersionComparison):
                 Dispatcher.BeginInvoke(() => UpdateVersionDisplay(vm));
                 break;
-            case nameof(MainViewModel.UpdateInstallerFileName):
+            case nameof(MainViewModel.UpdateInstallerFileName)
+                or nameof(MainViewModel.UpdateWindowTitle):
                 Dispatcher.BeginInvoke(ApplyWordBreakStyles);
                 break;
         }
@@ -228,6 +229,7 @@ public partial class AppUpdateWindowControl
                                                           el.style.wordBreak = 'break-word';
                                                           el.style.overflowWrap = 'anywhere';
                                                           el.style.whiteSpace = 'normal';
+                                                          el.style.maxWidth = '100%';
                                                       }
                                                   """, div);
                 }

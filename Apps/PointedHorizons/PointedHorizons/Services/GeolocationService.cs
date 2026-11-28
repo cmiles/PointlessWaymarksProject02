@@ -28,7 +28,6 @@ public static class GeolocationService
 
     public static bool BatterySaverMode { get; set; } = true;
 
-    private const string GpsIntervalStorageKey = "pointedhorizons_gps_interval";
     private static int _powerSaverIntervalSeconds = 60;
     private static bool _intervalLoaded;
 
@@ -50,14 +49,7 @@ public static class GeolocationService
         set
         {
             _powerSaverIntervalSeconds = NormalizeInterval(value);
-            try
-            {
-                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", GpsIntervalStorageKey,
-                    _powerSaverIntervalSeconds.ToString());
-            }
-            catch
-            {
-            }
+            AppSettingsService.SaveGpsIntervalSeconds(_powerSaverIntervalSeconds);
         }
     }
 
@@ -65,17 +57,7 @@ public static class GeolocationService
     {
         if (_intervalLoaded) return;
         _intervalLoaded = true;
-        try
-        {
-            object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", GpsIntervalStorageKey);
-            if (val is string s && int.TryParse(s, out var sec) && sec > 0)
-            {
-                _powerSaverIntervalSeconds = NormalizeInterval(sec);
-            }
-        }
-        catch
-        {
-        }
+        _powerSaverIntervalSeconds = AppSettingsService.LoadGpsIntervalSeconds();
     }
 
     /// <summary>

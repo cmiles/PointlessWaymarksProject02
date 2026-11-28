@@ -113,7 +113,14 @@ public partial class FullScreenMapControl
 
         ThemeManager.Current.ThemeChanged += (s, e) =>
         {
-            Dispatcher.BeginInvoke(() => { UpdateTheme(ThemeManager.Current.IsDark); });
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdateTheme(ThemeManager.Current.IsDark);
+                if (OfflineDataService.IsPmTilesSupported)
+                {
+                    UpdatePmTilesLayers();
+                }
+            });
         };
 
         TrackStorageService.TracksUpdated += (s, e) =>

@@ -52,7 +52,7 @@ public class BasemapService
         var outFile = Path.Combine(absOutputDir, $"{state.SnakeCaseName}_basemap.pmtiles");
         if (File.Exists(outFile) && !overwrite)
         {
-            AnsiConsole.MarkupLine($"[yellow]  -> {state.SnakeCaseName}_basemap.pmtiles already exists. Skipping (use overwrite to re-generate).[/]");
+            AnsiConsole.MarkupLine($"[yellow]  -> {Markup.Escape(state.SnakeCaseName)}_basemap.pmtiles already exists. Skipping (use overwrite to re-generate).[/]");
             return;
         }
 
@@ -89,11 +89,11 @@ public class BasemapService
         sw.Stop();
         if (res.ExitCode == 0 && File.Exists(outFile))
         {
-            AnsiConsole.MarkupLine($"[green]✓ Basemap generated successfully in {sw.Elapsed:mm\\:ss}:[/] [bold]{outFile}[/]");
+            AnsiConsole.MarkupLine($"[green]✓ Basemap generated successfully in {sw.Elapsed:mm\\:ss}:[/] [bold]{Markup.Escape(outFile)}[/]");
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]✗ Basemap generation failed for {state.Name} (Exit Code: {res.ExitCode})[/]");
+            AnsiConsole.MarkupLine($"[red]✗ Basemap generation failed for {Markup.Escape(state.Name)} (Exit Code: {res.ExitCode})[/]");
         }
     }
 
@@ -135,6 +135,6 @@ public class BasemapService
                 }
             });
 
-        AnsiConsole.MarkupLine($"[green]✓ Downloaded:[/] {destinationPath} ({(new FileInfo(destinationPath).Length / (1024 * 1024)):N0} MB)");
+        AnsiConsole.MarkupLine($"[green]✓ Downloaded:[/] {Markup.Escape(destinationPath)} ({(new FileInfo(destinationPath).Length / (1024 * 1024)):N0} MB)");
     }
 }

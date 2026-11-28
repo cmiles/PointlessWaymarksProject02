@@ -43,7 +43,7 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
-                                <TextBlock Text="Personal Website: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtBioWebsiteLabel" Text="Personal Website: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <HyperlinkButton Content="cmiles.info" NavigateUri="https://cmiles.info/" TargetName="_blank"
                                                  Click="Hyperlink_Click"
                                                  FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -51,7 +51,7 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
-                                <TextBlock Text="Photography: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtBioPhotoLabel" Text="Photography: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <HyperlinkButton Content="Pointless Waymarks" NavigateUri="https://pointlesswaymarks.com/" TargetName="_blank"
                                                  Click="Hyperlink_Click"
                                                  FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -59,7 +59,7 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
-                                <TextBlock Text="Source Code: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtBioSourceLabel" Text="Source Code: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <HyperlinkButton Content="PointlessWaymarksProject02" NavigateUri="https://github.com/cmiles/PointlessWaymarksProject02" TargetName="_blank"
                                                  Click="Hyperlink_Click"
                                                  FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -67,7 +67,7 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
-                                <TextBlock Text="LinkedIn: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtBioLinkedInLabel" Text="LinkedIn: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 <HyperlinkButton Content="Charles Miles" NavigateUri="https://www.linkedin.com/in/charlesamiles/" TargetName="_blank"
                                                  Click="Hyperlink_Click"
                                                  FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -75,8 +75,8 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <TextBlock Text="License: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="MIT License" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtBioLicenseLabel" Text="License: " FontSize="14" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtBioLicenseValue" Text="MIT License" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </controls:WrapPanel>
                     </StackPanel>

@@ -36,7 +36,7 @@ public static class GeoPdfUi
 
             if (!File.Exists(filePath))
             {
-                AnsiConsole.MarkupLine($"[red]File not found:[/] {filePath}");
+                AnsiConsole.MarkupLine($"[red]File not found:[/] {Markup.Escape(filePath)}");
                 Console.ReadKey(true);
                 return;
             }
@@ -51,7 +51,7 @@ public static class GeoPdfUi
 
             if (!Directory.Exists(folderPath))
             {
-                AnsiConsole.MarkupLine($"[red]Directory not found:[/] {folderPath}");
+                AnsiConsole.MarkupLine($"[red]Directory not found:[/] {Markup.Escape(folderPath)}");
                 Console.ReadKey(true);
                 return;
             }
@@ -80,10 +80,32 @@ public static class GeoPdfUi
             }
         }
 
-        AnsiConsole.WriteLine();
-        await GeoPdfService.ConvertAsync(files, outputName, settings, isMosaic, ct);
+        int maxZoom = 16;
+        if (isMosaic)
+        {
+            var zoomChoice = AnsiConsole.Prompt(
+                new SelectionPrompt<string>()
+                    .Title("Select Maximum Detail Zoom Level:")
+                    .AddChoices(
+                        "Zoom 16 (Recommended - Native 1:24k detail, ~2.4m/px)",
+                        "Zoom 15 (Faster / Compact - Great for large regional coverage, ~4.8m/px)",
+                        "Zoom 17 (Ultra high resolution - 4x file size, ~1.2m/px)"));
+
+            maxZoom = zoomChoice.StartsWith("Zoom 15") ? 15 : (zoomChoice.StartsWith("Zoom 17") ? 17 : 16);
+        }
 
         AnsiConsole.WriteLine();
+        var success = await GeoPdfService.ConvertAsync(files, outputName, settings, isMosaic, maxZoom, ct);
+
+        AnsiConsole.WriteLine();
+        if (success)
+        {
+            AnsiConsole.MarkupLine($"[green]✓ Process completed successfully.[/]");
+        }
+        else
+        {
+            AnsiConsole.MarkupLine($"[red]✗ Process encountered errors. Check logs above.[/]");
+        }
         AnsiConsole.MarkupLine("[grey]Press any key to return to main menu...[/]");
         Console.ReadKey(true);
     }

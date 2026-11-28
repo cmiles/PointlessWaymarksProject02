@@ -45,6 +45,7 @@ public partial class PhotoListContext : IDropTarget
         ?? [];
 
     public StarRatingContext FilterMinimumRatingEntry { get; set; } = StarRatingContext.CreateInstance();
+    public StarRatingContext BulkRatingEntry { get; set; } = StarRatingContext.CreateInstance();
     public bool FilterNoRatingOnly { get; set; }
     public ICollectionView? FilteredItems { get; set; }
     public required ObservableRangeCollection<PhotoListGroupListItem> Items { get; set; }
@@ -289,6 +290,35 @@ public partial class PhotoListContext : IDropTarget
         ;
 
         await AddTags(frozenSelected, tagString);
+    }
+
+    [BlockingCommand]
+    [StopAndWarnIfNoSelectedListItems]
+    public async Task SetRatingForSelectedGroups()
+    {
+        await ThreadSwitcher.ResumeBackgroundAsync();
+
+        var frozenSelected = SelectedItems.ToList();
+        if (frozenSelected.Count == 0) return;
+
+        foreach (var group in frozenSelected) group.RatingEntry.UserValue = BulkRatingEntry.UserValue;
+
+        await StatusContext.ToastSuccess(
+            $"Set rating to {BulkRatingEntry.UserValue} stars for {frozenSelected.Count} selected group(s).");
+    }
+
+    [BlockingCommand]
+    [StopAndWarnIfNoSelectedListItems]
+    public async Task ClearRatingForSelectedGroups()
+    {
+        await ThreadSwitcher.ResumeBackgroundAsync();
+
+        var frozenSelected = SelectedItems.ToList();
+        if (frozenSelected.Count == 0) return;
+
+        foreach (var group in frozenSelected) group.RatingEntry.UserValue = 0;
+
+        await StatusContext.ToastSuccess($"Cleared ratings for {frozenSelected.Count} selected group(s).");
     }
 
     /// <summary>

@@ -115,11 +115,11 @@ public class FsTopoService
 
         if (File.Exists(destFile) && new FileInfo(destFile).Length > 1000)
         {
-            AnsiConsole.MarkupLine($"[grey]  Already downloaded:[/] {fileName}");
+            AnsiConsole.MarkupLine($"[grey]  Already downloaded:[/] {Markup.Escape(fileName)}");
             return destFile;
         }
 
-        AnsiConsole.MarkupLine($"[cyan]Downloading {fileName}...[/]");
+        AnsiConsole.MarkupLine($"[cyan]Downloading {Markup.Escape(fileName)}...[/]");
         using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
@@ -127,7 +127,7 @@ public class FsTopoService
         await using var file = File.Create(destFile);
         await stream.CopyToAsync(file, ct);
 
-        AnsiConsole.MarkupLine($"[green]✓ Downloaded:[/] {destFile}");
+        AnsiConsole.MarkupLine($"[green]✓ Downloaded:[/] {Markup.Escape(destFile)}");
         return destFile;
     }
 }

@@ -11,6 +11,7 @@ public partial class AboutControl
     {
         InitializeComponent();
         Loaded += (_, _) => UpdateTheme();
+        ThemeManager.Current.ThemeChanged += (_, _) => Dispatcher.BeginInvoke(() => UpdateTheme());
     }
 
     private void Hyperlink_Click(object sender, RoutedEventArgs _)
@@ -56,7 +57,8 @@ public partial class AboutControl
             CardLayerOpenTopo,
             CardLayerEsri,
             CardLayerUsgs,
-            CardLayerPadUs
+            CardLayerPadUs,
+            CardAppLicense
         ];
         foreach (var c in cards)
         {
@@ -77,7 +79,9 @@ public partial class AboutControl
             TxtLayerOpenTopoTitle,
             TxtLayerEsriTitle,
             TxtLayerUsgsTitle,
-            TxtLayerPadUsTitle
+            TxtLayerPadUsTitle,
+            TxtAppLicenseTitle,
+            TxtBioLicenseValue
         ];
         foreach (var h in headings)
         {
@@ -89,6 +93,11 @@ public partial class AboutControl
         [
             TxtBioText1,
             TxtBioText2,
+            TxtBioWebsiteLabel,
+            TxtBioPhotoLabel,
+            TxtBioSourceLabel,
+            TxtBioLinkedInLabel,
+            TxtBioLicenseLabel,
             TxtPkg1Desc,
             TxtPkg2Desc,
             TxtPkgPmTilesDesc,
@@ -97,7 +106,8 @@ public partial class AboutControl
             TxtLayerOpenTopoDesc,
             TxtLayerEsriDesc,
             TxtLayerUsgsDesc,
-            TxtLayerPadUsDesc
+            TxtLayerPadUsDesc,
+            TxtAppLicenseDesc
         ];
         foreach (var b in bodies)
         {

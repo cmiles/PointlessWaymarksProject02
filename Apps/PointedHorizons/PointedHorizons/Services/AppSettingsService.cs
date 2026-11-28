@@ -30,6 +30,7 @@ public static class AppSettingsService
     private const string DropboxSyncTracksWaypointsStorageKey = "pointedhorizons_dropbox_sync_tracks_waypoints";
     private const string DropboxSyncPingsStorageKey = "pointedhorizons_dropbox_sync_pings";
     private const string RecordHourlyPingsStorageKey = "pointedhorizons_record_hourly_pings";
+    private const string GpsIntervalStorageKey = "pointedhorizons_gps_interval";
     private const string DropboxPendingQueueStorageKey = "pointedhorizons_dropbox_pending";
     private const string DropboxOAuthPortStorageKey = "pointedhorizons_dropbox_oauth_port";
 
@@ -41,6 +42,7 @@ public static class AppSettingsService
     private const string DropboxSyncTracksWaypointsFilename = "dropbox_sync_tracks_waypoints.txt";
     private const string DropboxSyncPingsFilename = "dropbox_sync_pings.txt";
     private const string RecordHourlyPingsFilename = "record_hourly_pings.txt";
+    private const string GpsIntervalFilename = "gps_recording_interval.txt";
     private const string DropboxPendingQueueFilename = "dropbox_pending.json";
     private const string DropboxOAuthPortFilename = "dropbox_oauth_port.txt";
 
@@ -1021,6 +1023,92 @@ public static class AppSettingsService
         catch (Exception ex)
         {
             Debug.WriteLine($"[AppSettingsService] SaveMapElevationLayerToDisk error: {ex.Message}");
+        }
+    }
+
+    #endregion
+
+    #region GPS Recording Interval
+
+    /// <summary>
+    /// Loads the saved GPS recording interval in seconds (15, 60, 300, or 900).
+    /// Defaults to 60 seconds (1 minute).
+    /// </summary>
+    public static int LoadGpsIntervalSeconds()
+    {
+        lock (_syncLock)
+        {
+            // 1. Try disk file first if supported (Windows & Android)
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, GpsIntervalFilename);
+                    if (File.Exists(file))
+                    {
+                        var text = File.ReadAllText(file).Trim();
+                        if (int.TryParse(text, out var sec) && sec > 0)
+                        {
+                            return GeolocationService.NormalizeInterval(sec);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[AppSettingsService] LoadGpsIntervalSeconds disk error: {ex.Message}");
+            }
+
+            // 2. Fallback to localStorage (Browser or migration from previous sessions)
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", GpsIntervalStorageKey);
+                if (val is string s && int.TryParse(s, out var sec) && sec > 0)
+                {
+                    var norm = GeolocationService.NormalizeInterval(sec);
+                    SaveGpsIntervalSecondsToDisk(norm);
+                    return norm;
+                }
+            }
+            catch { }
+
+            return 60; // Default 1 minute
+        }
+    }
+
+    /// <summary>
+    /// Saves the GPS recording interval in seconds (15, 60, 300, or 900) to disk and localStorage.
+    /// </summary>
+    public static void SaveGpsIntervalSeconds(int seconds)
+    {
+        lock (_syncLock)
+        {
+            var norm = GeolocationService.NormalizeInterval(seconds);
+
+            SaveGpsIntervalSecondsToDisk(norm);
+
+            try
+            {
+                Interop.ExecuteJavaScriptVoid("localStorage.setItem($0, $1)", GpsIntervalStorageKey, norm.ToString());
+            }
+            catch { }
+        }
+    }
+
+    private static void SaveGpsIntervalSecondsToDisk(int seconds)
+    {
+        try
+        {
+            var dir = OfflineDataService.GetSettingsDirectory();
+            if (string.IsNullOrEmpty(dir)) return;
+
+            var file = Path.Combine(dir, GpsIntervalFilename);
+            File.WriteAllText(file, seconds.ToString());
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[AppSettingsService] SaveGpsIntervalSecondsToDisk error: {ex.Message}");
         }
     }
 

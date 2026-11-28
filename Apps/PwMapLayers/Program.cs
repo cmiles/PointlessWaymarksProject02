@@ -3,13 +3,16 @@ using PwMapLayers.Services;
 using PwMapLayers.UI;
 using Spectre.Console;
 
+// Ensure UTF-8 output encoding for proper terminal character rendering and border alignment
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
 // Ensure PwMapLayers runs in its own dedicated terminal window
 if (!TerminalLauncher.EnsureRunningInDedicatedWindow(args))
 {
     return; // Parent process exits as dedicated window has launched
 }
 
-Console.Title = "PwMapLayers - PointlessWaymarks Map Processing Suite";
+Console.Title = "PW Map Layers - PointlessWaymarks Map Processing Suite";
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (s, e) =>

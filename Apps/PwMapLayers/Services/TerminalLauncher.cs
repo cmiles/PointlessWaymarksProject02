@@ -51,7 +51,7 @@ public static class TerminalLauncher
                 var psi = new ProcessStartInfo
                 {
                     FileName = "wt.exe",
-                    Arguments = $"-w new --title \"PwMapLayers\" \"{processPath}\" {forwardedString}",
+                    Arguments = $"-w new --title \"PW Map Layers\" \"{processPath}\" {forwardedString}",
                     UseShellExecute = true
                 };
                 var p = Process.Start(psi);
@@ -71,7 +71,7 @@ public static class TerminalLauncher
                 var psi = new ProcessStartInfo
                 {
                     FileName = "cmd.exe",
-                    Arguments = $"/c start \"PwMapLayers\" \"{processPath}\" {forwardedString}",
+                    Arguments = $"/c start \"PW Map Layers\" \"{processPath}\" {forwardedString}",
                     UseShellExecute = true,
                     CreateNoWindow = true
                 };
