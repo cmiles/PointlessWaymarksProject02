@@ -20,18 +20,20 @@
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
                 <Grid>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="🚀" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="HeaderTitleText" Text="{Binding UpdateWindowTitle, FallbackValue='Water Daze Updates'}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <TextBlock Grid.Column="0" Text="🚀" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HeaderTitleText" Grid.Column="1" Text="{Binding UpdateWindowTitle, FallbackValue='Water Daze Updates'}" 
+                               FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextHeadingBrush}" 
+                               VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
 
-                    <Button x:Name="BtnCloseHeader" Grid.Column="1" Content="✕" Command="{Binding CloseUpdateWindowCommand}" Click="Dismiss_Click"
+                    <Button x:Name="BtnCloseHeader" Grid.Column="2" Content="✕" Command="{Binding CloseUpdateWindowCommand}" Click="Dismiss_Click"
                             IsEnabled="{Binding IsNotDownloadingUpdate}"
-                            Width="26" Height="26" Padding="0" FontSize="11" FontWeight="Bold" Cursor="Hand"/>
+                            Width="26" Height="26" Padding="0" FontSize="11" FontWeight="Bold" Cursor="Hand"
+                            VerticalAlignment="Center"/>
                 </Grid>
             </Border>
 
