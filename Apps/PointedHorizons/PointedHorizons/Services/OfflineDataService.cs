@@ -638,7 +638,7 @@ public static class OfflineDataService
 
     /// <summary>
     /// Returns all candidate directories where PMTiles files may be located.
-    /// On Android, checks Documents/PointedHorizons, Download/PointedHorizons, and subfolders.
+    /// On Android, checks Documents/PointedHorizons and external storage PointedHorizons/Documents folders (never Downloads).
     /// On Windows, strictly restricted to the configured/default PMTiles directory.
     /// </summary>
     public static List<string> GetPmTilesCandidateDirectories()
@@ -661,16 +661,12 @@ public static class OfflineDataService
                 string[] androidRoots =
                 [
                     "/storage/emulated/0/Documents/PointedHorizons",
-                    "/storage/emulated/0/Download/PointedHorizons",
                     "/storage/emulated/0/PointedHorizons",
                     "/storage/emulated/0/Documents",
-                    "/storage/emulated/0/Download",
                     "/storage/emulated/0",
                     "/sdcard/Documents/PointedHorizons",
-                    "/sdcard/Download/PointedHorizons",
                     "/sdcard/PointedHorizons",
                     "/sdcard/Documents",
-                    "/sdcard/Download",
                     "/sdcard"
                 ];
 
@@ -694,8 +690,6 @@ public static class OfflineDataService
                                 var sdPath = sub.FullName;
                                 dirs.Add(Path.Combine(sdPath, "PointedHorizons", "pmtiles"));
                                 dirs.Add(Path.Combine(sdPath, "PointedHorizons"));
-                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons", "pmtiles"));
-                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons"));
                                 dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons", "pmtiles"));
                                 dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons"));
                                 dirs.Add(Path.Combine(sdPath, "pmtiles"));
@@ -723,7 +717,7 @@ public static class OfflineDataService
 
     /// <summary>
     /// Returns all candidate directories where DEM (.hgt, .zip) and companion peak/point files may be located.
-    /// On Windows, strictly restricted to the configured/default DEM directory.
+    /// On Windows, strictly restricted to the configured/default DEM directory. On Android, excludes Downloads.
     /// </summary>
     public static List<string> GetDemCandidateDirectories()
     {
@@ -754,16 +748,12 @@ public static class OfflineDataService
                 string[] androidRoots =
                 [
                     "/storage/emulated/0/Documents/PointedHorizons",
-                    "/storage/emulated/0/Download/PointedHorizons",
                     "/storage/emulated/0/PointedHorizons",
                     "/storage/emulated/0/Documents",
-                    "/storage/emulated/0/Download",
                     "/storage/emulated/0",
                     "/sdcard/Documents/PointedHorizons",
-                    "/sdcard/Download/PointedHorizons",
                     "/sdcard/PointedHorizons",
                     "/sdcard/Documents",
-                    "/sdcard/Download",
                     "/sdcard"
                 ];
 
@@ -791,8 +781,6 @@ public static class OfflineDataService
                                 dirs.Add(Path.Combine(sdPath, "PointedHorizons", "points"));
                                 dirs.Add(Path.Combine(sdPath, "PointedHorizons", "peaks"));
                                 dirs.Add(Path.Combine(sdPath, "PointedHorizons"));
-                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons", "dem"));
-                                dirs.Add(Path.Combine(sdPath, "Download", "PointedHorizons"));
                                 dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons", "dem"));
                                 dirs.Add(Path.Combine(sdPath, "Documents", "PointedHorizons"));
                                 dirs.Add(Path.Combine(sdPath, "dem"));

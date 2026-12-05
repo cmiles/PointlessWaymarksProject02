@@ -34,6 +34,47 @@
     let onTrackClickedCb = null;
     let onEditWaypointCb = null;
     let onZoomChangedCb = null;
+    let onViewChangedCb = null;
+    let hasRestoredSavedView = false;
+    let saveViewTimer = null;
+    let lastSavedViewLat = null;
+    let lastSavedViewLon = null;
+    let lastSavedViewZoom = null;
+
+    function scheduleSaveMapView() {
+        if (!map || !isLoaded) return;
+        if (saveViewTimer) clearTimeout(saveViewTimer);
+        saveViewTimer = setTimeout(function () {
+            saveViewTimer = null;
+            if (!map) return;
+            try {
+                const center = map.getCenter();
+                const zoom = map.getZoom();
+                if (!center || isNaN(center.lat) || isNaN(center.lng) || isNaN(zoom)) return;
+                if (center.lat < -85 || center.lat > 85 || center.lng < -180 || center.lng > 180) return;
+                if (lastSavedViewLat !== null &&
+                    Math.abs(center.lat - lastSavedViewLat) < 0.0001 &&
+                    Math.abs(center.lng - lastSavedViewLon) < 0.0001 &&
+                    Math.abs(zoom - lastSavedViewZoom) < 0.05) {
+                    return;
+                }
+                lastSavedViewLat = center.lat;
+                lastSavedViewLon = center.lng;
+                lastSavedViewZoom = zoom;
+                const viewObj = {
+                    lat: Math.round(center.lat * 100000) / 100000,
+                    lon: Math.round(center.lng * 100000) / 100000,
+                    zoom: Math.round(zoom * 100) / 100
+                };
+                try {
+                    localStorage.setItem('pointedhorizons_last_map_view', JSON.stringify(viewObj));
+                } catch (e) { }
+                if (onViewChangedCb) {
+                    onViewChangedCb(viewObj.lat, viewObj.lon, viewObj.zoom);
+                }
+            } catch (e) { }
+        }, 800);
+    }
 
     let currentSelectedBaseLayer = 'topo';
     try {
@@ -75,6 +116,85 @@
         }
     }
     registerPmtiles();
+
+    // Composite PMTiles DEM protocol registration
+    const activeDemInstances = [];
+    const demInstancesCache = new Map();
+
+    function registerPmtilesDem() {
+        if (typeof window !== 'undefined' && window.pmtiles && window.maplibregl) {
+            try {
+                if (!window.fullScreenMap._pmtilesDemRegistered) {
+                    const demHandler = function (requestParameters, arg2) {
+                        const executeQuery = async (params, abortController) => {
+                            if (params.type === "json") {
+                                return {
+                                    data: {
+                                        tiles: ["pmtiles-dem://composite/{z}/{x}/{y}"],
+                                        minzoom: 0,
+                                        maxzoom: 15
+                                    }
+                                };
+                            }
+                            const re = /pmtiles-dem:\/\/composite\/(\d+)\/(\d+)\/(\d+)/;
+                            const match = params.url.match(re);
+                            if (!match) {
+                                return { data: null };
+                            }
+                            const z = +match[1];
+                            const x = +match[2];
+                            const y = +match[3];
+
+                            for (let i = 0; i < activeDemInstances.length; i++) {
+                                const instance = activeDemInstances[i];
+                                try {
+                                    const resp = await instance.getZxy(z, x, y, abortController.signal);
+                                    if (resp && resp.data) {
+                                        return {
+                                            data: new Uint8Array(resp.data),
+                                            cacheControl: resp.cacheControl,
+                                            expires: resp.expires
+                                        };
+                                    }
+                                } catch (e) {
+                                    if (abortController.signal && abortController.signal.aborted) {
+                                        return { data: null };
+                                    }
+                                }
+                            }
+                            return { data: null };
+                        };
+
+                        if (arg2 instanceof AbortController) {
+                            return executeQuery(requestParameters, arg2);
+                        }
+                        const abortController = new AbortController();
+                        executeQuery(requestParameters, abortController).then(
+                            (res) => {
+                                if (typeof arg2 === 'function') {
+                                    arg2(undefined, res ? res.data : null, (res && res.cacheControl) || '', (res && res.expires) || '');
+                                }
+                            },
+                            (err) => {
+                                if (typeof arg2 === 'function') {
+                                    arg2(err);
+                                }
+                            }
+                        ).catch((e) => {
+                            if (typeof arg2 === 'function') arg2(e);
+                        });
+                        return { cancel: () => abortController.abort() };
+                    };
+
+                    window.maplibregl.addProtocol("pmtiles-dem", demHandler);
+                    window.fullScreenMap._pmtilesDemRegistered = true;
+                }
+            } catch (e) {
+                console.warn("[FullScreenMap] PMTiles DEM registration:", e);
+            }
+        }
+    }
+    registerPmtilesDem();
 
     // Built-in POI custom symbols for default topo style (campsite tent, universal restroom, drinking water tap)
     const RESTROOM_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#475569" stroke="#ffffff" stroke-width="2"/><circle cx="11.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M8.5 12 C8.5 11.5 9 11 9.5 11 H13.5 C14 11 14.5 11.5 14.5 12 V17.5 H13.5 V24 H10 V17.5 H8.5 Z" fill="#ffffff"/><line x1="16" y1="8" x2="16" y2="24" stroke="#94a3b8" stroke-width="1"/><circle cx="20.5" cy="8.5" r="2.2" fill="#ffffff"/><path d="M18.5 11 H22.5 C23 11 23.5 11.5 23.5 12 L24.5 18 H22.5 V24 H18.5 V18 H16.5 L17.5 12 C17.5 11.5 18 11 18.5 11 Z" fill="#ffffff"/></svg>';
@@ -446,26 +566,22 @@
         if (!pendingPmTilesConfig && window._lastPmTilesConfig) {
             pendingPmTilesConfig = window._lastPmTilesConfig;
         }
-        if (options.elevationFileName && options.elevationUrl) {
-            pendingElevationConfig = { fileName: options.elevationFileName, url: options.elevationUrl };
-            currentElevationFileName = options.elevationFileName;
-            currentElevationUrl = options.elevationUrl;
+        if (options.elevationLayers && Array.isArray(options.elevationLayers)) {
+            pendingElevationConfig = options.elevationLayers;
+        } else if (options.elevationFileName && options.elevationUrl) {
+            pendingElevationConfig = [{ fileName: options.elevationFileName, url: options.elevationUrl }];
         } else if (!pendingElevationConfig && window._lastElevationConfig) {
             pendingElevationConfig = window._lastElevationConfig;
-        } else if (!pendingElevationConfig) {
-            try {
-                const savedElev = localStorage.getItem('pointedhorizons_map_elevation_layer');
-                if (savedElev && !savedElev.startsWith('(') && savedElev.toLowerCase() !== 'none' && savedElev.trim().length > 0) {
-                    const u = `http://127.0.0.1:18234/pmtiles/${encodeURIComponent(savedElev.trim())}`;
-                    pendingElevationConfig = { fileName: savedElev.trim(), url: u };
-                    currentElevationFileName = savedElev.trim();
-                    currentElevationUrl = u;
-                }
-            } catch (e) { }
         }
         currentPointerLat = options.lat != null ? options.lat : 32.2226;
         currentPointerLon = options.lon != null ? options.lon : -110.9747;
         const initialZoom = options.zoom != null ? options.zoom : 13;
+        hasRestoredSavedView = options.hasSavedView === true;
+        if (hasRestoredSavedView) {
+            lastSavedViewLat = currentPointerLat;
+            lastSavedViewLon = currentPointerLon;
+            lastSavedViewZoom = initialZoom;
+        }
         onPointerMovedCb = onPointerMoved;
         if (onTrackClicked) onTrackClickedCb = onTrackClicked;
         if (onEditWaypoint) onEditWaypointCb = onEditWaypoint;
@@ -1032,9 +1148,10 @@
             }
         });
 
-        // Dynamic viewport filtering for imported GPX/FIT tracks
+        // Dynamic viewport filtering for imported GPX/FIT tracks & debounced viewport persistence
         map.on('moveend', function () {
             refreshImportedTracksInView();
+            scheduleSaveMapView();
         });
 
         map.on('zoom', function () {
@@ -1057,9 +1174,9 @@
             registerPingDiamondIcon(map);
             registerCustomMapIcons(map);
             const elevConfig = pendingElevationConfig || window._lastElevationConfig;
-            if (elevConfig && elevConfig.fileName && elevConfig.url) {
+            if (elevConfig) {
                 try {
-                    await window.fullScreenMap.setElevationLayer(elevConfig.fileName, elevConfig.url);
+                    await window.fullScreenMap.setElevationLayers(elevConfig);
                 } catch (e) {
                     console.warn("[FullScreenMap] Error applying pending elevation layer on load:", e);
                 }
@@ -1372,6 +1489,7 @@
     let activePmTileLayerIds = [];
     let activePmTileSourceIds = [];
     let isPadUsVisible = false;
+    let pmTilesApplySeq = 0;
 
     function clearPmTilesLayers() {
         if (!map) return;
@@ -1482,6 +1600,8 @@
     }
 
     window.fullScreenMap.setPmTilesLayers = async function (config) {
+        const mySeq = ++pmTilesApplySeq;
+
         if (window.fullScreenMap && window.fullScreenMap.isPmTilesSupported === false) {
             clearPmTilesLayers();
             return;
@@ -1513,10 +1633,21 @@
             console.info("[FullScreenMap] setPmTilesLayers saved as pending (map not loaded yet)");
             return;
         }
-        clearPmTilesLayers();
 
-        const enabledLayers = configuredPmTiles.filter(l => l.isEnabled !== false);
-        if (enabledLayers.length === 0) return;
+        // Preserve explicit UI Order (0 = top of list = foreground/topmost, higher order = bottom/background)
+        const enabledLayers = configuredPmTiles
+            .filter(l => l.isEnabled !== false)
+            .map((l, idx) => ({ l, sortOrder: l.order != null ? l.order : idx }))
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map(entry => entry.l);
+
+        if (enabledLayers.length === 0) {
+            clearPmTilesLayers();
+            return;
+        }
+
+        const layerOrderMap = new Map();
+        enabledLayers.forEach((l, idx) => layerOrderMap.set(l.fileName, idx));
 
         // Try to parse style JSON if a style file was selected or styleJson provided
         let styleObj = null;
@@ -1531,8 +1662,10 @@
             if (!styleObj && styleUrl) {
                 try {
                     const resp = await fetch(styleUrl);
+                    if (mySeq !== pmTilesApplySeq) return;
                     if (resp.ok) {
                         const text = await resp.text();
+                        if (mySeq !== pmTilesApplySeq) return;
                         if (text && text.trim().length > 0) {
                             styleObj = JSON.parse(text);
                         }
@@ -1543,46 +1676,51 @@
             }
         }
 
-        // Anchor layer beneath which PMTiles are rendered (so weather overlays, PAD-US public lands, and UI overlays stay on top)
-        const anchorLayer = getPmTilesAnchorLayer();
+        if (mySeq !== pmTilesApplySeq || !map || !isLoaded) return;
 
-        // Track PMTile files consumed by style sources
+        // Pre-inspect PMTiles headers so vector style sources never hijack raster archives (e.g. FSTopo/historic maps)
+        const layerMetaByFile = new Map();
+        if (window.pmtiles) {
+            await Promise.all(enabledLayers.map(async (l) => {
+                try {
+                    const p = new window.pmtiles.PMTiles(l.url);
+                    const header = await p.getHeader();
+                    let meta = null;
+                    if (header && header.tileType === 1) {
+                        try { meta = await p.getMetadata(); } catch (e) { }
+                    }
+                    layerMetaByFile.set(l.fileName, {
+                        isVector: !!(header && header.tileType === 1),
+                        header,
+                        meta
+                    });
+                } catch (e) {
+                    layerMetaByFile.set(l.fileName, { isVector: false, header: null, meta: null });
+                }
+            }));
+        }
+
+        if (mySeq !== pmTilesApplySeq || !map || !isLoaded) return;
+
+        const isVectorFile = (l) => !layerMetaByFile.has(l.fileName) || layerMetaByFile.get(l.fileName).isVector;
+        const isRasterFile = (l) => !layerMetaByFile.has(l.fileName) || !layerMetaByFile.get(l.fileName).isVector;
+        const matchesSourceType = (sType, l) => (sType === 'vector') ? isVectorFile(l) : isRasterFile(l);
+
+        // Track PMTile files consumed by style sources and collect sources/layers before mutating the map
         const consumedFileNames = new Set();
+        const preparedSources = [];
+        const preparedLayers = [];
+        let preparedTerrainSourceId = null;
+        let styleTerrainDef = null;
 
         if (styleObj && styleObj.layers && styleObj.layers.length > 0) {
             console.info("[FullScreenMap] Applying custom PMTiles style file:", styleFileName || "topo_style.json");
-
-            // Register glyphs & sprite if specified in the style
-            if (styleObj.glyphs && map.style) {
-                try {
-                    map.style.glyphs = styleObj.glyphs;
-                    if (map.style.stylesheet) map.style.stylesheet.glyphs = styleObj.glyphs;
-                    if (map.style.glyphManager && typeof map.style.glyphManager.setURL === 'function') {
-                        map.style.glyphManager.setURL(styleObj.glyphs);
-                    }
-                } catch (e) { }
-            }
-            if (styleObj.sprite && map.style) {
-                try {
-                    map.style.sprite = styleObj.sprite;
-                    if (map.style.stylesheet) map.style.stylesheet.sprite = styleObj.sprite;
-                } catch (e) { }
-            }
-            registerCustomMapIcons(map);
-
-            // If style defines a zoom level (e.g. zoom: 13 for trail visibility),
-            // respect it if current map zoom is below style zoom and map is not live-tracking
-            if (typeof styleObj.zoom === 'number') {
-                if (map && map.getZoom() < styleObj.zoom && !isLiveTracking) {
-                    map.setZoom(styleObj.zoom);
-                }
-            }
 
             // Track matched PMTiles files and discovered vector layers for each source ID
             const sourceMatchedLayer = {};
             const sourceVectorLayers = {};
 
-            // Process and add sources defined in styleObj
+            // Process sources defined in styleObj
             const sources = styleObj.sources || {};
             for (const [sId, srcDef] of Object.entries(sources)) {
                 try {
@@ -1590,8 +1728,9 @@
                     let resolvedUrl = null;
                     let matchedLayer = null;
 
-                    // 1. Direct match with an enabled PMTiles layer
+                    // 1. Direct match with an enabled PMTiles layer (respecting vector vs raster tileType)
                     for (const l of enabledLayers) {
+                        if (!matchesSourceType(sCopy.type, l)) continue;
                         const lName = l.fileName.toLowerCase();
                         const lStem = lName.replace(/\.pmtiles$/i, '');
                         if (sCopy.url && typeof sCopy.url === 'string') {
@@ -1615,23 +1754,26 @@
                         const sIdLower = sId.toLowerCase();
                         const sUrlLower = (sCopy.url || '').toLowerCase();
                         const isDemRole = sCopy.type === 'raster-dem' || sIdLower.includes('terrain') || sIdLower.includes('dem') || sIdLower.includes('rgb') || sUrlLower.includes('terrain') || sUrlLower.includes('dem') || sUrlLower.includes('rgb');
-                        const isHillshadeRole = sCopy.type === 'raster' || sIdLower.includes('hillshade') || sIdLower.includes('shade') || sUrlLower.includes('hillshade') || sUrlLower.includes('shade');
+                        const isHillshadeRole = sIdLower.includes('hillshade') || sIdLower.includes('shade') || sUrlLower.includes('hillshade') || sUrlLower.includes('shade');
+                        const isRasterRole = sCopy.type === 'raster' && !isHillshadeRole;
                         const isContourRole = (sCopy.type === 'vector' && (sIdLower.includes('contour') || sIdLower.includes('elevation') || sUrlLower.includes('contour') || sUrlLower.includes('elevation')));
                         const isBaseRole = (sCopy.type === 'vector' && !isContourRole);
 
                         if (isDemRole) {
-                            matchedLayer = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb'))) ||
-                                enabledLayers.find(l => l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb'));
+                            matchedLayer = enabledLayers.find(l => isRasterFile(l) && !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb'))) ||
+                                enabledLayers.find(l => isRasterFile(l) && (l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb')));
                         } else if (isHillshadeRole) {
-                            matchedLayer = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('shade'))) ||
-                                enabledLayers.find(l => l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('shade'));
+                            matchedLayer = enabledLayers.find(l => isRasterFile(l) && !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('shade'))) ||
+                                enabledLayers.find(l => isRasterFile(l) && (l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('shade')));
+                        } else if (isRasterRole) {
+                            matchedLayer = enabledLayers.find(l => isRasterFile(l) && !consumedFileNames.has(l.fileName) && l.fileName.toLowerCase().includes('raster'));
                         } else if (isContourRole) {
-                            matchedLayer = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && l.fileName.toLowerCase().includes('contour')) ||
-                                enabledLayers.find(l => l.fileName.toLowerCase().includes('contour'));
+                            matchedLayer = enabledLayers.find(l => isVectorFile(l) && !consumedFileNames.has(l.fileName) && l.fileName.toLowerCase().includes('contour')) ||
+                                enabledLayers.find(l => isVectorFile(l) && l.fileName.toLowerCase().includes('contour'));
                         } else if (isBaseRole) {
-                            matchedLayer = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('base') || l.fileName.toLowerCase().includes('osm') || l.fileName.toLowerCase().includes('map')) && !l.fileName.toLowerCase().includes('contour') && !l.fileName.toLowerCase().includes('hillshade')) ||
-                                enabledLayers.find(l => !consumedFileNames.has(l.fileName) && !l.fileName.toLowerCase().includes('contour') && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster') && !l.fileName.toLowerCase().includes('terrain') && !l.fileName.toLowerCase().includes('dem')) ||
-                                enabledLayers.find(l => !l.fileName.toLowerCase().includes('contour') && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster'));
+                            matchedLayer = enabledLayers.find(l => isVectorFile(l) && !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('base') || l.fileName.toLowerCase().includes('osm') || l.fileName.toLowerCase().includes('map')) && !l.fileName.toLowerCase().includes('contour') && !l.fileName.toLowerCase().includes('hillshade')) ||
+                                enabledLayers.find(l => isVectorFile(l) && !consumedFileNames.has(l.fileName) && !l.fileName.toLowerCase().includes('contour') && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster') && !l.fileName.toLowerCase().includes('terrain') && !l.fileName.toLowerCase().includes('dem')) ||
+                                enabledLayers.find(l => isVectorFile(l) && !l.fileName.toLowerCase().includes('contour') && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster'));
                         }
 
                         if (matchedLayer) {
@@ -1640,29 +1782,30 @@
                         }
                     }
 
-                    // 3. Fallback by raw type if still unresolved
+                    // 3. Fallback by raw type if still unresolved (do not hijack unrelated vector/historic rasters)
                     if (!resolvedUrl) {
                         if (sCopy.type === 'vector') {
-                            const vec = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster')) ||
-                                enabledLayers.find(l => !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster')) ||
-                                enabledLayers[0];
+                            const vec = enabledLayers.find(l => isVectorFile(l) && !consumedFileNames.has(l.fileName) && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster')) ||
+                                enabledLayers.find(l => isVectorFile(l) && !l.fileName.toLowerCase().includes('hillshade') && !l.fileName.toLowerCase().includes('raster'));
                             if (vec) {
                                 resolvedUrl = `pmtiles://${vec.url}`;
                                 matchedLayer = vec;
                                 consumedFileNames.add(vec.fileName);
                             }
                         } else if (sCopy.type === 'raster') {
-                            const ras = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('raster'))) ||
-                                enabledLayers.find(l => l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('raster')) ||
-                                enabledLayers[0];
+                            const sIdLower = sId.toLowerCase();
+                            const isHillshadeSource = sIdLower.includes('hillshade') || sIdLower.includes('shade');
+                            const ras = isHillshadeSource
+                                ? enabledLayers.find(l => isRasterFile(l) && !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('shade')))
+                                : enabledLayers.find(l => isRasterFile(l) && !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('hillshade') || l.fileName.toLowerCase().includes('raster')));
                             if (ras) {
                                 resolvedUrl = `pmtiles://${ras.url}`;
                                 matchedLayer = ras;
                                 consumedFileNames.add(ras.fileName);
                             }
                         } else if (sCopy.type === 'raster-dem') {
-                            const dem = enabledLayers.find(l => !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb'))) ||
-                                enabledLayers.find(l => l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb'));
+                            const dem = enabledLayers.find(l => isRasterFile(l) && !consumedFileNames.has(l.fileName) && (l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb'))) ||
+                                enabledLayers.find(l => isRasterFile(l) && (l.fileName.toLowerCase().includes('terrain') || l.fileName.toLowerCase().includes('dem') || l.fileName.toLowerCase().includes('rgb')));
                             if (dem) {
                                 resolvedUrl = `pmtiles://${dem.url}`;
                                 matchedLayer = dem;
@@ -1676,10 +1819,9 @@
                     }
 
                     // For vector sources, inspect metadata to discover vector layers (e.g. 'contours' vs 'az_contours' vs 'ut_contours')
-                    if (sCopy.type === 'vector' && matchedLayer && window.pmtiles) {
+                    if (sCopy.type === 'vector' && matchedLayer && layerMetaByFile.has(matchedLayer.fileName)) {
                         try {
-                            const p = new window.pmtiles.PMTiles(matchedLayer.url);
-                            const meta = await p.getMetadata();
+                            const meta = layerMetaByFile.get(matchedLayer.fileName).meta;
                             let vl = meta && (meta.vector_layers || (meta.tilestats && meta.tilestats.layers));
                             if (typeof vl === 'string') {
                                 try { vl = JSON.parse(vl); } catch (e) { }
@@ -1710,30 +1852,19 @@
                     if (sCopy.type === 'raster-dem') {
                         if (!sCopy.tileSize) sCopy.tileSize = 256;
                         if (!sCopy.encoding) sCopy.encoding = 'mapbox';
-                        activeTerrainSourceId = sId;
+                        preparedTerrainSourceId = sId;
                     }
 
-                    if (!map.getSource(sId)) {
-                        map.addSource(sId, sCopy);
-                        activePmTileSourceIds.push(sId);
-                    }
+                    preparedSources.push({ id: sId, def: sCopy });
                 } catch (srcErr) {
-                    console.warn("[FullScreenMap] Error adding style source:", sId, srcErr);
+                    console.warn("[FullScreenMap] Error preparing style source:", sId, srcErr);
                 }
             }
 
-            // Apply sky from style root if specified
-            if (styleObj.sky && typeof map.setSky === 'function') {
-                try {
-                    map.setSky(styleObj.sky);
-                } catch (skyErr) {
-                    console.warn("[FullScreenMap] Error applying root sky property:", skyErr);
-                }
-            }
-
+            const preparedSourceIds = new Set(preparedSources.map(s => s.id));
             const validMapLibreLayerTypes = ['fill', 'line', 'symbol', 'circle', 'heatmap', 'fill-extrusion', 'raster', 'hillshade', 'background'];
 
-            // Add style layers
+            // Collect style layers with their UI stack order before adding to map
             for (const lDef of styleObj.layers) {
                 if (!lDef || !lDef.id) continue;
                 try {
@@ -1741,15 +1872,9 @@
                     lCopy.layout = lCopy.layout || {};
                     lCopy.layout.visibility = (currentSelectedBaseLayer === 'pmtiles') ? 'visible' : 'none';
 
-                    // If layer is type 'sky', apply it via map.setSky instead of attempting map.addLayer
+                    // Collect 'sky' layers to apply via map.setSky during commit
                     if (lCopy.type === 'sky') {
-                        if (typeof map.setSky === 'function') {
-                            try {
-                                map.setSky(lCopy.paint || {});
-                            } catch (skyErr) {
-                                console.warn("[FullScreenMap] Error applying sky layer paint via setSky:", skyErr);
-                            }
-                        }
+                        preparedLayers.push({ id: lCopy.id, isSky: true, def: lCopy, order: Number.MAX_SAFE_INTEGER, subIndex: preparedLayers.length });
                         continue;
                     }
 
@@ -1759,9 +1884,9 @@
                         continue;
                     }
 
-                    // All MapLibre layers except 'background' require an existing source
+                    // All MapLibre layers except 'background' require a prepared source
                     if (lCopy.type !== 'background') {
-                        if (!lCopy.source || !map.getSource(lCopy.source)) {
+                        if (!lCopy.source || !preparedSourceIds.has(lCopy.source)) {
                             continue;
                         }
                     }
@@ -1774,7 +1899,8 @@
                                 lCopy['source-layer'] = availableVectorLayers[0];
                             } else {
                                 const matchingVl = availableVectorLayers.find(v => v.toLowerCase() === lCopy['source-layer'].toLowerCase()) ||
-                                    availableVectorLayers.find(v => v.toLowerCase().includes('contour') && lCopy['source-layer'].toLowerCase().includes('contour'));
+                                    availableVectorLayers.find(v => v.toLowerCase().includes('contour') && lCopy['source-layer'].toLowerCase().includes('contour')) ||
+                                    availableVectorLayers.find(v => (lCopy['source-layer'] === 'roads' || lCopy['source-layer'].includes('road')) && (v.toLowerCase() === 'transportation_name' || v.toLowerCase() === 'transportation' || v.toLowerCase().includes('road')));
                                 if (matchingVl) {
                                     lCopy['source-layer'] = matchingVl;
                                 }
@@ -1792,55 +1918,35 @@
                         lCopy.filter[0] = '==';
                     }
 
-                    // Ensure glyphs are available before adding any symbol layer with text-field
-                    if (lCopy.layout && lCopy.layout['text-field']) {
-                        const glyphUrl = (styleObj && styleObj.glyphs) || "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf";
-                        if (!map.style.stylesheet) map.style.stylesheet = {};
-                        if (!map.style.stylesheet.glyphs) map.style.stylesheet.glyphs = glyphUrl;
-                        if (!map.style.glyphs) map.style.glyphs = glyphUrl;
-                        if (map.style.glyphManager && typeof map.style.glyphManager.setURL === 'function') {
-                            map.style.glyphManager.setURL(glyphUrl);
-                        }
+                    let layerOrder = enabledLayers.length;
+                    if (lCopy.type === 'background') {
+                        layerOrder = Number.MAX_SAFE_INTEGER;
+                    } else if (lCopy.source && sourceMatchedLayer[lCopy.source] && layerOrderMap.has(sourceMatchedLayer[lCopy.source].fileName)) {
+                        layerOrder = layerOrderMap.get(sourceMatchedLayer[lCopy.source].fileName);
                     }
 
-                    if (map.getLayer(lCopy.id)) {
-                        map.removeLayer(lCopy.id);
-                    }
-
-                    map.addLayer(lCopy, anchorLayer);
-                    activePmTileLayerIds.push(lCopy.id);
+                    const needsGlyphs = !!(lCopy.layout && lCopy.layout['text-field']);
+                    preparedLayers.push({
+                        id: lCopy.id,
+                        def: lCopy,
+                        order: layerOrder,
+                        subIndex: preparedLayers.length,
+                        glyphUrl: needsGlyphs ? ((styleObj && styleObj.glyphs) || "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf") : null
+                    });
                 } catch (lErr) {
-                    console.warn("[FullScreenMap] Error adding style layer:", lDef.id, lErr);
+                    console.warn("[FullScreenMap] Error preparing style layer:", lDef.id, lErr);
                 }
             }
 
-            // Apply 3D terrain from style if defined, or from detected raster-dem source
-            if (currentElevationSourceId && map.getSource(currentElevationSourceId)) {
-                try {
-                    map.setTerrain({ source: currentElevationSourceId, exaggeration: 1.25 });
-                } catch (tErr) { }
-            } else if (styleObj.terrain && styleObj.terrain.source && map.getSource(styleObj.terrain.source)) {
-                activeTerrainSourceId = styleObj.terrain.source;
-                try {
-                    map.setTerrain({
-                        source: styleObj.terrain.source,
-                        exaggeration: styleObj.terrain.exaggeration != null ? styleObj.terrain.exaggeration : 1.25
-                    });
-                    console.info("[FullScreenMap] 3D Terrain enabled from style:", styleObj.terrain.source);
-                } catch (tErr) {
-                    console.warn("[FullScreenMap] Error applying style terrain:", tErr);
-                }
-            } else if (activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
-                try {
-                    map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
-                    console.info("[FullScreenMap] 3D Terrain enabled from source:", activeTerrainSourceId);
-                } catch (tErr) {
-                    console.warn("[FullScreenMap] Error applying terrain source:", tErr);
-                }
+            if (styleObj.terrain && styleObj.terrain.source && preparedSourceIds.has(styleObj.terrain.source)) {
+                styleTerrainDef = {
+                    source: styleObj.terrain.source,
+                    exaggeration: styleObj.terrain.exaggeration != null ? styleObj.terrain.exaggeration : 1.25
+                };
             }
         }
 
-        // Render any remaining enabled PMTiles layers that weren't consumed by the style
+        // Collect any remaining enabled PMTiles layers that weren't consumed by the style
         // (or all of them if no style file was selected or style had no layers)
         const unconsumedLayers = enabledLayers.filter(l => !consumedFileNames.has(l.fileName));
 
@@ -1848,23 +1954,28 @@
             const l = unconsumedLayers[i];
             const sourceId = `fs-pmtiles-source-${i}`;
             const layerId = `fs-pmtiles-layer-${i}`;
+            const layerOrder = layerOrderMap.has(l.fileName) ? layerOrderMap.get(l.fileName) : (enabledLayers.length + i);
 
             try {
-                const p = new window.pmtiles.PMTiles(l.url);
-                const header = await p.getHeader();
+                const info = layerMetaByFile.get(l.fileName);
+                const header = info && info.header ? info.header : await new window.pmtiles.PMTiles(l.url).getHeader();
+                if (mySeq !== pmTilesApplySeq) return;
                 const isVector = (header.tileType === 1);
 
                 if (isVector) {
-                    if (!map.getSource(sourceId)) {
-                        map.addSource(sourceId, {
+                    preparedSources.push({
+                        id: sourceId,
+                        def: {
                             type: 'vector',
                             url: `pmtiles://${l.url}`
-                        });
-                        activePmTileSourceIds.push(sourceId);
-                    }
+                        }
+                    });
 
-                    let meta = null;
-                    try { meta = await p.getMetadata(); } catch (e) { }
+                    let meta = info ? info.meta : null;
+                    if (!meta) {
+                        try { meta = await new window.pmtiles.PMTiles(l.url).getMetadata(); } catch (e) { }
+                        if (mySeq !== pmTilesApplySeq) return;
+                    }
 
                     let vectorLayerNames = [];
                     if (meta) {
@@ -1909,59 +2020,88 @@
 
                     vectorLayerNames.forEach((layerName, idx) => {
                         const vlId = `${layerId}-${layerName}-${idx}`;
-                        if (!map.getLayer(vlId)) {
-                            try {
-                                map.addLayer({
-                                    id: vlId,
+                        preparedLayers.push({
+                            id: vlId,
+                            order: layerOrder,
+                            subIndex: preparedLayers.length,
+                            def: {
+                                id: vlId,
+                                source: sourceId,
+                                'source-layer': layerName,
+                                type: 'line',
+                                paint: {
+                                    'line-color': '#475569',
+                                    'line-width': 1.5,
+                                    'line-opacity': l.opacity != null ? l.opacity : 1.0
+                                },
+                                layout: {
+                                    visibility: currentSelectedBaseLayer === 'pmtiles' ? 'visible' : 'none'
+                                }
+                            }
+                        });
+
+                        const isRoadLayer = layerName === 'roads' || layerName === 'transportation_name' || layerName === 'transportation' || layerName.toLowerCase().includes('road');
+                        if (isRoadLayer) {
+                            const symId = `${vlId}-names`;
+                            preparedLayers.push({
+                                id: symId,
+                                order: layerOrder,
+                                subIndex: preparedLayers.length,
+                                glyphUrl: (styleObj && styleObj.glyphs) || "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+                                def: {
+                                    id: symId,
                                     source: sourceId,
                                     'source-layer': layerName,
-                                    type: 'line',
-                                    paint: {
-                                        'line-color': '#475569',
-                                        'line-width': 1.5,
-                                        'line-opacity': l.opacity != null ? l.opacity : 1.0
-                                    },
+                                    type: 'symbol',
+                                    minzoom: 11,
                                     layout: {
+                                        'symbol-placement': 'line',
+                                        'symbol-spacing': 250,
+                                        'text-field': ['coalesce', ['get', 'name'], ['get', 'name:en'], ['get', 'ref'], ''],
+                                        'text-font': ['Noto Sans Regular'],
+                                        'text-size': ['interpolate', ['linear'], ['zoom'], 11, 9.5, 14, 11, 16, 12.5],
                                         visibility: currentSelectedBaseLayer === 'pmtiles' ? 'visible' : 'none'
+                                    },
+                                    paint: {
+                                        'text-color': '#1e293b',
+                                        'text-halo-color': 'rgba(255, 255, 255, 0.95)',
+                                        'text-halo-width': 2.0
                                     }
-                                }, anchorLayer);
-                                activePmTileLayerIds.push(vlId);
-                            } catch (lErr) {
-                                console.warn("[FullScreenMap] Could not add layer for source-layer:", layerName, lErr);
-                            }
+                                }
+                            });
                         }
                     });
                 } else {
                     const fileNameLower = (l.fileName || '').toLowerCase();
                     const isDem = fileNameLower.includes('terrain') || fileNameLower.includes('dem') || fileNameLower.includes('elevation') || fileNameLower.includes('rgb');
                     if (isDem) {
-                        if (!map.getSource(sourceId)) {
-                            map.addSource(sourceId, {
+                        preparedSources.push({
+                            id: sourceId,
+                            def: {
                                 type: 'raster-dem',
                                 url: `pmtiles://${l.url}`,
                                 tileSize: 256,
                                 encoding: 'mapbox'
-                            });
-                            activePmTileSourceIds.push(sourceId);
-                        }
-                        if (!currentElevationSourceId) {
-                            activeTerrainSourceId = sourceId;
-                            try {
-                                map.setTerrain({ source: sourceId, exaggeration: 1.25 });
-                            } catch (tErr) { }
+                            }
+                        });
+                        if (!currentElevationSourceId && !preparedTerrainSourceId) {
+                            preparedTerrainSourceId = sourceId;
                         }
                     } else {
-                        if (!map.getSource(sourceId)) {
-                            map.addSource(sourceId, {
+                        preparedSources.push({
+                            id: sourceId,
+                            def: {
                                 type: 'raster',
                                 url: `pmtiles://${l.url}`,
                                 tileSize: 256
-                            });
-                            activePmTileSourceIds.push(sourceId);
-                        }
+                            }
+                        });
 
-                        if (!map.getLayer(layerId)) {
-                            map.addLayer({
+                        preparedLayers.push({
+                            id: layerId,
+                            order: layerOrder,
+                            subIndex: preparedLayers.length,
+                            def: {
                                 id: layerId,
                                 source: sourceId,
                                 type: 'raster',
@@ -1971,9 +2111,8 @@
                                 layout: {
                                     visibility: currentSelectedBaseLayer === 'pmtiles' ? 'visible' : 'none'
                                 }
-                            }, anchorLayer);
-                            activePmTileLayerIds.push(layerId);
-                        }
+                            }
+                        });
                     }
                 }
             } catch (err) {
@@ -1981,11 +2120,122 @@
             }
         }
 
-        // If current base layer is pmtiles and 3D pitch is active, ensure terrain is applied
-        if (currentSelectedBaseLayer === 'pmtiles' && map.getPitch() > 20 && activeTerrainSourceId && map.getSource(activeTerrainSourceId)) {
+        // Final staleness check right before mutating MapLibre state synchronously
+        if (mySeq !== pmTilesApplySeq || !map || !isLoaded) return;
+
+        clearPmTilesLayers();
+
+        // Anchor layer beneath which PMTiles are rendered (so weather overlays, PAD-US public lands, and UI overlays stay on top)
+        const anchorLayer = getPmTilesAnchorLayer();
+
+        if (styleObj && styleObj.layers && styleObj.layers.length > 0) {
+            if (styleObj.glyphs && map.style) {
+                try {
+                    map.style.glyphs = styleObj.glyphs;
+                    if (map.style.stylesheet) map.style.stylesheet.glyphs = styleObj.glyphs;
+                    if (map.style.glyphManager && typeof map.style.glyphManager.setURL === 'function') {
+                        map.style.glyphManager.setURL(styleObj.glyphs);
+                    }
+                } catch (e) { }
+            }
+            if (styleObj.sprite && map.style) {
+                try {
+                    map.style.sprite = styleObj.sprite;
+                    if (map.style.stylesheet) map.style.stylesheet.sprite = styleObj.sprite;
+                } catch (e) { }
+            }
+            registerCustomMapIcons(map);
+
+            // If style defines a zoom level (e.g. zoom: 13 for trail visibility),
+            // respect it if current map zoom is below style zoom, map is not live-tracking,
+            // and we did not just restore a saved user viewport on startup
+            if (typeof styleObj.zoom === 'number' && !hasRestoredSavedView) {
+                if (map && map.getZoom() < styleObj.zoom && !isLiveTracking) {
+                    map.setZoom(styleObj.zoom);
+                }
+            }
+            hasRestoredSavedView = false;
+
+            if (styleObj.sky && typeof map.setSky === 'function') {
+                try {
+                    map.setSky(styleObj.sky);
+                } catch (skyErr) {
+                    console.warn("[FullScreenMap] Error applying root sky property:", skyErr);
+                }
+            }
+        }
+
+        // Add all prepared sources
+        for (const s of preparedSources) {
             try {
-                map.setTerrain({ source: activeTerrainSourceId, exaggeration: 1.25 });
-            } catch (e) { }
+                if (!map.getSource(s.id)) {
+                    map.addSource(s.id, s.def);
+                    activePmTileSourceIds.push(s.id);
+                }
+            } catch (srcErr) {
+                console.warn("[FullScreenMap] Error adding PMTiles source:", s.id, srcErr);
+            }
+        }
+
+        // Sort bottom-to-top so higher UI Order adds first (underneath), and lower UI Order (0 = top) adds last (on top) before anchorLayer
+        preparedLayers.sort((a, b) => {
+            if (b.order !== a.order) return b.order - a.order;
+            return a.subIndex - b.subIndex;
+        });
+
+        for (const item of preparedLayers) {
+            if (item.isSky) {
+                if (typeof map.setSky === 'function') {
+                    try {
+                        map.setSky(item.def.paint || {});
+                    } catch (skyErr) {
+                        console.warn("[FullScreenMap] Error applying sky layer paint via setSky:", skyErr);
+                    }
+                }
+                continue;
+            }
+            try {
+                if (item.glyphUrl && map.style) {
+                    if (!map.style.stylesheet) map.style.stylesheet = {};
+                    if (!map.style.stylesheet.glyphs) map.style.stylesheet.glyphs = item.glyphUrl;
+                    if (!map.style.glyphs) map.style.glyphs = item.glyphUrl;
+                    if (map.style.glyphManager && typeof map.style.glyphManager.setURL === 'function') {
+                        map.style.glyphManager.setURL(item.glyphUrl);
+                    }
+                }
+                if (map.getLayer(item.id)) {
+                    map.removeLayer(item.id);
+                }
+                map.addLayer(item.def, anchorLayer);
+                activePmTileLayerIds.push(item.id);
+            } catch (lErr) {
+                console.warn("[FullScreenMap] Error adding PMTiles layer:", item.id, lErr);
+            }
+        }
+
+        // Apply 3D terrain if defined/detected
+        if (currentElevationSourceId && map.getSource(currentElevationSourceId)) {
+            try {
+                map.setTerrain({ source: currentElevationSourceId, exaggeration: 1.25 });
+            } catch (tErr) { }
+        } else if (styleTerrainDef && map.getSource(styleTerrainDef.source)) {
+            activeTerrainSourceId = styleTerrainDef.source;
+            try {
+                map.setTerrain(styleTerrainDef);
+                console.info("[FullScreenMap] 3D Terrain enabled from style:", styleTerrainDef.source);
+            } catch (tErr) {
+                console.warn("[FullScreenMap] Error applying style terrain:", tErr);
+            }
+        } else if (preparedTerrainSourceId && map.getSource(preparedTerrainSourceId)) {
+            activeTerrainSourceId = preparedTerrainSourceId;
+            if (currentSelectedBaseLayer === 'pmtiles' && map.getPitch() > 20) {
+                try {
+                    map.setTerrain({ source: preparedTerrainSourceId, exaggeration: 1.25 });
+                    console.info("[FullScreenMap] 3D Terrain enabled from source:", preparedTerrainSourceId);
+                } catch (tErr) {
+                    console.warn("[FullScreenMap] Error applying terrain source:", tErr);
+                }
+            }
         }
 
         ensurePadUsLayerPosition();
@@ -2389,7 +2639,23 @@
         }
     };
 
-    window.fullScreenMap.setElevationLayer = async function (fileName, url) {
+    window.fullScreenMap.setElevationLayers = async function (layersInput) {
+        let layers = [];
+        if (typeof layersInput === 'string') {
+            try { layers = JSON.parse(layersInput); } catch (e) { }
+        } else if (Array.isArray(layersInput)) {
+            layers = layersInput;
+        } else if (layersInput && typeof layersInput === 'object') {
+            if (layersInput.fileName && layersInput.url) {
+                layers = [layersInput];
+            }
+        }
+
+        layers = (layers || []).filter(l => l && l.fileName && !l.fileName.startsWith('(') && l.fileName.toLowerCase() !== 'none' && l.url);
+
+        pendingElevationConfig = layers.length > 0 ? layers : null;
+        window._lastElevationConfig = pendingElevationConfig;
+
         if (window.fullScreenMap && window.fullScreenMap.isPmTilesSupported === false) {
             if (map && map.getSource(ELEVATION_SOURCE_ID)) {
                 if (map.getTerrain()) {
@@ -2397,43 +2663,42 @@
                 }
                 try { map.removeSource(ELEVATION_SOURCE_ID); } catch (e) { }
             }
+            activeDemInstances.length = 0;
             currentElevationSourceId = null;
-            currentElevationFileName = null;
-            currentElevationUrl = null;
-            pendingElevationConfig = null;
-            window._lastElevationConfig = null;
             return;
-        }
-
-        currentElevationFileName = fileName || null;
-        currentElevationUrl = url || null;
-        pendingElevationConfig = (fileName && url) ? { fileName: fileName, url: url } : null;
-        if (pendingElevationConfig) {
-            window._lastElevationConfig = pendingElevationConfig;
         }
 
         if (!map || !isLoaded) {
             return;
         }
 
-        const isNone = !fileName || fileName.trim().length === 0 || fileName.startsWith('(') || fileName.toLowerCase() === 'none';
-
-        if (isNone) {
+        if (layers.length === 0) {
             if (map.getTerrain() && currentElevationSourceId === ELEVATION_SOURCE_ID) {
                 try { map.setTerrain(null); } catch (e) { }
             }
             if (map.getSource(ELEVATION_SOURCE_ID)) {
                 try { map.removeSource(ELEVATION_SOURCE_ID); } catch (e) { }
             }
+            activeDemInstances.length = 0;
             currentElevationSourceId = null;
-            pendingElevationConfig = null;
-            window._lastElevationConfig = null;
             return;
         }
 
         registerPmtiles();
+        registerPmtilesDem();
 
-        // If source already exists with the same URL, keep it, otherwise replace it
+        activeDemInstances.length = 0;
+        for (let i = 0; i < layers.length; i++) {
+            const rawUrl = layers[i].url;
+            const pmtilesUrl = rawUrl.replace(/^pmtiles:\/\//i, '');
+            let instance = demInstancesCache.get(pmtilesUrl);
+            if (!instance) {
+                instance = new window.pmtiles.PMTiles(pmtilesUrl);
+                demInstancesCache.set(pmtilesUrl, instance);
+            }
+            activeDemInstances.push(instance);
+        }
+
         if (map.getSource(ELEVATION_SOURCE_ID)) {
             if (map.getTerrain() && currentElevationSourceId === ELEVATION_SOURCE_ID) {
                 try { map.setTerrain(null); } catch (e) { }
@@ -2442,34 +2707,41 @@
         }
 
         try {
-            const cleanUrl = url.replace(/^pmtiles:\/\//i, '');
-            const fullUrl = `pmtiles://${cleanUrl}`;
             map.addSource(ELEVATION_SOURCE_ID, {
                 type: 'raster-dem',
-                url: fullUrl,
+                tiles: ['pmtiles-dem://composite/{z}/{x}/{y}'],
                 tileSize: 256,
-                encoding: 'mapbox'
+                encoding: 'mapbox',
+                maxzoom: 15
             });
             currentElevationSourceId = ELEVATION_SOURCE_ID;
             activeTerrainSourceId = ELEVATION_SOURCE_ID;
 
-            // Apply 3D terrain mesh immediately so 3D relief is available across all maps
             try {
                 map.setTerrain({ source: ELEVATION_SOURCE_ID, exaggeration: 1.25 });
-                console.info("[FullScreenMap] 3D Elevation Layer applied and active:", fileName);
+                console.info("[FullScreenMap] Composite 3D Elevation Layer applied and active with " + activeDemInstances.length + " source(s).");
             } catch (tErr) {
-                console.warn("[FullScreenMap] Error applying terrain in setElevationLayer:", tErr);
+                console.warn("[FullScreenMap] Error applying terrain in setElevationLayers:", tErr);
             }
         } catch (err) {
-            console.warn("[FullScreenMap] Error adding elevation source:", err);
+            console.warn("[FullScreenMap] Error adding composite elevation source:", err);
         }
+    };
+
+    window.fullScreenMap.setElevationLayer = async function (fileName, url) {
+        if (!fileName || !url || fileName.startsWith('(') || fileName.toLowerCase() === 'none') {
+            return await window.fullScreenMap.setElevationLayers([]);
+        }
+        return await window.fullScreenMap.setElevationLayers([{ fileName: fileName, url: url }]);
     };
 
     function recreateMap(lat, lon) {
         if (!mapContainerElement) return;
         cancelResetNorth();
+        let prevZoom = lastSavedViewZoom;
         try {
             if (map) {
+                prevZoom = map.getZoom();
                 try { map.remove(); } catch (e) { }
                 map = null;
             }
@@ -2482,14 +2754,15 @@
         isLoaded = false;
         const initLat = (typeof lat === 'number' && !isNaN(lat)) ? lat : currentPointerLat;
         const initLon = (typeof lon === 'number' && !isNaN(lon)) ? lon : currentPointerLon;
+        const initZoom = (typeof prevZoom === 'number' && !isNaN(prevZoom)) ? prevZoom : 13;
 
         window.fullScreenMap.init(
             mapContainerElement,
-            { lat: initLat, lon: initLon, zoom: 13 },
+            { lat: initLat, lon: initLon, zoom: initZoom, hasSavedView: true },
             onPointerMovedCb
         );
         if (pendingElevationConfig) {
-            window.fullScreenMap.setElevationLayer(pendingElevationConfig.fileName, pendingElevationConfig.url);
+            window.fullScreenMap.setElevationLayers(pendingElevationConfig);
         }
         const configToApply = pendingPmTilesConfig || window._lastPmTilesConfig;
         if (configToApply) {
@@ -4031,6 +4304,10 @@
 
     window.fullScreenMap.setZoomChangedCallback = function (cb) {
         onZoomChangedCb = cb;
+    };
+
+    window.fullScreenMap.setViewChangedCallback = function (cb) {
+        onViewChangedCb = cb;
     };
 
     window.fullScreenMap.reportCurrentZoom = function () {

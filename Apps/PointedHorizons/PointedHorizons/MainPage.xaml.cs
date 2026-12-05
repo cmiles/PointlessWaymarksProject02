@@ -264,6 +264,12 @@ public partial class MainPage
         {
             _ = ViewModel.CheckForUpdatesAsync(silent: true);
         }
+
+        try
+        {
+            Interop.ExecuteJavaScriptVoid("if (typeof window.hideAppLoadingSplash === 'function') window.hideAppLoadingSplash();");
+        }
+        catch { }
     }
 
     private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -1617,7 +1623,7 @@ public partial class MainPage
         {
             PmTilesConfigModal.SetCompactMode(_isSmallScreen);
             PmTilesConfigModal.Visibility = Visibility.Visible;
-            PmTilesConfigModal.RefreshView();
+            PmTilesConfigModal.ShowWithLoading();
         }
     }
 
@@ -1625,6 +1631,7 @@ public partial class MainPage
     {
         if (PmTilesModalBackdrop != null) PmTilesModalBackdrop.Visibility = Visibility.Collapsed;
         if (PmTilesConfigModal != null) PmTilesConfigModal.Visibility = Visibility.Collapsed;
+        FullScreenMapControlView?.SyncElevationLayers();
     }
 
     public void ShowGeoNamesSearchModal()
@@ -2348,6 +2355,7 @@ public partial class MainPage
         if (!OfflineDataService.IsPmTilesSupported) return;
 
         FullScreenMapControlView?.UpdatePmTilesLayers();
+        FullScreenMapControlView?.SyncElevationLayers();
         FullScreenMapControlView?.SetBaseLayer("pmtiles");
         ViewMap?.UpdatePmTilesLayers();
         ViewMap?.SetBaseLayer("pmtiles");

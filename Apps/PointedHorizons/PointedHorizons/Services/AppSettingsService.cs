@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
 using OpenSilver;
 
 namespace PointedHorizons.Services;
@@ -31,6 +33,7 @@ public static class AppSettingsService
     private const string DropboxSyncPingsStorageKey = "pointedhorizons_dropbox_sync_pings";
     private const string RecordHourlyPingsStorageKey = "pointedhorizons_record_hourly_pings";
     private const string GpsIntervalStorageKey = "pointedhorizons_gps_interval";
+    private const string LastMapViewStorageKey = "pointedhorizons_last_map_view";
     private const string DropboxPendingQueueStorageKey = "pointedhorizons_dropbox_pending";
     private const string DropboxOAuthPortStorageKey = "pointedhorizons_dropbox_oauth_port";
 
@@ -43,6 +46,7 @@ public static class AppSettingsService
     private const string DropboxSyncPingsFilename = "dropbox_sync_pings.txt";
     private const string RecordHourlyPingsFilename = "record_hourly_pings.txt";
     private const string GpsIntervalFilename = "gps_recording_interval.txt";
+    private const string LastMapViewFilename = "last_map_view.json";
     private const string DropboxPendingQueueFilename = "dropbox_pending.json";
     private const string DropboxOAuthPortFilename = "dropbox_oauth_port.txt";
 
@@ -1111,6 +1115,127 @@ public static class AppSettingsService
             Debug.WriteLine($"[AppSettingsService] SaveGpsIntervalSecondsToDisk error: {ex.Message}");
         }
     }
+
+    #endregion
+
+    #region Last Map Position & Zoom
+
+    /// <summary>
+    /// Loads the last recorded map center (lat, lon) and zoom level from disk or localStorage.
+    /// Returns null if no valid saved viewport exists.
+    /// </summary>
+    public static (double lat, double lon, double zoom)? LoadLastMapView()
+    {
+        lock (_syncLock)
+        {
+            // 1. Try disk file first if supported (Windows & Android)
+            try
+            {
+                var dir = OfflineDataService.GetSettingsDirectory();
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    var file = Path.Combine(dir, LastMapViewFilename);
+                    if (File.Exists(file))
+                    {
+                        var parsed = TryParseLastMapView(File.ReadAllText(file));
+                        if (parsed != null) return parsed;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[AppSettingsService] LoadLastMapView disk error: {ex.Message}");
+            }
+
+            // 2. Fallback to localStorage (Browser or previous session)
+            try
+            {
+                object? val = Interop.ExecuteJavaScript("localStorage.getItem($0)", LastMapViewStorageKey);
+                if (val is string s)
+                {
+                    var parsed = TryParseLastMapView(s);
+                    if (parsed != null)
+                    {
+                        SaveLastMapViewToDisk(parsed.Value.lat, parsed.Value.lon, parsed.Value.zoom);
+                        return parsed;
+                    }
+                }
+            }
+            catch { }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Persists the last map center and zoom asynchronously to disk (localStorage is already updated in JS).
+    /// </summary>
+    public static void SaveLastMapViewToDiskAsync(double lat, double lon, double zoom)
+    {
+        if (!IsValidMapView(lat, lon, zoom)) return;
+
+        var dir = OfflineDataService.GetSettingsDirectory();
+        if (string.IsNullOrEmpty(dir)) return;
+
+        var roundedLat = Math.Round(lat, 5);
+        var roundedLon = Math.Round(lon, 5);
+        var roundedZoom = Math.Round(zoom, 2);
+
+        _ = Task.Run(() =>
+        {
+            lock (_syncLock)
+            {
+                SaveLastMapViewToDisk(roundedLat, roundedLon, roundedZoom);
+            }
+        });
+    }
+
+    private static void SaveLastMapViewToDisk(double lat, double lon, double zoom)
+    {
+        try
+        {
+            var dir = OfflineDataService.GetSettingsDirectory();
+            if (string.IsNullOrEmpty(dir)) return;
+
+            var file = Path.Combine(dir, LastMapViewFilename);
+            var json = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{{\"lat\":{lat:F5},\"lon\":{lon:F5},\"zoom\":{zoom:F2}}}");
+            File.WriteAllText(file, json);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[AppSettingsService] SaveLastMapViewToDisk error: {ex.Message}");
+        }
+    }
+
+    private static (double lat, double lon, double zoom)? TryParseLastMapView(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("lat", out var latEl) &&
+                root.TryGetProperty("lon", out var lonEl) &&
+                root.TryGetProperty("zoom", out var zoomEl) &&
+                latEl.TryGetDouble(out var lat) &&
+                lonEl.TryGetDouble(out var lon) &&
+                zoomEl.TryGetDouble(out var zoom) &&
+                IsValidMapView(lat, lon, zoom))
+            {
+                return (lat, lon, zoom);
+            }
+        }
+        catch { }
+
+        return null;
+    }
+
+    private static bool IsValidMapView(double lat, double lon, double zoom) =>
+        !double.IsNaN(lat) && !double.IsInfinity(lat) && lat is >= -85.0 and <= 85.0 &&
+        !double.IsNaN(lon) && !double.IsInfinity(lon) && lon is >= -180.0 and <= 180.0 &&
+        !double.IsNaN(zoom) && !double.IsInfinity(zoom) && zoom is >= 3.0 and <= 18.0;
 
     #endregion
 }

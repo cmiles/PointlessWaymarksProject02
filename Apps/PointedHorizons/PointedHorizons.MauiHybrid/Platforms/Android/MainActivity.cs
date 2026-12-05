@@ -124,30 +124,7 @@ public class MainActivity : MauiAppCompatActivity
                 Android.Util.Log.Warn("MainActivity", $"Documents folder init note: {exDocs.Message}");
             }
 
-            // 2. Also ensure public Download: /storage/emulated/0/Download/PointedHorizons
-            try
-            {
-                var dl = Android.OS.Environment
-                    .GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDownloads)?.AbsolutePath;
-                if (!string.IsNullOrEmpty(dl))
-                {
-                    var candidate = System.IO.Path.Combine(dl, "PointedHorizons");
-                    if (!System.IO.Directory.Exists(candidate)) System.IO.Directory.CreateDirectory(candidate);
-                    var pmtiles = System.IO.Path.Combine(candidate, "pmtiles");
-                    var dem = System.IO.Path.Combine(candidate, "dem");
-                    var gpx = System.IO.Path.Combine(candidate, "gpx");
-                    if (!System.IO.Directory.Exists(pmtiles)) System.IO.Directory.CreateDirectory(pmtiles);
-                    if (!System.IO.Directory.Exists(dem)) System.IO.Directory.CreateDirectory(dem);
-                    if (!System.IO.Directory.Exists(gpx)) System.IO.Directory.CreateDirectory(gpx);
-                    if (string.IsNullOrEmpty(primaryTarget)) primaryTarget = candidate;
-                }
-            }
-            catch (System.Exception exDl)
-            {
-                Android.Util.Log.Warn("MainActivity", $"Download folder init note: {exDl.Message}");
-            }
-
-            // 3. Fallback to app external files dir: /storage/emulated/0/Android/data/.../files/PointedHorizons
+            // 2. Fallback to app external files dir: /storage/emulated/0/Android/data/.../files/PointedHorizons
             if (string.IsNullOrEmpty(primaryTarget))
             {
                 try
@@ -192,23 +169,6 @@ public class MainActivity : MauiAppCompatActivity
                     PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "dem"));
                     PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "points"));
                     PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(docs, "peaks"));
-                }
-            }
-            catch { }
-
-            try
-            {
-                var dl = Android.OS.Environment.GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDownloads)?.AbsolutePath;
-                if (!string.IsNullOrEmpty(dl))
-                {
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(dl);
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons"));
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons", "dem"));
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons", "points"));
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "PointedHorizons", "peaks"));
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "dem"));
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "points"));
-                    PointedHorizons.Services.OfflineDataService.AddCandidateDirectory(System.IO.Path.Combine(dl, "peaks"));
                 }
             }
             catch { }

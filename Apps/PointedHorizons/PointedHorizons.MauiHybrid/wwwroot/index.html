@@ -47,6 +47,45 @@
 </head>
 
 <body>
+    <!-- Simple App Startup Splash Overlay -->
+    <div id="app-startup-splash" style="position: fixed; inset: 0; background-color: #070A10; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999999; pointer-events: none; transition: opacity 0.35s ease-out;">
+        <img src="IconImage.png" alt="Pointed Horizons" style="width: 84px; height: 84px; border-radius: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); margin-bottom: 20px;" onerror="this.style.display='none'" />
+        <div style="color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 16px;">Pointed Horizons</div>
+        <div style="width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.15); border-top-color: #38bdf8; border-radius: 50%; animation: ph-spin 0.8s linear infinite;"></div>
+    </div>
+    <style>
+        @keyframes ph-spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+    <script>
+        window.hideAppLoadingSplash = function () {
+            var splash = document.getElementById('app-startup-splash');
+            if (splash && splash.style.display !== 'none') {
+                splash.style.opacity = '0';
+                setTimeout(function () {
+                    try { splash.style.display = 'none'; } catch (e) { }
+                }, 380);
+            }
+        };
+
+        // Fade out splash as soon as OpenSilver populates DOM elements into opensilver-root
+        (function () {
+            var observer = new MutationObserver(function () {
+                var root = document.getElementById('opensilver-root');
+                if (root && root.children && root.children.length > 0) {
+                    observer.disconnect();
+                    setTimeout(window.hideAppLoadingSplash, 250);
+                }
+            });
+            var target = document.getElementById('opensilver-root') || document.body;
+            if (target) {
+                observer.observe(target, { childList: true, subtree: true });
+            }
+            setTimeout(window.hideAppLoadingSplash, 8000);
+        })();
+    </script>
+
     <div id="app">
     </div>
     <div id="opensilver-root" style="position: relative; width: 100%; height: 100%; overflow-x: hidden; overflow-y: hidden">

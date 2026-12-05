@@ -195,7 +195,7 @@ public partial class FullScreenMapControl
             Dispatcher.BeginInvoke(() =>
             {
                 UpdatePmTilesLayers();
-                PopulateElevationLayerChoices();
+                SyncElevationLayers();
             });
         };
 
@@ -304,7 +304,6 @@ public partial class FullScreenMapControl
         {
             if (BtnLayerPmTiles != null) BtnLayerPmTiles.Visibility = Visibility.Collapsed;
             if (BtnConfigurePmTiles != null) BtnConfigurePmTiles.Visibility = Visibility.Collapsed;
-            if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Collapsed;
             if (_currentBaseLayer == "pmtiles") _currentBaseLayer = "topo";
         }
 
@@ -563,12 +562,6 @@ public partial class FullScreenMapControl
                 CrashRecoveryNotice.MaxWidth = 580;
             }
         }
-
-        if (CmbElevationLayer != null)
-        {
-            CmbElevationLayer.MinHeight = isSmall ? 48 : 44;
-            CmbElevationLayer.FontSize = isSmall ? 12.5 : 12;
-        }
     }
 
     public void ResizeMap()
@@ -643,42 +636,41 @@ public partial class FullScreenMapControl
             });
         };
 
-        var savedElev = AppSettingsService.LoadMapElevationLayer();
-        if (savedElev == null && pmtilesSupported)
+        var savedView = AppSettingsService.LoadLastMapView();
+        var initZoom = 13.0;
+        var hasSavedView = false;
+        if (savedView != null)
         {
-            var available = OfflineDataService.GetAvailablePmTileFiles();
-            static bool IsTerrainCandidate(string name)
-            {
-                var n = name.ToLowerInvariant();
-                return n.Contains("terrain") || n.Contains("dem") || n.Contains("rgb") || n.Contains("elevation") || n.Contains("hgt");
-            }
-            var candidate = available.FirstOrDefault(f => IsTerrainCandidate(f.FileName));
-            if (candidate != null)
-            {
-                savedElev = candidate.FileName;
-                AppSettingsService.SaveMapElevationLayer(savedElev);
-            }
-            else
-            {
-                savedElev = "";
-            }
+            _lastPointerLat = savedView.Value.lat;
+            _lastPointerLon = savedView.Value.lon;
+            _currentZoom = savedView.Value.zoom;
+            initZoom = savedView.Value.zoom;
+            hasSavedView = true;
         }
-        var elevationFile = (savedElev != null && !savedElev.StartsWith("(", StringComparison.Ordinal) && !savedElev.Equals("none", StringComparison.OrdinalIgnoreCase))
-            ? savedElev : null;
-        var elevationUrl = (!string.IsNullOrEmpty(elevationFile) && pmtilesSupported)
-            ? LocalTileServer.GetPmTileUrl(elevationFile)
-            : null;
-        if (!string.IsNullOrEmpty(elevationFile) && pmtilesSupported)
+
+        Action<double, double, double> onViewChanged = (lat, lon, zoom) =>
+        {
+            AppSettingsService.SaveLastMapViewToDiskAsync(lat, lon, zoom);
+        };
+
+        var enabledElevation = pmtilesSupported ? GetEnabledElevationFiles() : [];
+        if (enabledElevation.Count > 0 && pmtilesSupported)
         {
             LocalTileServer.StartServer();
         }
+        var elevationLayersPayload = enabledElevation.Select(e => new { fileName = e.fileName, url = e.url }).ToList();
+        var elevationLayersJson = System.Text.Json.JsonSerializer.Serialize(elevationLayersPayload);
 
         try
         {
             Interop.ExecuteJavaScriptVoid(@"
-                (function(container, initLat, initLon, movedCb, trackCb, editWptCb, zoomCb, pmtilesSupported, isMetric, isDark, baseLayer, elevFileName, elevUrl) {
-                    if (elevFileName && elevUrl) {
-                        window._lastElevationConfig = { fileName: elevFileName, url: elevUrl };
+                (function(container, initLat, initLon, initZoom, hasSavedView, movedCb, trackCb, editWptCb, zoomCb, viewChangedCb, pmtilesSupported, isMetric, isDark, baseLayer, elevLayersJson) {
+                    var elevLayers = [];
+                    try {
+                        elevLayers = JSON.parse(elevLayersJson);
+                    } catch (e) { }
+                    if (elevLayers && elevLayers.length > 0) {
+                        window._lastElevationConfig = elevLayers;
                     }
                     function tryInit() {
                         if (typeof window.fullScreenMap === 'undefined' || typeof window.maplibregl === 'undefined') {
@@ -689,12 +681,12 @@ public partial class FullScreenMapControl
                         window.fullScreenMap.init(container, {
                             lat: initLat,
                             lon: initLon,
-                            zoom: 13,
+                            zoom: initZoom,
+                            hasSavedView: hasSavedView,
                             isMetric: isMetric,
                             isDark: isDark,
                             baseLayer: baseLayer,
-                            elevationFileName: elevFileName,
-                            elevationUrl: elevUrl
+                            elevationLayers: elevLayers
                         }, function(lat, lon) {
                             if (movedCb) movedCb(lat, lon);
                         }, function(trackId) {
@@ -709,6 +701,11 @@ public partial class FullScreenMapControl
                                 if (zoomCb) zoomCb(zoom);
                             });
                         }
+                        if (window.fullScreenMap.setViewChangedCallback) {
+                            window.fullScreenMap.setViewChangedCallback(function(lat, lon, zoom) {
+                                if (viewChangedCb) viewChangedCb(lat, lon, zoom);
+                            });
+                        }
                         if (window.fullScreenMap.setEditWaypointCallback) {
                             window.fullScreenMap.setEditWaypointCallback(function(trackId, waypointId) {
                                 if (editWptCb) editWptCb(trackId, waypointId);
@@ -719,16 +716,16 @@ public partial class FullScreenMapControl
                         }
                     }
                     tryInit();
-                })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
-            ", div, _lastPointerLat, _lastPointerLon, onPointerMoved, onTrackClicked, onEditWaypoint, onZoomChanged, pmtilesSupported,
-                isMetric, isDark, _currentBaseLayer, elevationFile, elevationUrl);
+                })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+            ", div, _lastPointerLat, _lastPointerLon, initZoom, hasSavedView, onPointerMoved, onTrackClicked, onEditWaypoint, onZoomChanged, onViewChanged, pmtilesSupported,
+                isMetric, isDark, _currentBaseLayer, elevationLayersJson);
 
             _isInitialized = true;
             UpdateElevationDisplay(_lastPointerLat, _lastPointerLon);
             if (pmtilesSupported)
             {
                 UpdatePmTilesLayers();
-                PopulateElevationLayerChoices();
+                SyncElevationLayers();
             }
 
             SetBaseLayer(_currentBaseLayer);
@@ -1261,13 +1258,6 @@ public partial class FullScreenMapControl
         if (ChkRecordHourlyPings != null) ChkRecordHourlyPings.Foreground = tm.TextPrimary;
         if (TxtRecordHourlyPings != null) TxtRecordHourlyPings.Foreground = tm.TextPrimary;
         if (TxtSectionViews != null) TxtSectionViews.Foreground = tm.TextSecondary;
-        if (TxtSectionElevation != null) TxtSectionElevation.Foreground = tm.TextSecondary;
-        if (CmbElevationLayer != null)
-        {
-            CmbElevationLayer.Background = tm.ButtonInactiveBackground;
-            CmbElevationLayer.Foreground = tm.TextPrimary;
-            CmbElevationLayer.BorderBrush = tm.ButtonInactiveBorder;
-        }
 
         if (MenuLocationInfoBorder != null)
         {
@@ -3337,83 +3327,84 @@ public partial class FullScreenMapControl
         }
     }
 
-    private bool _isElevationChanging;
-
-    public void PopulateElevationLayerChoices()
+    public static bool IsTerrainRgbFile(string? fileName)
     {
-        if (!OfflineDataService.IsPmTilesSupported)
-        {
-            if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Visible;
-        if (CmbElevationLayer == null) return;
-
-        _isElevationChanging = true;
-        try
-        {
-            CmbElevationLayer.Items.Clear();
-            CmbElevationLayer.Items.Add("(None - Flat 2D)");
-
-            var availableFiles = OfflineDataService.GetAvailablePmTileFiles();
-            static bool IsTerrainCandidate(string name)
-            {
-                var n = name.ToLowerInvariant();
-                return n.Contains("terrain") || n.Contains("dem") || n.Contains("rgb") || n.Contains("elevation") || n.Contains("hgt");
-            }
-
-            var sortedFiles = availableFiles
-                .OrderByDescending(f => IsTerrainCandidate(f.FileName))
-                .ThenBy(f => f.FileName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            var saved = AppSettingsService.LoadMapElevationLayer();
-            if (saved == null)
-            {
-                var defaultTerrain = sortedFiles.FirstOrDefault(f => IsTerrainCandidate(f.FileName));
-                if (defaultTerrain != null)
-                {
-                    saved = defaultTerrain.FileName;
-                    AppSettingsService.SaveMapElevationLayer(saved);
-                }
-                else
-                {
-                    saved = "";
-                }
-            }
-
-            var selectedIndex = 0;
-            for (var i = 0; i < sortedFiles.Count; i++)
-            {
-                var fn = sortedFiles[i].FileName;
-                CmbElevationLayer.Items.Add(fn);
-                if (!string.IsNullOrEmpty(saved) && string.Equals(fn, saved, StringComparison.OrdinalIgnoreCase))
-                {
-                    selectedIndex = i + 1;
-                }
-            }
-
-            CmbElevationLayer.SelectedIndex = selectedIndex;
-        }
-        finally
-        {
-            _isElevationChanging = false;
-        }
-
-        var activeItem = CmbElevationLayer.SelectedItem as string;
-        var activeFileName = (activeItem != null && !activeItem.StartsWith("(", StringComparison.Ordinal)) ? activeItem : null;
-        ApplyElevationLayer(activeFileName);
+        if (string.IsNullOrWhiteSpace(fileName)) return false;
+        var name = Path.GetFileName(fileName).Trim();
+        return name.EndsWith("_terrain_rgb.pmtiles", StringComparison.OrdinalIgnoreCase) ||
+               name.EndsWith("-terrain_rgb.pmtiles", StringComparison.OrdinalIgnoreCase) ||
+               name.Equals("terrain_rgb.pmtiles", StringComparison.OrdinalIgnoreCase) ||
+               (name.Contains("terrain_rgb", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".pmtiles", StringComparison.OrdinalIgnoreCase));
     }
 
-    private void CmbElevationLayer_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    public static List<(string fileName, string url)> GetEnabledElevationFiles()
     {
-        if (_isElevationChanging) return;
+        var result = new List<(string fileName, string url)>();
+        if (!OfflineDataService.IsPmTilesSupported) return result;
 
-        var selected = CmbElevationLayer?.SelectedItem as string;
-        var fileName = (selected != null && !selected.StartsWith("(", StringComparison.Ordinal)) ? selected : null;
-        AppSettingsService.SaveMapElevationLayer(fileName);
-        ApplyElevationLayer(fileName);
+        try
+        {
+            var configuredLayers = OfflineDataService.GetConfiguredLayers();
+            var enabledTerrainFiles = configuredLayers
+                .Where(l => l.IsEnabled && IsTerrainRgbFile(l.FileName))
+                .OrderBy(l => l.Order)
+                .Select(l => l.FileName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (var file in enabledTerrainFiles)
+            {
+                var url = LocalTileServer.GetPmTileUrl(file);
+                if (!string.IsNullOrEmpty(url))
+                {
+                    result.Add((file, url));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[FullScreenMapControl] GetEnabledElevationFiles error: {ex.Message}");
+        }
+
+        return result;
+    }
+
+    public void SyncElevationLayers()
+    {
+        if (!_isInitialized || !OfflineDataService.IsPmTilesSupported) return;
+
+        try
+        {
+            var elevationFiles = GetEnabledElevationFiles();
+            if (elevationFiles.Count == 0)
+            {
+                Interop.ExecuteJavaScriptVoid(@"
+                    window._lastElevationConfig = null;
+                    if (window.fullScreenMap && window.fullScreenMap.setElevationLayers) {
+                        window.fullScreenMap.setElevationLayers([]);
+                    }
+                ");
+            }
+            else
+            {
+                LocalTileServer.StartServer();
+                var payload = elevationFiles.Select(f => new { fileName = f.fileName, url = f.url }).ToList();
+                var json = System.Text.Json.JsonSerializer.Serialize(payload);
+                Interop.ExecuteJavaScriptVoid(@"
+                    (function(layersJson) {
+                        var layers = JSON.parse(layersJson);
+                        window._lastElevationConfig = layers;
+                        if (window.fullScreenMap && window.fullScreenMap.setElevationLayers) {
+                            window.fullScreenMap.setElevationLayers(layers);
+                        }
+                    })($0);
+                ", json);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[FullScreenMapControl] SyncElevationLayers error: {ex.Message}");
+        }
     }
 
     public void ApplyElevationLayer(string? fileName)
@@ -3426,8 +3417,8 @@ public partial class FullScreenMapControl
             {
                 Interop.ExecuteJavaScriptVoid(@"
                     window._lastElevationConfig = null;
-                    if (window.fullScreenMap && window.fullScreenMap.setElevationLayer) {
-                        window.fullScreenMap.setElevationLayer(null, null);
+                    if (window.fullScreenMap && window.fullScreenMap.setElevationLayers) {
+                        window.fullScreenMap.setElevationLayers([]);
                     }
                 ");
             }
@@ -3435,14 +3426,17 @@ public partial class FullScreenMapControl
             {
                 LocalTileServer.StartServer();
                 var url = LocalTileServer.GetPmTileUrl(fileName.Trim());
+                var payload = new[] { new { fileName = fileName.Trim(), url } };
+                var json = System.Text.Json.JsonSerializer.Serialize(payload);
                 Interop.ExecuteJavaScriptVoid(@"
-                    (function(fn, u) {
-                        window._lastElevationConfig = { fileName: fn, url: u };
-                        if (window.fullScreenMap && window.fullScreenMap.setElevationLayer) {
-                            window.fullScreenMap.setElevationLayer(fn, u);
+                    (function(layersJson) {
+                        var layers = JSON.parse(layersJson);
+                        window._lastElevationConfig = layers;
+                        if (window.fullScreenMap && window.fullScreenMap.setElevationLayers) {
+                            window.fullScreenMap.setElevationLayers(layers);
                         }
-                    })($0, $1);
-                ", fileName.Trim(), url);
+                    })($0);
+                ", json);
             }
         }
         catch (Exception ex)
@@ -3563,7 +3557,6 @@ public partial class FullScreenMapControl
         {
             if (BtnLayerPmTiles != null) BtnLayerPmTiles.Visibility = Visibility.Collapsed;
             if (BtnConfigurePmTiles != null) BtnConfigurePmTiles.Visibility = Visibility.Collapsed;
-            if (MenuElevationSection != null) MenuElevationSection.Visibility = Visibility.Collapsed;
         }
 
         void StyleLayerBtn(Button? btn, bool active)

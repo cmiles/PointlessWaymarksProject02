@@ -249,17 +249,6 @@
                             MinHeight="48" Padding="10,12" Margin="0,0,0,8" FontSize="12.5" FontWeight="Bold"
                             ToolTipService.ToolTip="Select PMTiles files and configure layers" />
 
-                    <!-- Map Elevation Layer (3D) Section -->
-                    <StackPanel x:Name="MenuElevationSection" Orientation="Vertical" Margin="0,0,0,8">
-                        <TextBlock x:Name="TxtSectionElevation" Text="MAP ELEVATION LAYER (3D)" FontSize="10" FontWeight="Bold" Margin="0,4,0,4" />
-                        <ComboBox x:Name="CmbElevationLayer"
-                                  HorizontalAlignment="Stretch"
-                                  MinHeight="44" Margin="0,2,0,0"
-                                  FontSize="12"
-                                  SelectionChanged="CmbElevationLayer_SelectionChanged"
-                                  ToolTipService.ToolTip="Select a PMTiles elevation layer (DEM / Terrain-RGB) to apply 3D terrain across all base maps" />
-                    </StackPanel>
-
                     <Border x:Name="MenuDividerLayers" Height="1" Margin="0,0,0,10" />
 
                     <!-- Pointer Location & Elevation Info Card (Displayed in menu, selectable text so user can copy) -->

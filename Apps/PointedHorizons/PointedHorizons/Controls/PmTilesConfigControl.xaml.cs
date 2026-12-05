@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using OpenSilver;
 using PointedHorizons.Services;
 
 namespace PointedHorizons.Controls;
@@ -18,6 +20,7 @@ public partial class PmTilesConfigControl
 
     private bool _isCompact;
     private bool _isInternalUpdate;
+    private bool _isLoading;
 
     public PmTilesConfigControl()
     {
@@ -128,6 +131,24 @@ public partial class PmTilesConfigControl
             }
         }
 
+        Border?[] displayBorders = [BdPmTilesDirDisplay, BdDemDirDisplay, BdGpxDirDisplay];
+        foreach (var bd in displayBorders)
+        {
+            if (bd != null)
+            {
+                bd.Padding = isCompact ? new Thickness(10, 8, 10, 8) : new Thickness(8, 6, 8, 6);
+            }
+        }
+
+        TextBlock?[] displayTexts = [TxtPmTilesDirDisplay, TxtDemDirDisplay, TxtGpxDirDisplay];
+        foreach (var dt in displayTexts)
+        {
+            if (dt != null)
+            {
+                dt.FontSize = isCompact ? 12 : 11;
+            }
+        }
+
         if (BtnRefreshFiles != null)
         {
             BtnRefreshFiles.MinHeight = isCompact ? 42 : 0;
@@ -177,13 +198,46 @@ public partial class PmTilesConfigControl
             {
                 CardBorder.MaxHeight = Math.Max(200, ActualHeight - (_isCompact ? 12 : 24));
             }
-            OfflineDataService.ClearLayersCache();
-            RefreshView(forceRescan: true);
+            if (!_isLoading)
+            {
+                OfflineDataService.ClearLayersCache();
+                ShowWithLoading(forceRescan: true);
+            }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[PmTilesConfigControl] Loaded error: {ex.Message}");
         }
+    }
+
+    private void SetLoadingState(bool isLoading)
+    {
+        _isLoading = isLoading;
+        if (LoadingPanel != null) LoadingPanel.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
+        if (DialogScrollViewer != null) DialogScrollViewer.Visibility = isLoading ? Visibility.Collapsed : Visibility.Visible;
+        if (Divider4 != null) Divider4.Visibility = isLoading ? Visibility.Collapsed : Visibility.Visible;
+        if (FooterButtonsPanel != null) FooterButtonsPanel.Visibility = isLoading ? Visibility.Collapsed : Visibility.Visible;
+        if (BtnCancel != null) BtnCancel.IsEnabled = !isLoading;
+        if (BtnSaveOnly != null) BtnSaveOnly.IsEnabled = !isLoading;
+        if (BtnApplyAndUse != null) BtnApplyAndUse.IsEnabled = !isLoading;
+    }
+
+    public void ShowWithLoading(bool forceRescan = false)
+    {
+        SetLoadingState(true);
+
+        Dispatcher.BeginInvoke(async () =>
+        {
+            await Task.Delay(35);
+            try
+            {
+                RefreshView(forceRescan);
+            }
+            finally
+            {
+                SetLoadingState(false);
+            }
+        });
     }
 
     public void RefreshView(bool forceRescan = false)
@@ -194,10 +248,20 @@ public partial class PmTilesConfigControl
             TxtDemDir.Text = OfflineDataService.DemDirectory;
             TxtGpxDir.Text = OfflineDataService.GpxDirectory;
 
+            if (TxtPmTilesDirDisplay != null) TxtPmTilesDirDisplay.Text = OfflineDataService.PmTilesDirectory;
+            if (TxtDemDirDisplay != null) TxtDemDirDisplay.Text = OfflineDataService.DemDirectory;
+            if (TxtGpxDirDisplay != null) TxtGpxDirDisplay.Text = OfflineDataService.GpxDirectory;
+
             var canConfig = OfflineDataService.CanConfigurePaths;
             TxtPmTilesDir.IsReadOnly = !canConfig;
             TxtDemDir.IsReadOnly = !canConfig;
             TxtGpxDir.IsReadOnly = !canConfig;
+            TxtPmTilesDir.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            TxtDemDir.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            TxtGpxDir.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
+            if (BdPmTilesDirDisplay != null) BdPmTilesDirDisplay.Visibility = canConfig ? Visibility.Collapsed : Visibility.Visible;
+            if (BdDemDirDisplay != null) BdDemDirDisplay.Visibility = canConfig ? Visibility.Collapsed : Visibility.Visible;
+            if (BdGpxDirDisplay != null) BdGpxDirDisplay.Visibility = canConfig ? Visibility.Collapsed : Visibility.Visible;
             BtnResetPmTiles.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
             BtnResetDem.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
             BtnResetGpx.Visibility = canConfig ? Visibility.Visible : Visibility.Collapsed;
@@ -216,7 +280,7 @@ public partial class PmTilesConfigControl
             else if (OfflineDataService.IsAndroid)
             {
                 TxtStorageHint.Text =
-                    "📱 Android: Folders are located in Documents/PointedHorizons and Download/PointedHorizons. Connect via USB or use a file manager to add files.";
+                    "📱 Android: Folders are located in Documents/PointedHorizons. Connect via USB or use a file manager to add files.";
             }
             else
             {
@@ -318,11 +382,34 @@ public partial class PmTilesConfigControl
 
             RebuildBothLists();
             UpdateTheme(ThemeManager.Current.IsDark);
+            ApplyWordBreakStyles();
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[PmTilesConfigControl] RefreshView error: {ex.Message}");
         }
+    }
+
+    private void ApplyWordBreakStyles()
+    {
+        try
+        {
+            Interop.ExecuteJavaScriptVoid(@"
+                (function(el1, el2, el3) {
+                    [el1, el2, el3].forEach(function(el) {
+                        if (el) {
+                            var target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el : (el.querySelector('input, textarea') || el);
+                            if (target && target.style) {
+                                target.style.wordBreak = 'break-all';
+                                target.style.overflowWrap = 'anywhere';
+                                target.style.whiteSpace = 'pre-wrap';
+                            }
+                        }
+                    });
+                })($0, $1, $2);
+            ", TxtPmTilesDir, TxtDemDir, TxtGpxDir);
+        }
+        catch { }
     }
 
     private void RebuildBothLists()
@@ -396,27 +483,7 @@ public partial class PmTilesConfigControl
             Margin = _isCompact ? new Thickness(0, 4, 0, 6) : new Thickness(0, 2, 0, 4)
         };
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        // 1. Enable Checkbox
-        var chk = new CheckBox
-        {
-            IsChecked = layer.IsEnabled,
-            VerticalAlignment = VerticalAlignment.Center,
-            MinHeight = _isCompact ? 36 : 0,
-            MinWidth = _isCompact ? 36 : 0,
-            Margin = _isCompact ? new Thickness(2, 0, 10, 0) : new Thickness(0, 0, 8, 0)
-        };
-        chk.Checked += (_, _) => { layer.IsEnabled = true; PersistSelectedLayers(); };
-        chk.Unchecked += (_, _) => { layer.IsEnabled = false; PersistSelectedLayers(); };
-        Grid.SetColumn(chk, 0);
-        grid.Children.Add(chk);
-
-        // 2. File Name & Size
+        // 1. File Name & Size
         var namePanel = new StackPanel
             { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
         var txtName = new TextBlock
@@ -425,8 +492,8 @@ public partial class PmTilesConfigControl
             FontSize = _isCompact ? 13 : 11,
             FontWeight = FontWeights.SemiBold,
             Foreground = tm.TextPrimary,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap
+            TextTrimming = _isCompact ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+            TextWrapping = _isCompact ? TextWrapping.Wrap : TextWrapping.NoWrap
         };
         var txtSize = new TextBlock
         {
@@ -439,25 +506,25 @@ public partial class PmTilesConfigControl
             Foreground = (fileInfo == null || !fileInfo.IsValidArchive)
                 ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
                 : tm.TextSecondary,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            TextWrapping = TextWrapping.NoWrap
+            TextTrimming = _isCompact ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+            TextWrapping = _isCompact ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            Margin = new Thickness(0, 2, 0, 0)
         };
         namePanel.Children.Add(txtName);
         namePanel.Children.Add(txtSize);
-        Grid.SetColumn(namePanel, 1);
-        grid.Children.Add(namePanel);
 
-        // 3. Opacity Selector Button (cycles 100% -> 75% -> 50% -> 25%)
+        // 2. Opacity Selector Button (cycles 100% -> 75% -> 50% -> 25%)
         var btnOpacity = new Button
         {
             Content = $"{(int)(layer.Opacity * 100)}%",
             Style = pillStyle,
-            Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(6, 2, 6, 2),
-            MinHeight = _isCompact ? 42 : 0,
-            MinWidth = _isCompact ? 56 : 0,
-            Margin = _isCompact ? new Thickness(4, 0, 8, 0) : new Thickness(4, 0, 6, 0),
+            Padding = _isCompact ? new Thickness(8, 6, 8, 6) : new Thickness(6, 2, 6, 2),
+            MinHeight = _isCompact ? 44 : 0,
+            MinWidth = _isCompact ? 50 : 0,
+            Margin = _isCompact ? new Thickness(2, 0, 4, 0) : new Thickness(4, 0, 6, 0),
             FontSize = _isCompact ? 12 : 10,
-            FontWeight = FontWeights.SemiBold
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
         };
         ToolTipService.SetToolTip(btnOpacity, "Click to cycle layer opacity (100% / 75% / 50% / 25%)");
         btnOpacity.Click += (_, _) =>
@@ -470,8 +537,53 @@ public partial class PmTilesConfigControl
             btnOpacity.Content = $"{(int)(layer.Opacity * 100)}%";
             PersistSelectedLayers();
         };
-        Grid.SetColumn(btnOpacity, 2);
-        grid.Children.Add(btnOpacity);
+
+        // 3. Touch-Friendly Visibility Toggle Pill (replaces small CheckBox)
+        var btnVisibility = new Button
+        {
+            Style = pillStyle,
+            Padding = _isCompact ? new Thickness(12, 8, 12, 8) : new Thickness(8, 3, 8, 3),
+            MinHeight = _isCompact ? 44 : 24,
+            MinWidth = _isCompact ? 78 : 68,
+            Margin = _isCompact ? new Thickness(0, 0, 4, 0) : new Thickness(0, 0, 8, 0),
+            FontSize = _isCompact ? 12 : 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center
+        };
+
+        void ApplyVisibilityVisuals()
+        {
+            var currentTm = ThemeManager.Current;
+            if (layer.IsEnabled)
+            {
+                btnVisibility.Content = "✓ Visible";
+                btnVisibility.Background = currentTm.ButtonActiveBackground;
+                btnVisibility.BorderBrush = currentTm.ButtonActiveBorder;
+                btnVisibility.Foreground = currentTm.ButtonActiveForeground;
+                btnVisibility.FontWeight = FontWeights.SemiBold;
+                namePanel.Opacity = 1.0;
+                btnOpacity.Opacity = 1.0;
+            }
+            else
+            {
+                btnVisibility.Content = "Hidden";
+                btnVisibility.Background = currentTm.ButtonInactiveBackground;
+                btnVisibility.BorderBrush = currentTm.ButtonInactiveBorder;
+                btnVisibility.Foreground = currentTm.TextSecondary;
+                btnVisibility.FontWeight = FontWeights.Normal;
+                namePanel.Opacity = 0.55;
+                btnOpacity.Opacity = 0.6;
+            }
+        }
+
+        ApplyVisibilityVisuals();
+        btnVisibility.Click += (_, _) =>
+        {
+            layer.IsEnabled = !layer.IsEnabled;
+            ApplyVisibilityVisuals();
+            PersistSelectedLayers();
+        };
+        ToolTipService.SetToolTip(btnVisibility, "Tap to toggle layer visibility");
 
         // 4. Action Buttons: Up (▲), Down (▼), Remove (✕)
         var actionPanel = new StackPanel
@@ -482,10 +594,11 @@ public partial class PmTilesConfigControl
             Content = "▲",
             Style = pillStyle,
             Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(5, 2, 5, 2),
-            MinHeight = _isCompact ? 42 : 0,
-            MinWidth = _isCompact ? 42 : 0,
-            Margin = _isCompact ? new Thickness(2, 0, 4, 0) : new Thickness(1, 0, 2, 0),
-            FontSize = _isCompact ? 14 : 9
+            MinHeight = _isCompact ? 44 : 0,
+            MinWidth = _isCompact ? 40 : 0,
+            Margin = _isCompact ? new Thickness(1, 0, 3, 0) : new Thickness(1, 0, 2, 0),
+            FontSize = _isCompact ? 14 : 9,
+            VerticalAlignment = VerticalAlignment.Center
         };
         ToolTipService.SetToolTip(btnUp, "Move layer up in drawing order");
         btnUp.Click += (_, _) => MoveSelectedLayer(rowBorder, -1);
@@ -495,10 +608,11 @@ public partial class PmTilesConfigControl
             Content = "▼",
             Style = pillStyle,
             Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(5, 2, 5, 2),
-            MinHeight = _isCompact ? 42 : 0,
-            MinWidth = _isCompact ? 42 : 0,
-            Margin = _isCompact ? new Thickness(2, 0, 4, 0) : new Thickness(1, 0, 2, 0),
-            FontSize = _isCompact ? 14 : 9
+            MinHeight = _isCompact ? 44 : 0,
+            MinWidth = _isCompact ? 40 : 0,
+            Margin = _isCompact ? new Thickness(1, 0, 3, 0) : new Thickness(1, 0, 2, 0),
+            FontSize = _isCompact ? 14 : 9,
+            VerticalAlignment = VerticalAlignment.Center
         };
         ToolTipService.SetToolTip(btnDown, "Move layer down in drawing order");
         btnDown.Click += (_, _) => MoveSelectedLayer(rowBorder, 1);
@@ -508,12 +622,13 @@ public partial class PmTilesConfigControl
             Content = "✕",
             Style = pillStyle,
             Padding = _isCompact ? new Thickness(10, 6, 10, 6) : new Thickness(6, 2, 6, 2),
-            MinHeight = _isCompact ? 42 : 0,
-            MinWidth = _isCompact ? 42 : 0,
-            Margin = _isCompact ? new Thickness(4, 0, 0, 0) : new Thickness(3, 0, 0, 0),
+            MinHeight = _isCompact ? 44 : 0,
+            MinWidth = _isCompact ? 40 : 0,
+            Margin = _isCompact ? new Thickness(3, 0, 0, 0) : new Thickness(3, 0, 0, 0),
             FontSize = _isCompact ? 13 : 10,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
+            Foreground = new SolidColorBrush(Color.FromArgb(255, 239, 68, 68)),
+            VerticalAlignment = VerticalAlignment.Center
         };
         ToolTipService.SetToolTip(btnRemove, "Remove layer from selected list");
         btnRemove.Click += (_, _) => RemoveSelectedLayer(layer, rowBorder);
@@ -521,10 +636,58 @@ public partial class PmTilesConfigControl
         actionPanel.Children.Add(btnUp);
         actionPanel.Children.Add(btnDown);
         actionPanel.Children.Add(btnRemove);
-        Grid.SetColumn(actionPanel, 3);
-        grid.Children.Add(actionPanel);
 
-        rowBorder.Child = grid;
+        if (_isCompact)
+        {
+            // On mobile: 2-line layout
+            // Line 1: File name & size on top (can wrap across multiple lines if needed)
+            // Line 2: Touch-friendly controls (Visibility pill, Opacity button, Up, Down, Remove)
+            var stack = new StackPanel { Orientation = Orientation.Vertical };
+            namePanel.Margin = new Thickness(0, 0, 0, 8);
+            stack.Children.Add(namePanel);
+
+            var controlsGrid = new Grid();
+            controlsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Visibility toggle
+            controlsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Spacer
+            controlsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Opacity
+            controlsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Action Buttons
+
+            Grid.SetColumn(btnVisibility, 0);
+            controlsGrid.Children.Add(btnVisibility);
+
+            Grid.SetColumn(btnOpacity, 2);
+            controlsGrid.Children.Add(btnOpacity);
+
+            Grid.SetColumn(actionPanel, 3);
+            controlsGrid.Children.Add(actionPanel);
+
+            stack.Children.Add(controlsGrid);
+            rowBorder.Child = stack;
+        }
+        else
+        {
+            // On desktop: 1-line layout
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Grid.SetColumn(btnVisibility, 0);
+            grid.Children.Add(btnVisibility);
+
+            Grid.SetColumn(namePanel, 1);
+            grid.Children.Add(namePanel);
+
+            Grid.SetColumn(btnOpacity, 2);
+            grid.Children.Add(btnOpacity);
+
+            Grid.SetColumn(actionPanel, 3);
+            grid.Children.Add(actionPanel);
+
+            rowBorder.Child = grid;
+        }
+
         rowBorder.Tag = new LayerRowControls(btnUp, btnDown);
         return rowBorder;
     }
@@ -717,8 +880,8 @@ public partial class PmTilesConfigControl
                     FontSize = _isCompact ? 13 : 11,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = tm.TextPrimary,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    TextWrapping = TextWrapping.NoWrap
+                    TextTrimming = _isCompact ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+                    TextWrapping = _isCompact ? TextWrapping.Wrap : TextWrapping.NoWrap
                 };
                 var txtSize = new TextBlock
                 {
@@ -729,8 +892,8 @@ public partial class PmTilesConfigControl
                     Foreground = !targetFile.IsValidArchive
                         ? new SolidColorBrush(Color.FromArgb(255, 239, 68, 68))
                         : tm.TextSecondary,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    TextWrapping = TextWrapping.NoWrap
+                    TextTrimming = _isCompact ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+                    TextWrapping = _isCompact ? TextWrapping.Wrap : TextWrapping.NoWrap
                 };
                 namePanel.Children.Add(txtName);
                 namePanel.Children.Add(txtSize);
@@ -774,7 +937,7 @@ public partial class PmTilesConfigControl
         PersistSelectedLayers();
         OfflineDataService.EnsureDirectoriesExist();
         OfflineDataService.ClearLayersCache();
-        RefreshView(forceRescan: true);
+        ShowWithLoading(forceRescan: true);
     }
 
     private void TxtLayerFilter_TextChanged(object sender, TextChangedEventArgs e)
@@ -899,6 +1062,10 @@ public partial class PmTilesConfigControl
 
         if (TxtDialogTitle != null) TxtDialogTitle.Foreground = tm.TextPrimary;
         if (TxtSectionFolders != null) TxtSectionFolders.Foreground = tm.Accent;
+        if (TxtLabelPmTilesDir != null) TxtLabelPmTilesDir.Foreground = tm.TextPrimary;
+        if (TxtLabelDemDir != null) TxtLabelDemDir.Foreground = tm.TextPrimary;
+        if (TxtLabelGpxDir != null) TxtLabelGpxDir.Foreground = tm.TextPrimary;
+        if (TxtLoadingStatus != null) TxtLoadingStatus.Foreground = tm.TextPrimary;
         if (TxtSectionLayers != null) TxtSectionLayers.Foreground = tm.Accent;
         if (TxtSectionAvailable != null) TxtSectionAvailable.Foreground = tm.Accent;
         if (TxtAvailableCount != null) TxtAvailableCount.Foreground = tm.TextSecondary;
@@ -934,6 +1101,22 @@ public partial class PmTilesConfigControl
             TxtGpxDir.Background = tm.ButtonInactiveBackground;
             TxtGpxDir.Foreground = tm.TextPrimary;
             TxtGpxDir.BorderBrush = tm.ButtonInactiveBorder;
+        }
+
+        Border?[] displayBorders = [BdPmTilesDirDisplay, BdDemDirDisplay, BdGpxDirDisplay];
+        foreach (var bd in displayBorders)
+        {
+            if (bd != null)
+            {
+                bd.Background = tm.ButtonInactiveBackground;
+                bd.BorderBrush = tm.ButtonInactiveBorder;
+            }
+        }
+
+        TextBlock?[] displayTexts = [TxtPmTilesDirDisplay, TxtDemDirDisplay, TxtGpxDirDisplay];
+        foreach (var dt in displayTexts)
+        {
+            if (dt != null) dt.Foreground = tm.TextPrimary;
         }
 
         if (TxtLayerFilter != null)
