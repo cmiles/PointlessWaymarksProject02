@@ -26,6 +26,7 @@ namespace PointedWaymarks.Controls
             SizeChanged += ElevationProfileControl_SizeChanged;
             DataContextChanged += ElevationProfileControl_DataContextChanged;
             ThemeManager.Current.ThemeChanged += (s, e) => RenderChart();
+            AppSettingsService.UnitsChanged += (s, e) => RenderChart();
         }
 
         private void ElevationProfileControl_Loaded(object sender, RoutedEventArgs e)
@@ -150,10 +151,11 @@ namespace PointedWaymarks.Controls
                 ProfileCanvas.Children.Add(gridLine);
 
                 // Elevation Label in Feet and Meters
+                bool isMetric = AppSettingsService.LoadUnitsIsMetric();
                 double eleFt = eleVal * 3.28084;
                 var lbl = new TextBlock
                 {
-                    Text = $"{eleFt:N0} ft ({eleVal:N0}m)",
+                    Text = isMetric ? $"{eleVal:N0} m ({eleFt:N0} ft)" : $"{eleFt:N0} ft ({eleVal:N0} m)",
                     FontSize = 9,
                     Foreground = new SolidColorBrush(textColor)
                 };
@@ -297,8 +299,11 @@ namespace PointedWaymarks.Controls
             }
             else
             {
+                bool isMetric = AppSettingsService.LoadUnitsIsMetric();
                 HoverLine.Y2 = _chartHeight;
-                TxtHoverInfo.Text = $"Total: {(totalDist * 0.000621371):F2} mi ({(totalDist / 1000.0):F2} km) · Min: {(minEle * 3.28084):N0} ft · Max: {(maxEle * 3.28084):N0} ft · +{(track.TotalClimbFeet):N0} ft";
+                TxtHoverInfo.Text = isMetric
+                    ? $"Total: {(totalDist / 1000.0):F2} km ({(totalDist * 0.000621371):F2} mi) · Min: {minEle:N0} m · Max: {maxEle:N0} m · +{track.TotalClimbMeters:N0} m"
+                    : $"Total: {(totalDist * 0.000621371):F2} mi ({(totalDist / 1000.0):F2} km) · Min: {(minEle * 3.28084):N0} ft · Max: {(maxEle * 3.28084):N0} ft · +{(track.TotalClimbFeet):N0} ft";
             }
         }
 
@@ -332,9 +337,13 @@ namespace PointedWaymarks.Controls
             Canvas.SetTop(HoverDot, y - 6);
             HoverDot.Visibility = Visibility.Visible;
 
+            bool isMetric = AppSettingsService.LoadUnitsIsMetric();
             double distMi = pt.DistanceFromStart * 0.000621371;
+            double distKm = pt.DistanceFromStart / 1000.0;
             double eleFt = ele * 3.28084;
-            TxtHoverInfo.Text = $"Profile Point: {distMi:F2} mi ({(pt.DistanceFromStart / 1000.0):F2} km) · Ele: {eleFt:N0} ft ({ele:N0}m) · Pt #{pt.Index + 1}";
+            TxtHoverInfo.Text = isMetric
+                ? $"Profile Point: {distKm:F2} km ({distMi:F2} mi) · Ele: {ele:N0} m ({eleFt:N0} ft) · Pt #{pt.Index + 1}"
+                : $"Profile Point: {distMi:F2} mi ({distKm:F2} km) · Ele: {eleFt:N0} ft ({ele:N0} m) · Pt #{pt.Index + 1}";
         }
 
         private TrackPointModel? FindClosestTrackPointByDistance(IList<TrackPointModel> points, double targetDist)
@@ -411,7 +420,10 @@ namespace PointedWaymarks.Controls
                 var track = _viewModel?.ActiveTrack;
                 if (track != null)
                 {
-                    TxtHoverInfo.Text = $"Total: {(track.TotalDistanceMiles):F2} mi · Min: {(track.MinElevationFeet):N0} ft · Max: {(track.MaxElevationFeet):N0} ft · +{(track.TotalClimbFeet):N0} ft";
+                    bool isMetric = AppSettingsService.LoadUnitsIsMetric();
+                    TxtHoverInfo.Text = isMetric
+                        ? $"Total: {(track.TotalDistanceKm):F2} km · Min: {(track.MinElevationMeters):N0} m · Max: {(track.MaxElevationMeters):N0} m · +{(track.TotalClimbMeters):N0} m"
+                        : $"Total: {(track.TotalDistanceMiles):F2} mi · Min: {(track.MinElevationFeet):N0} ft · Max: {(track.MaxElevationFeet):N0} ft · +{(track.TotalClimbFeet):N0} ft";
                 }
             }
         }

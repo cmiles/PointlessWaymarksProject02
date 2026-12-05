@@ -42,6 +42,12 @@ namespace PointedWaymarks.ViewModels
         private bool _isRightPanelOpen = true;
         private bool _isBottomPanelOpen = true;
         private bool _isPmTilesConfigOpen;
+        private bool _isPmTilesSettingsOpen;
+        private bool _isToolsMenuOpen;
+        private double _simplifyToleranceFeet = 15.0;
+        private string _simplifyToleranceFeetText = "15";
+        private double _simplifyPaceMph = 2.5;
+        private string _simplifyPaceMphText = "2.5";
 
         private double _bufferDistanceMeters = ElevationBufferService.DefaultBufferMeters;
         private string _statusMessage = "Ready. Open a GPX or FIT file to begin.";
@@ -57,6 +63,9 @@ namespace PointedWaymarks.ViewModels
         public event EventHandler<(double Lat, double Lon)>? HoverScrubRequested;
         public event EventHandler? ClearHoverScrubRequested;
         public event EventHandler<(TrackPointModel Point, bool ZoomIfNeeded)>? ProfilePointSelected;
+        public event EventHandler? OpenGeoNamesSearchRequested;
+        public event EventHandler? OpenWeatherOptionsRequested;
+        public event EventHandler? OpenErrorLogRequested;
 
         public ObservableCollection<TrackDocument> OpenDocuments { get; } = new();
         public ObservableCollection<TrackPointModel> SelectedTrackPoints { get; } = new();
@@ -80,6 +89,13 @@ namespace PointedWaymarks.ViewModels
         public RelayCommand SplitTrackCommand { get; }
         public RelayCommand ReverseTrackCommand { get; }
         public RelayCommand SimplifyTrackCommand { get; }
+        public RelayCommand ToggleToolsMenuCommand { get; }
+        public RelayCommand CloseToolsMenuCommand { get; }
+        public RelayCommand SimplifyWithToleranceCommand { get; }
+        public RelayCommand AddEndToBeginningCommand { get; }
+        public RelayCommand SimplifyPaceCommand { get; }
+        public RelayCommand ReplaceElevationsCommand { get; }
+        public RelayCommand ClearPointsWithoutLocationCommand { get; }
         public RelayCommand AddWaypointCommand { get; }
         public RelayCommand DeleteActiveWaypointCommand { get; }
         public RelayCommand ZoomToActiveTrackCommand { get; }
@@ -89,6 +105,13 @@ namespace PointedWaymarks.ViewModels
         public RelayCommand ToggleRightPanelCommand { get; }
         public RelayCommand ToggleBottomPanelCommand { get; }
         public RelayCommand TogglePmTilesConfigCommand { get; }
+        public RelayCommand TogglePmTilesSettingsCommand { get; }
+        public RelayCommand OpenGeoNamesSearchCommand { get; }
+        public RelayCommand OpenWeatherOptionsCommand { get; }
+        public RelayCommand OpenErrorLogCommand { get; }
+        public RelayCommand CloseUpdateWindowCommand { get; }
+        public RelayCommand StartUpdateCommand { get; }
+        public RelayCommand CheckForUpdatesManualCommand { get; }
 
         public MainViewModel()
         {
@@ -134,6 +157,13 @@ namespace PointedWaymarks.ViewModels
             SplitTrackCommand = new RelayCommand(SplitActiveTrackAtSelectedPoint, () => ActiveTrack != null && SelectedTrackPoints.Count == 1);
             ReverseTrackCommand = new RelayCommand(ReverseActiveTrack, () => ActiveTrack != null);
             SimplifyTrackCommand = new RelayCommand(SimplifyActiveTrack, () => ActiveTrack != null);
+            ToggleToolsMenuCommand = new RelayCommand(() => IsToolsMenuOpen = !IsToolsMenuOpen);
+            CloseToolsMenuCommand = new RelayCommand(() => IsToolsMenuOpen = false);
+            SimplifyWithToleranceCommand = new RelayCommand(SimplifyWithTolerance, () => ActiveTrack != null && ActiveTrack.Points.Count >= 3);
+            AddEndToBeginningCommand = new RelayCommand(AddEndToBeginningActiveTrack, () => ActiveTrack != null && ActiveTrack.Points.Count >= 2);
+            SimplifyPaceCommand = new RelayCommand(SimplifyPaceActiveTrack, () => ActiveTrack != null && ActiveTrack.Points.Count > 0);
+            ReplaceElevationsCommand = new RelayCommand(() => _ = ReplaceElevationsActiveTrackAsync(), () => ActiveTrack != null && ActiveTrack.Points.Count > 0);
+            ClearPointsWithoutLocationCommand = new RelayCommand(ClearPointsWithoutLocationActiveTrack, () => ActiveTrack != null && ActiveTrack.Points.Count > 0);
 
             AddWaypointCommand = new RelayCommand(AddNewWaypointDefault, () => ActiveDocument != null);
             DeleteActiveWaypointCommand = new RelayCommand(DeleteActiveWaypoint, () => ActiveWaypoint != null && ActiveDocument != null);
@@ -152,6 +182,21 @@ namespace PointedWaymarks.ViewModels
             ToggleRightPanelCommand = new RelayCommand(() => IsRightPanelOpen = !IsRightPanelOpen);
             ToggleBottomPanelCommand = new RelayCommand(() => IsBottomPanelOpen = !IsBottomPanelOpen);
             TogglePmTilesConfigCommand = new RelayCommand(() => IsPmTilesConfigOpen = !IsPmTilesConfigOpen);
+            TogglePmTilesSettingsCommand = new RelayCommand(() => IsPmTilesSettingsOpen = !IsPmTilesSettingsOpen);
+            CloseUpdateWindowCommand = new RelayCommand(() =>
+            {
+                if (!IsDownloadingUpdate)
+                {
+                    IsUpdateWindowOpen = false;
+                }
+            }, () => !IsDownloadingUpdate);
+            StartUpdateCommand = new RelayCommand(() => _ = StartUpdateAsync());
+            CheckForUpdatesManualCommand = new RelayCommand(() => _ = CheckForUpdatesAsync(silent: false));
+            OpenGeoNamesSearchCommand = new RelayCommand(() => OpenGeoNamesSearchRequested?.Invoke(this, EventArgs.Empty));
+            OpenWeatherOptionsCommand = new RelayCommand(() => OpenWeatherOptionsRequested?.Invoke(this, EventArgs.Empty));
+            OpenErrorLogCommand = new RelayCommand(() => OpenErrorLogRequested?.Invoke(this, EventArgs.Empty));
+
+            GeoNamesService.ConfigurationChanged += (_, _) => RefreshSearchButtonVisibility();
 
             LayerOptions.LayerSettingsChanged += (_, _) => RequestMapRefresh();
 
@@ -168,6 +213,10 @@ namespace PointedWaymarks.ViewModels
                         {
                             w.PropertyChanged += OnWaypointPropertyChanged;
                         }
+                        foreach (var t in doc.Tracks)
+                        {
+                            t.PropertyChanged += OnTrackPropertyChanged;
+                        }
                     }
                 }
                 if (e.OldItems != null)
@@ -181,6 +230,10 @@ namespace PointedWaymarks.ViewModels
                         {
                             w.PropertyChanged -= OnWaypointPropertyChanged;
                         }
+                        foreach (var t in doc.Tracks)
+                        {
+                            t.PropertyChanged -= OnTrackPropertyChanged;
+                        }
                     }
                 }
                 OnPropertyChanged(nameof(HasNoOpenDocuments));
@@ -190,9 +243,34 @@ namespace PointedWaymarks.ViewModels
 
         private void OnDocumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(TrackDocument.IsVisible) ||
-                e.PropertyName == nameof(TrackDocument.Color))
+            if (e.PropertyName == nameof(TrackDocument.IsVisible))
             {
+                if (sender is TrackDocument doc && !doc.IsVisible)
+                {
+                    if (ActiveTrack != null && doc.Tracks.Contains(ActiveTrack))
+                    {
+                        ActiveTrack = null;
+                    }
+                }
+                RequestMapRefresh();
+            }
+            else if (e.PropertyName == nameof(TrackDocument.Color))
+            {
+                RequestMapRefresh();
+            }
+        }
+
+        private void OnTrackPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(TrackModel.IsVisible))
+            {
+                if (sender is TrackModel trk && !trk.IsVisible)
+                {
+                    if (ActiveTrack == trk)
+                    {
+                        ActiveTrack = null;
+                    }
+                }
                 RequestMapRefresh();
             }
         }
@@ -219,6 +297,20 @@ namespace PointedWaymarks.ViewModels
 
         private void OnDocumentTracksChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
+            if (e.NewItems != null)
+            {
+                foreach (TrackModel trk in e.NewItems)
+                {
+                    trk.PropertyChanged += OnTrackPropertyChanged;
+                }
+            }
+            if (e.OldItems != null)
+            {
+                foreach (TrackModel trk in e.OldItems)
+                {
+                    trk.PropertyChanged -= OnTrackPropertyChanged;
+                }
+            }
             UpdateProjectedWaypoints();
             RequestMapRefresh();
         }
@@ -262,12 +354,12 @@ namespace PointedWaymarks.ViewModels
                     AddWaypointCommand.RaiseCanExecuteChanged();
 
                     // Update active track and waypoint
-                    if (_activeDocument?.Tracks.Count > 0)
+                    if (_activeDocument?.IsVisible == true && _activeDocument?.Tracks.Count > 0)
                     {
                         ActiveWaypoint = null;
                         ActiveTrack = _activeDocument.Tracks[0];
                     }
-                    else if (_activeDocument?.Waypoints.Count > 0)
+                    else if (_activeDocument?.IsVisible == true && _activeDocument?.Waypoints.Count > 0)
                     {
                         ActiveTrack = null;
                         ActiveWaypoint = _activeDocument.Waypoints[0];
@@ -327,6 +419,11 @@ namespace PointedWaymarks.ViewModels
                     ZoomToActiveTrackCommand.RaiseCanExecuteChanged();
                     ReverseTrackCommand.RaiseCanExecuteChanged();
                     SimplifyTrackCommand.RaiseCanExecuteChanged();
+                    SimplifyWithToleranceCommand.RaiseCanExecuteChanged();
+                    AddEndToBeginningCommand.RaiseCanExecuteChanged();
+                    SimplifyPaceCommand.RaiseCanExecuteChanged();
+                    ReplaceElevationsCommand.RaiseCanExecuteChanged();
+                    ClearPointsWithoutLocationCommand.RaiseCanExecuteChanged();
 
                     UpdateProjectedWaypoints();
                     RequestMapRefresh();
@@ -516,6 +613,94 @@ namespace PointedWaymarks.ViewModels
             set { if (_isPmTilesConfigOpen != value) { _isPmTilesConfigOpen = value; OnPropertyChanged(nameof(IsPmTilesConfigOpen)); } }
         }
 
+        public bool IsPmTilesSettingsOpen
+        {
+            get => _isPmTilesSettingsOpen;
+            set { if (_isPmTilesSettingsOpen != value) { _isPmTilesSettingsOpen = value; OnPropertyChanged(nameof(IsPmTilesSettingsOpen)); } }
+        }
+
+        public bool IsToolsMenuOpen
+        {
+            get => _isToolsMenuOpen;
+            set
+            {
+                if (_isToolsMenuOpen != value)
+                {
+                    _isToolsMenuOpen = value;
+                    OnPropertyChanged(nameof(IsToolsMenuOpen));
+                    OnPropertyChanged(nameof(ToolsMenuVisibility));
+                }
+            }
+        }
+
+        public Visibility ToolsMenuVisibility => IsToolsMenuOpen ? Visibility.Visible : Visibility.Collapsed;
+
+        public double SimplifyToleranceFeet
+        {
+            get => _simplifyToleranceFeet;
+            set
+            {
+                if (Math.Abs(_simplifyToleranceFeet - value) > 1e-2)
+                {
+                    _simplifyToleranceFeet = value;
+                    _simplifyToleranceFeetText = value.ToString("G");
+                    OnPropertyChanged(nameof(SimplifyToleranceFeet));
+                    OnPropertyChanged(nameof(SimplifyToleranceFeetText));
+                }
+            }
+        }
+
+        public string SimplifyToleranceFeetText
+        {
+            get => _simplifyToleranceFeetText;
+            set
+            {
+                if (_simplifyToleranceFeetText != value)
+                {
+                    _simplifyToleranceFeetText = value;
+                    if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                    {
+                        _simplifyToleranceFeet = parsed;
+                        OnPropertyChanged(nameof(SimplifyToleranceFeet));
+                    }
+                    OnPropertyChanged(nameof(SimplifyToleranceFeetText));
+                }
+            }
+        }
+
+        public double SimplifyPaceMph
+        {
+            get => _simplifyPaceMph;
+            set
+            {
+                if (Math.Abs(_simplifyPaceMph - value) > 1e-2)
+                {
+                    _simplifyPaceMph = value;
+                    _simplifyPaceMphText = value.ToString("G");
+                    OnPropertyChanged(nameof(SimplifyPaceMph));
+                    OnPropertyChanged(nameof(SimplifyPaceMphText));
+                }
+            }
+        }
+
+        public string SimplifyPaceMphText
+        {
+            get => _simplifyPaceMphText;
+            set
+            {
+                if (_simplifyPaceMphText != value)
+                {
+                    _simplifyPaceMphText = value;
+                    if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                    {
+                        _simplifyPaceMph = parsed;
+                        OnPropertyChanged(nameof(SimplifyPaceMph));
+                    }
+                    OnPropertyChanged(nameof(SimplifyPaceMphText));
+                }
+            }
+        }
+
         public double BufferDistanceMeters
         {
             get => _bufferDistanceMeters;
@@ -575,7 +760,7 @@ namespace PointedWaymarks.ViewModels
             }
         }
 
-        public async Task LoadFromStreamAsync(Stream stream, string fileName)
+        public async Task LoadFromStreamAsync(Stream stream, string fileName, bool zoomToTrack = true)
         {
             try
             {
@@ -603,7 +788,10 @@ namespace PointedWaymarks.ViewModels
                 CloseAllCommand.RaiseCanExecuteChanged();
                 ZoomToAllCommand.RaiseCanExecuteChanged();
 
-                ZoomToActiveTrack();
+                if (zoomToTrack)
+                {
+                    ZoomToActiveTrack();
+                }
             }
             catch (Exception ex)
             {
@@ -611,7 +799,7 @@ namespace PointedWaymarks.ViewModels
             }
         }
 
-        public async Task LoadSampleTrackAsync()
+        public async Task LoadSampleTrackAsync(bool zoomToTrack = true)
         {
             try
             {
@@ -625,7 +813,7 @@ namespace PointedWaymarks.ViewModels
                     using var stream = assembly.GetManifestResourceStream(resourceName);
                     if (stream != null)
                     {
-                        await LoadFromStreamAsync(stream, "SampleGrandCanyon.gpx");
+                        await LoadFromStreamAsync(stream, "SampleGrandCanyon.gpx", zoomToTrack);
                         return;
                     }
                 }
@@ -635,7 +823,7 @@ namespace PointedWaymarks.ViewModels
                 if (File.Exists(localPath))
                 {
                     using var stream = File.OpenRead(localPath);
-                    await LoadFromStreamAsync(stream, "SampleGrandCanyon.gpx");
+                    await LoadFromStreamAsync(stream, "SampleGrandCanyon.gpx", zoomToTrack);
                     return;
                 }
 
@@ -890,9 +1078,38 @@ namespace PointedWaymarks.ViewModels
 
         public void ReverseActiveTrack()
         {
-            if (ActiveTrack == null || ActiveDocument == null) return;
+            if (ActiveTrack == null || ActiveDocument == null || ActiveTrack.Points.Count < 2) return;
 
-            var cmd = new ReverseTrackCommand(ActiveTrack, () =>
+            var points = ActiveTrack.Points;
+            int n = points.Count;
+            var originalPoints = points.Select(p => p.Clone()).ToList();
+            var reversedPoints = points.Select(p => p.Clone()).Reverse().ToList();
+
+            DateTime baseTime = originalPoints.FirstOrDefault(p => p.Time.HasValue)?.Time ?? DateTime.Today.AddHours(8);
+            reversedPoints[0].Time = baseTime;
+
+            for (int k = 1; k < n; k++)
+            {
+                var origPrev = originalPoints[n - k];
+                var origCurr = originalPoints[n - 1 - k];
+
+                TimeSpan delta = TimeSpan.FromSeconds(1);
+                if (origPrev.Time.HasValue && origCurr.Time.HasValue && origPrev.Time.Value > origCurr.Time.Value)
+                {
+                    delta = origPrev.Time.Value - origCurr.Time.Value;
+                    if (delta <= TimeSpan.Zero) delta = TimeSpan.FromSeconds(1);
+                }
+                else
+                {
+                    double distMeters = TrackModel.HaversineMeters(origPrev.Latitude, origPrev.Longitude, origCurr.Latitude, origCurr.Longitude);
+                    double seconds = distMeters / 0.89408; // ~2.0 mph
+                    delta = TimeSpan.FromSeconds(Math.Max(1.0, seconds));
+                }
+
+                reversedPoints[k].Time = reversedPoints[k - 1].Time.Value.Add(delta);
+            }
+
+            var cmd = new ReplaceTrackPointsCommand(ActiveTrack, originalPoints, reversedPoints, "Reverse Track", () =>
             {
                 ActiveDocument.MarkDirty();
                 UpdateProjectedWaypoints();
@@ -901,28 +1118,206 @@ namespace PointedWaymarks.ViewModels
             });
 
             UndoRedo.ExecuteCommand(cmd);
-            StatusMessage = $"Reversed direction of '{ActiveTrack.Name}'.";
+            StatusMessage = $"Reversed direction of '{ActiveTrack.Name}' ({reversedPoints.Count} points) with forward timestamps.";
+            IsToolsMenuOpen = false;
         }
 
-        public void SimplifyActiveTrack()
+        public void AddEndToBeginningActiveTrack()
         {
-            if (ActiveTrack == null || ActiveTrack.Points.Count < 3 || ActiveDocument == null) return;
+            if (ActiveTrack == null || ActiveDocument == null || ActiveTrack.Points.Count < 2) return;
 
-            int origCount = ActiveTrack.Points.Count;
-            // Douglas-Peucker reduction with ~5m tolerance
-            var simplified = DouglasPeucker(ActiveTrack.Points.ToList(), 0.00005);
-            if (simplified.Count >= origCount)
+            var points = ActiveTrack.Points;
+            int n = points.Count;
+            var originalPoints = points.Select(p => p.Clone()).ToList();
+            var reversedPoints = points.Select(p => p.Clone()).Reverse().ToList();
+
+            DateTime lastTime = originalPoints[n - 1].Time ?? (originalPoints.FirstOrDefault(p => p.Time.HasValue)?.Time ?? DateTime.Today.AddHours(8));
+            reversedPoints[0].Time = lastTime.AddSeconds(1);
+
+            for (int k = 1; k < n; k++)
             {
-                StatusMessage = "Track is already maximally simplified.";
+                var origPrev = originalPoints[n - k];
+                var origCurr = originalPoints[n - 1 - k];
+
+                TimeSpan delta = TimeSpan.FromSeconds(1);
+                if (origPrev.Time.HasValue && origCurr.Time.HasValue && origPrev.Time.Value > origCurr.Time.Value)
+                {
+                    delta = origPrev.Time.Value - origCurr.Time.Value;
+                    if (delta <= TimeSpan.Zero) delta = TimeSpan.FromSeconds(1);
+                }
+                else
+                {
+                    double distMeters = TrackModel.HaversineMeters(origPrev.Latitude, origPrev.Longitude, origCurr.Latitude, origCurr.Longitude);
+                    double seconds = distMeters / 0.89408; // ~2.0 mph
+                    delta = TimeSpan.FromSeconds(Math.Max(1.0, seconds));
+                }
+
+                reversedPoints[k].Time = reversedPoints[k - 1].Time.Value.Add(delta);
+            }
+
+            foreach (var rp in reversedPoints)
+            {
+                rp.RawData = null;
+            }
+
+            var combinedPoints = originalPoints.Select(p => p.Clone()).Concat(reversedPoints).ToList();
+
+            var cmd = new ReplaceTrackPointsCommand(ActiveTrack, originalPoints, combinedPoints, "Add End to Beginning", () =>
+            {
+                ActiveDocument.MarkDirty();
+                UpdateProjectedWaypoints();
+                SyncTrackEditingMap();
+                RequestMapRefresh();
+            });
+
+            UndoRedo.ExecuteCommand(cmd);
+            StatusMessage = $"Added End to Beginning: out-and-back trail created ({combinedPoints.Count} points).";
+            IsToolsMenuOpen = false;
+        }
+
+        public void SimplifyPaceActiveTrack()
+        {
+            if (ActiveTrack == null || ActiveDocument == null || ActiveTrack.Points.Count == 0) return;
+
+            double mph = SimplifyPaceMph;
+            if (mph <= 0.05) mph = 2.5;
+
+            var points = ActiveTrack.Points;
+            int n = points.Count;
+            var originalPoints = points.Select(p => p.Clone()).ToList();
+            var newPoints = points.Select(p => p.Clone()).ToList();
+
+            double speedMps = mph * 0.44704; // 1 mph = 0.44704 m/s
+            DateTime current = originalPoints[0].Time ?? DateTime.Today.AddHours(8);
+            newPoints[0].Time = current;
+
+            for (int i = 1; i < n; i++)
+            {
+                double distMeters = TrackModel.HaversineMeters(
+                    newPoints[i - 1].Latitude, newPoints[i - 1].Longitude,
+                    newPoints[i].Latitude, newPoints[i].Longitude);
+
+                double seconds = distMeters / speedMps;
+                if (seconds < 1.0) seconds = 1.0;
+
+                current = current.Add(TimeSpan.FromSeconds(seconds));
+                newPoints[i].Time = current;
+            }
+
+            var cmd = new ReplaceTrackPointsCommand(ActiveTrack, originalPoints, newPoints, $"Simplify Pace ({mph:F1} mph)", () =>
+            {
+                ActiveDocument.MarkDirty();
+                UpdateProjectedWaypoints();
+                SyncTrackEditingMap();
+                RequestMapRefresh();
+            });
+
+            UndoRedo.ExecuteCommand(cmd);
+            StatusMessage = $"Standardized pace across {newPoints.Count} points to {mph:F1} mph.";
+            IsToolsMenuOpen = false;
+        }
+
+        public async Task ReplaceElevationsActiveTrackAsync()
+        {
+            if (ActiveTrack == null || ActiveDocument == null || ActiveTrack.Points.Count == 0) return;
+
+            StatusMessage = "Querying DEM elevation tiles...";
+            IsToolsMenuOpen = false;
+
+            try
+            {
+                var points = ActiveTrack.Points;
+                var requiredTileKeys = points
+                    .Select(p => HgtTile.GetTileKey(p.Latitude, p.Longitude))
+                    .Distinct()
+                    .OrderBy(k => k)
+                    .ToList();
+
+                var loadedTiles = new Dictionary<string, HgtTile>(StringComparer.OrdinalIgnoreCase);
+                var missingTiles = new List<string>();
+
+                for (int i = 0; i < requiredTileKeys.Count; i++)
+                {
+                    string key = requiredTileKeys[i];
+                    StatusMessage = $"Loading DEM tile {key} ({i + 1}/{requiredTileKeys.Count})...";
+                    var tile = await DemService.GetOrLoadTileAsync(key);
+                    if (tile == null)
+                    {
+                        missingTiles.Add(key);
+                    }
+                    else
+                    {
+                        loadedTiles[key] = tile;
+                    }
+                }
+
+                if (missingTiles.Count > 0)
+                {
+                    StatusMessage = $"DEM elevation replacement failed: Missing tile(s) {string.Join(", ", missingTiles)}.";
+                    return;
+                }
+
+                var originalPoints = points.Select(p => p.Clone()).ToList();
+                var newPoints = points.Select(p => p.Clone()).ToList();
+                int updatedCount = 0;
+
+                foreach (var pt in newPoints)
+                {
+                    string key = HgtTile.GetTileKey(pt.Latitude, pt.Longitude);
+                    if (loadedTiles.TryGetValue(key, out var tile))
+                    {
+                        var newElev = tile.GetElevation(pt.Latitude, pt.Longitude);
+                        if (newElev.HasValue)
+                        {
+                            pt.Elevation = Math.Round(newElev.Value, 1);
+                            updatedCount++;
+                        }
+                    }
+                }
+
+                var cmd = new ReplaceTrackPointsCommand(ActiveTrack, originalPoints, newPoints, $"Replace Elevations ({updatedCount} pts)", () =>
+                {
+                    ActiveDocument.MarkDirty();
+                    UpdateProjectedWaypoints();
+                    SyncTrackEditingMap();
+                    RequestMapRefresh();
+                });
+
+                UndoRedo.ExecuteCommand(cmd);
+                StatusMessage = $"Replaced elevations for {updatedCount} points from {loadedTiles.Count} DEM tile(s).";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Failed to replace elevations: {ex.Message}";
+            }
+        }
+
+        public void ClearPointsWithoutLocationActiveTrack()
+        {
+            if (ActiveTrack == null || ActiveDocument == null || ActiveTrack.Points.Count == 0) return;
+
+            var points = ActiveTrack.Points;
+            int originalCount = points.Count;
+
+            static bool IsValid(TrackPointModel p) =>
+                !double.IsNaN(p.Latitude) && !double.IsNaN(p.Longitude) &&
+                !double.IsInfinity(p.Latitude) && !double.IsInfinity(p.Longitude) &&
+                (Math.Abs(p.Latitude) > 1e-6 || Math.Abs(p.Longitude) > 1e-6) &&
+                p.Latitude >= -90.0 && p.Latitude <= 90.0 &&
+                p.Longitude >= -180.0 && p.Longitude <= 180.0;
+
+            var validPoints = points.Where(IsValid).Select(p => p.Clone()).ToList();
+            int removed = originalCount - validPoints.Count;
+
+            if (removed == 0)
+            {
+                StatusMessage = "All track points have valid geographic coordinates.";
+                IsToolsMenuOpen = false;
                 return;
             }
 
-            var removed = ActiveTrack.Points
-                .Where(p => !simplified.Contains(p))
-                .Select(p => (p.Index, p.Clone()))
-                .ToList();
-
-            var cmd = new DeleteTrackPointsCommand(ActiveTrack, removed, () =>
+            var originalPoints = points.Select(p => p.Clone()).ToList();
+            var cmd = new ReplaceTrackPointsCommand(ActiveTrack, originalPoints, validPoints, $"Clear {removed} pts w/o location", () =>
             {
                 ActiveDocument.MarkDirty();
                 UpdateProjectedWaypoints();
@@ -931,8 +1326,80 @@ namespace PointedWaymarks.ViewModels
             });
 
             UndoRedo.ExecuteCommand(cmd);
-            StatusMessage = $"Simplified track from {origCount} to {ActiveTrack.Points.Count} points.";
+            StatusMessage = $"Cleared {removed} point(s) without valid location ({validPoints.Count} points remaining).";
+            IsToolsMenuOpen = false;
         }
+
+        public void SimplifyWithTolerance()
+        {
+            if (ActiveTrack == null || ActiveTrack.Points.Count < 3 || ActiveDocument == null) return;
+            double tolFeet = SimplifyToleranceFeet;
+            if (tolFeet <= 0.1) tolFeet = 1.0;
+
+            int originalCount = ActiveTrack.Points.Count;
+            var points = ActiveTrack.Points;
+
+            double lat0 = points[0].Latitude;
+            double lon0 = points[0].Longitude;
+            double degToRad = Math.PI / 180.0;
+            double R = 6378137.0; // Earth radius in meters
+            double cosLat = Math.Cos(lat0 * degToRad);
+
+            var coords = new NetTopologySuite.Geometries.Coordinate[originalCount];
+            for (int i = 0; i < originalCount; i++)
+            {
+                double x = R * (points[i].Longitude - lon0) * degToRad * cosLat;
+                double y = R * (points[i].Latitude - lat0) * degToRad;
+                coords[i] = new NetTopologySuite.Geometries.Coordinate(x, y);
+            }
+
+            var lineString = NetTopologySuite.Geometries.GeometryFactory.Default.CreateLineString(coords);
+            double toleranceMeters = tolFeet * 0.3048;
+            var simplifiedGeom = NetTopologySuite.Simplify.DouglasPeuckerSimplifier.Simplify(lineString, toleranceMeters);
+            var resultCoords = simplifiedGeom.Coordinates;
+
+            int originalIdx = 0;
+            var keptPoints = new List<TrackPointModel>();
+            for (int i = 0; i < resultCoords.Length; i++)
+            {
+                var sc = resultCoords[i];
+                while (originalIdx < originalCount)
+                {
+                    double px = R * (points[originalIdx].Longitude - lon0) * degToRad * cosLat;
+                    double py = R * (points[originalIdx].Latitude - lat0) * degToRad;
+                    if (Math.Abs(px - sc.X) < 1e-4 && Math.Abs(py - sc.Y) < 1e-4)
+                    {
+                        keptPoints.Add(points[originalIdx].Clone());
+                        originalIdx++;
+                        break;
+                    }
+                    originalIdx++;
+                }
+            }
+
+            if (keptPoints.Count >= originalCount)
+            {
+                StatusMessage = $"Simplification at {tolFeet:F1} ft did not eliminate any points.";
+                IsToolsMenuOpen = false;
+                return;
+            }
+
+            var originalPoints = points.Select(p => p.Clone()).ToList();
+            var cmd = new ReplaceTrackPointsCommand(ActiveTrack, originalPoints, keptPoints, $"Simplify ({tolFeet:F1} ft)", () =>
+            {
+                ActiveDocument.MarkDirty();
+                UpdateProjectedWaypoints();
+                SyncTrackEditingMap();
+                RequestMapRefresh();
+            });
+
+            UndoRedo.ExecuteCommand(cmd);
+            int removed = originalCount - keptPoints.Count;
+            StatusMessage = $"Simplified track from {originalCount} to {keptPoints.Count} points ({removed} removed, tol: {tolFeet:F1} ft).";
+            IsToolsMenuOpen = false;
+        }
+
+        public void SimplifyActiveTrack() => SimplifyWithTolerance();
 
         private static List<TrackPointModel> DouglasPeucker(List<TrackPointModel> points, double epsilon)
         {
@@ -1412,7 +1879,418 @@ namespace PointedWaymarks.ViewModels
             public double newLon { get; set; }
         }
 
-        private void OnPropertyChanged(string name) =>
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        public Visibility SearchButtonVisibility => GeoNamesService.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
+        public void RefreshSearchButtonVisibility() => OnPropertyChanged(nameof(SearchButtonVisibility));
+
+        public void CenterOnLocation(double lat, double lon)
+        {
+            CenterOnPointRequested?.Invoke(this, (lat, lon));
+        }
+
+        #region Application Updates
+
+        private bool _isUpdateWindowOpen;
+        public bool IsUpdateWindowOpen
+        {
+            get => _isUpdateWindowOpen;
+            set
+            {
+                if (SetProperty(ref _isUpdateWindowOpen, value))
+                {
+                    OnPropertyChanged(nameof(UpdateWindowVisibility));
+                }
+            }
+        }
+
+        public Visibility UpdateWindowVisibility =>
+            IsUpdateWindowOpen ? Visibility.Visible : Visibility.Collapsed;
+
+        private SoftwareReleaseEntry? _availableRelease;
+        public SoftwareReleaseEntry? AvailableRelease
+        {
+            get => _availableRelease;
+            set
+            {
+                if (SetProperty(ref _availableRelease, value))
+                {
+                    StartUpdateCommand.RaiseCanExecuteChanged();
+                }
+            }
+        }
+
+        private string _updateCurrentVersion = "Unknown";
+        public string UpdateCurrentVersion
+        {
+            get => _updateCurrentVersion;
+            set
+            {
+                if (SetProperty(ref _updateCurrentVersion, value))
+                {
+                    OnPropertyChanged(nameof(ShowNewVersionComparison));
+                    OnPropertyChanged(nameof(VersionComparisonVisibility));
+                    OnPropertyChanged(nameof(CurrentVersionColumnSpan));
+                }
+            }
+        }
+
+        private string _updateNewVersion = string.Empty;
+        public string UpdateNewVersion
+        {
+            get => _updateNewVersion;
+            set
+            {
+                if (SetProperty(ref _updateNewVersion, value))
+                {
+                    OnPropertyChanged(nameof(ShowNewVersionComparison));
+                    OnPropertyChanged(nameof(VersionComparisonVisibility));
+                    OnPropertyChanged(nameof(CurrentVersionColumnSpan));
+                }
+            }
+        }
+
+        public bool ShowNewVersionComparison
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(UpdateNewVersion)) return false;
+                if (string.Equals(UpdateNewVersion, "Unavailable", StringComparison.OrdinalIgnoreCase)) return false;
+                if (string.Equals(UpdateNewVersion, "...", StringComparison.OrdinalIgnoreCase)) return false;
+                if (string.Equals(UpdateNewVersion, "Latest", StringComparison.OrdinalIgnoreCase)) return false;
+                if (string.IsNullOrWhiteSpace(UpdateCurrentVersion)) return false;
+
+                var cur = UpdateCurrentVersion.Trim();
+                var nw = UpdateNewVersion.Trim();
+
+                if (string.Equals(cur, nw, StringComparison.OrdinalIgnoreCase)) return false;
+
+                if (DateTime.TryParse(cur, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dtCur) &&
+                    DateTime.TryParse(nw, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dtNw) &&
+                    dtCur == dtNw)
+                {
+                    return false;
+                }
+
+                return true;
+            }
+        }
+
+        public Visibility VersionComparisonVisibility =>
+            ShowNewVersionComparison ? Visibility.Visible : Visibility.Collapsed;
+
+        public int CurrentVersionColumnSpan => ShowNewVersionComparison ? 1 : 3;
+
+        private string _updateInstallerFileName = string.Empty;
+        public string UpdateInstallerFileName
+        {
+            get => _updateInstallerFileName;
+            set => SetProperty(ref _updateInstallerFileName, value);
+        }
+
+        private string _updateWindowTitle = "Pointed Waymarks Updates";
+        public string UpdateWindowTitle
+        {
+            get => _updateWindowTitle;
+            set => SetProperty(ref _updateWindowTitle, value);
+        }
+
+        private string _updateDismissButtonText = "Close";
+        public string UpdateDismissButtonText
+        {
+            get => _updateDismissButtonText;
+            set => SetProperty(ref _updateDismissButtonText, value);
+        }
+
+        private Visibility _updateButtonVisibility = Visibility.Visible;
+        public Visibility UpdateButtonVisibility
+        {
+            get => _updateButtonVisibility;
+            set => SetProperty(ref _updateButtonVisibility, value);
+        }
+
+        private Visibility _updateInstallerInfoVisibility = Visibility.Visible;
+        public Visibility UpdateInstallerInfoVisibility
+        {
+            get => _updateInstallerInfoVisibility;
+            set => SetProperty(ref _updateInstallerInfoVisibility, value);
+        }
+
+        private string _updateStatusMessage = "A newer version of Pointed Waymarks is available.";
+        public string UpdateStatusMessage
+        {
+            get => _updateStatusMessage;
+            set => SetProperty(ref _updateStatusMessage, value);
+        }
+
+        private string _updatePackageInstructionText = "Click 'Update Now' to download and run the installer.";
+        public string UpdatePackageInstructionText
+        {
+            get => _updatePackageInstructionText;
+            set => SetProperty(ref _updatePackageInstructionText, value);
+        }
+
+        private Visibility _updateSavedLocationVisibility = Visibility.Collapsed;
+        public Visibility UpdateSavedLocationVisibility
+        {
+            get => _updateSavedLocationVisibility;
+            set => SetProperty(ref _updateSavedLocationVisibility, value);
+        }
+
+        private string _updateDownloadedPath = string.Empty;
+        public string UpdateDownloadedPath
+        {
+            get => _updateDownloadedPath;
+            set => SetProperty(ref _updateDownloadedPath, value);
+        }
+
+        private bool _isDownloadingUpdate;
+        public bool IsDownloadingUpdate
+        {
+            get => _isDownloadingUpdate;
+            set
+            {
+                if (SetProperty(ref _isDownloadingUpdate, value))
+                {
+                    OnPropertyChanged(nameof(IsNotDownloadingUpdate));
+                    OnPropertyChanged(nameof(DownloadSectionVisibility));
+                    OnPropertyChanged(nameof(UpdateActionButtonText));
+                    StartUpdateCommand.RaiseCanExecuteChanged();
+                    CloseUpdateWindowCommand.RaiseCanExecuteChanged();
+                }
+            }
+        }
+
+        public bool IsNotDownloadingUpdate => !IsDownloadingUpdate;
+
+        public Visibility DownloadSectionVisibility => IsDownloadingUpdate ? Visibility.Visible : Visibility.Collapsed;
+
+        private string _updateActionButtonText = "Download & Install Now";
+        public string UpdateActionButtonText
+        {
+            get => IsDownloadingUpdate ? "Downloading..." : _updateActionButtonText;
+            set => SetProperty(ref _updateActionButtonText, value);
+        }
+
+        private double _updateDownloadPercent;
+        public double UpdateDownloadPercent
+        {
+            get => _updateDownloadPercent;
+            set => SetProperty(ref _updateDownloadPercent, value);
+        }
+
+        private string _updateDownloadProgressText = "0%";
+        public string UpdateDownloadProgressText
+        {
+            get => _updateDownloadProgressText;
+            set => SetProperty(ref _updateDownloadProgressText, value);
+        }
+
+        private string _downloadOperationStatus = "Connecting...";
+        public string DownloadOperationStatus
+        {
+            get => _downloadOperationStatus;
+            set => SetProperty(ref _downloadOperationStatus, value);
+        }
+
+        private bool _isUpdateFailed;
+        public bool IsUpdateFailed
+        {
+            get => _isUpdateFailed;
+            set
+            {
+                if (SetProperty(ref _isUpdateFailed, value))
+                {
+                    OnPropertyChanged(nameof(UpdateErrorVisibility));
+                }
+            }
+        }
+
+        public Visibility UpdateErrorVisibility => _isUpdateFailed ? Visibility.Visible : Visibility.Collapsed;
+
+        private string _updateErrorMessage = string.Empty;
+        public string UpdateErrorMessage
+        {
+            get => _updateErrorMessage;
+            set => SetProperty(ref _updateErrorMessage, value);
+        }
+
+        public async Task CheckForUpdatesAsync(bool silent = true)
+        {
+            try
+            {
+                if (!silent)
+                {
+                    UpdateWindowTitle = "Checking for Updates...";
+                    UpdateStatusMessage = "Connecting to update server and checking installed version...";
+                    UpdateCurrentVersion = "Checking...";
+                    UpdateNewVersion = "...";
+                    UpdateInstallerFileName = string.Empty;
+                    UpdateInstallerInfoVisibility = Visibility.Collapsed;
+                    UpdateButtonVisibility = Visibility.Collapsed;
+                    UpdateSavedLocationVisibility = Visibility.Collapsed;
+                    UpdateDismissButtonText = "Close";
+                    IsUpdateFailed = false;
+                    UpdateErrorMessage = string.Empty;
+                    IsDownloadingUpdate = false;
+                    IsUpdateWindowOpen = true;
+                }
+
+                var result = await AppUpdateService.CheckForUpdatesAsync();
+
+                var probeSummary = result.ProbedDirectories.Count > 0
+                    ? string.Join("; ", result.ProbedDirectories)
+                    : "(none)";
+
+                AvailableRelease = result.AvailableRelease;
+                UpdateCurrentVersion = !string.IsNullOrEmpty(result.InstalledVersionString)
+                    ? result.InstalledVersionString
+                    : "Unversioned / Dev";
+                UpdateNewVersion = result.AvailableRelease?.ApplicationVersion ?? "Unavailable";
+                UpdateInstallerFileName = result.AvailableRelease?.InstallerFileName ?? string.Empty;
+                IsUpdateFailed = false;
+                UpdateErrorMessage = string.Empty;
+                IsDownloadingUpdate = false;
+                UpdateDownloadPercent = 0;
+                UpdateDownloadProgressText = "0%";
+                UpdateSavedLocationVisibility = Visibility.Collapsed;
+                UpdateDownloadedPath = string.Empty;
+
+                UpdatePackageInstructionText =
+                    "When you click 'Update Now', the application will automatically download the installer, launch the setup wizard, and close this app so files update cleanly.";
+
+                if (result is { HasUpdate: true, AvailableRelease: not null })
+                {
+                    UpdateWindowTitle = "Pointed Waymarks Update Available";
+                    UpdateStatusMessage =
+                        $"A newer version of Pointed Waymarks is available ({result.AvailableRelease.ApplicationVersion}).";
+                    UpdateInstallerInfoVisibility = Visibility.Visible;
+                    UpdateButtonVisibility = Visibility.Visible;
+                    UpdateActionButtonText = "Download & Install Now";
+                    UpdateDismissButtonText = "Later / Dismiss";
+
+                    StartUpdateCommand.RaiseCanExecuteChanged();
+                    CloseUpdateWindowCommand.RaiseCanExecuteChanged();
+
+                    IsUpdateWindowOpen = true;
+                }
+                else if (result.IsDevelopmentOrPortableMode)
+                {
+                    UpdateWindowTitle = "Pointed Waymarks Version Status";
+                    UpdateStatusMessage =
+                        $"No installed version marker ({result.SearchPattern}) was found in probed directories:\n{probeSummary}\n\n" +
+                        (result.AvailableRelease != null
+                            ? $"The latest online release is {result.AvailableRelease.ApplicationVersion}."
+                            : "Could not find compatible releases in the online catalog.");
+
+                    UpdateInstallerInfoVisibility = result.AvailableRelease != null ? Visibility.Visible : Visibility.Collapsed;
+                    UpdateButtonVisibility = result.AvailableRelease != null ? Visibility.Visible : Visibility.Collapsed;
+                    UpdateActionButtonText = "Download & Install Latest";
+                    UpdateDismissButtonText = "Close";
+
+                    StartUpdateCommand.RaiseCanExecuteChanged();
+                    CloseUpdateWindowCommand.RaiseCanExecuteChanged();
+
+                    if (!silent)
+                    {
+                        IsUpdateWindowOpen = true;
+                    }
+                }
+                else
+                {
+                    UpdateWindowTitle = "Pointed Waymarks is Up to Date";
+                    UpdateStatusMessage = result.IsBrowser
+                        ? result.Message ?? "Pointed Waymarks is running live in the browser."
+                        : $"You are running the latest version of Pointed Waymarks ({result.InstalledVersionString}). No update is required.";
+                    UpdateInstallerInfoVisibility = Visibility.Collapsed;
+                    UpdateButtonVisibility = Visibility.Collapsed;
+                    UpdateDismissButtonText = "Close";
+
+                    CloseUpdateWindowCommand.RaiseCanExecuteChanged();
+
+                    if (!silent)
+                    {
+                        IsUpdateWindowOpen = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                var errMsg = $"Update check failed: {ex.Message}";
+                UpdateWindowTitle = "Update Check Failed";
+                UpdateStatusMessage = errMsg;
+                UpdateCurrentVersion = UpdateCurrentVersion ?? "Unknown";
+                UpdateNewVersion = "Unavailable";
+                UpdateInstallerInfoVisibility = Visibility.Collapsed;
+                UpdateButtonVisibility = Visibility.Collapsed;
+                UpdateDismissButtonText = "Close";
+                IsUpdateFailed = true;
+                UpdateErrorMessage = ex.Message;
+
+                if (!silent)
+                {
+                    IsUpdateWindowOpen = true;
+                }
+            }
+        }
+
+        public async Task StartUpdateAsync()
+        {
+            if (AvailableRelease == null || IsDownloadingUpdate) return;
+
+            IsDownloadingUpdate = true;
+            IsUpdateFailed = false;
+            UpdateErrorMessage = string.Empty;
+            UpdateDownloadPercent = 0;
+            UpdateDownloadProgressText = "0%";
+            UpdateSavedLocationVisibility = Visibility.Collapsed;
+            DownloadOperationStatus = "Connecting to update server...";
+
+            var progress = new Progress<(long bytesDownloaded, long totalBytes, double percent)>(p =>
+            {
+                UpdateDownloadPercent = Math.Round(p.percent, 1);
+                if (p.totalBytes > 0)
+                {
+                    UpdateDownloadProgressText =
+                        $"{p.bytesDownloaded / (1024.0 * 1024.0):F1} MB / {p.totalBytes / (1024.0 * 1024.0):F1} MB ({p.percent:F0}%)";
+                }
+                else
+                {
+                    UpdateDownloadProgressText = $"{p.bytesDownloaded / (1024.0 * 1024.0):F1} MB downloaded";
+                }
+            });
+
+            try
+            {
+                await AppUpdateService.DownloadAndExecuteInstallerAsync(
+                    AvailableRelease,
+                    progress,
+                    status => DownloadOperationStatus = status
+                );
+            }
+            catch (Exception ex)
+            {
+                IsDownloadingUpdate = false;
+                IsUpdateFailed = true;
+                UpdateErrorMessage = ex.Message;
+                UpdateActionButtonText = "Retry Download";
+            }
+        }
+
+        #endregion
+
+        protected bool SetProperty<T>(ref T storage, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(storage, value))
+                return false;
+
+            storage = value;
+            OnPropertyChanged(propertyName);
+            return true;
+        }
+
+        protected void OnPropertyChanged([System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+        {
+            if (propertyName != null)
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
     }
 }

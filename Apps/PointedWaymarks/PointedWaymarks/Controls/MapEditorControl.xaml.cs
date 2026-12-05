@@ -215,6 +215,18 @@ namespace PointedWaymarks.Controls
                         Dispatcher.BeginInvoke(() => _viewModel?.OnTrackPointsDeletedFromMap(fileId, trkId, indicesJson));
                     };
 
+                    var savedView = AppSettingsService.LoadMapViewState();
+                    bool hasSavedView = savedView != null;
+                    double initLat = savedView?.Lat ?? 36.0535;
+                    double initLon = savedView?.Lon ?? -112.1432;
+                    double initZoom = savedView?.Zoom ?? 13.0;
+                    string initBaseLayer = _viewModel?.LayerOptions.SelectedBaseLayer ?? AppSettingsService.LoadBaseLayer();
+
+                    Action<double, double, double> onCameraChanged = (lat, lon, zoom) =>
+                    {
+                        AppSettingsService.SaveMapViewState(lat, lon, zoom);
+                    };
+
                     Action onReady = () =>
                     {
                         try
@@ -225,10 +237,28 @@ namespace PointedWaymarks.Controls
                         catch { }
                         System.Diagnostics.Debug.WriteLine("[MapEditorControl] onReady callback fired!");
                         _isMapReady = true;
+
+                        var maptilerKey = AppSettingsService.LoadMapTilerApiKey();
+                        if (!string.IsNullOrEmpty(maptilerKey))
+                        {
+                            try
+                            {
+                                Interop.ExecuteJavaScriptVoid(@"
+                                    if (window.PointedWaymarksMap && window.PointedWaymarksMap.setMapTilerApiKey) {
+                                        window.PointedWaymarksMap.setMapTilerApiKey($0);
+                                    }
+                                ", maptilerKey);
+                            }
+                            catch { }
+                        }
+
                         Dispatcher.BeginInvoke(() =>
                         {
                             UpdateMapData();
-                            _viewModel?.ZoomToActiveTrack();
+                            if (!hasSavedView)
+                            {
+                                _viewModel?.ZoomToActiveTrack();
+                            }
                         });
                     };
 
@@ -262,7 +292,7 @@ namespace PointedWaymarks.Controls
                     };
 
                     string initScript = @"
-                        (function(container, onReadyCb, onMovedCb, onTrackCb, onWptCb, onWptMoveCb, onAddWptCb, onPtsSelCb, onPtsMoveCb, onPtInsCb, onPtsDelCb, onUndoCb, onRedoCb, onTrackHoverCb, onLogCb) {
+                        (function(container, onReadyCb, onMovedCb, onTrackCb, onWptCb, onWptMoveCb, onAddWptCb, onPtsSelCb, onPtsMoveCb, onPtInsCb, onPtsDelCb, onUndoCb, onRedoCb, onTrackHoverCb, onLogCb, onCameraChangedCb, initLat, initLon, initZoom, initBaseLayer) {
                             function tryInit(attempts) {
                                 attempts = attempts || 0;
                                 if (attempts === 0 || attempts % 20 === 0) {
@@ -275,15 +305,16 @@ namespace PointedWaymarks.Controls
 
                                 try {
                                     window.PointedWaymarksMap.init(container, {
-                                        lat: 36.0535,
-                                        lon: -112.1432,
-                                        zoom: 13,
-                                        baseLayer: 'topo'
+                                        lat: initLat,
+                                        lon: initLon,
+                                        zoom: initZoom,
+                                        baseLayer: initBaseLayer
                                     }, {
                                         onLog: onLogCb,
                                         onMapReady: function() {
                                             onReadyCb();
                                         },
+                                        onMapCameraChanged: onCameraChangedCb,
                                         onMapPointerMoved: onMovedCb,
                                         onTrackClicked: onTrackCb,
                                         onTrackHovered: onTrackHoverCb,
@@ -302,12 +333,13 @@ namespace PointedWaymarks.Controls
                                 }
                             }
                             tryInit(0);
-                        })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+                        })($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19);
                     ";
 
                     Interop.ExecuteJavaScriptVoid(initScript,
                         _containerDiv, onReady, onMoved, onTrackClicked, onWptClicked, onWptMoved,
-                        onAddWpt, onPtsSelected, onPtsMoved, onPtInserted, onPtsDeleted, onUndoReq, onRedoReq, onTrackHovered, onJsLog);
+                        onAddWpt, onPtsSelected, onPtsMoved, onPtInserted, onPtsDeleted, onUndoReq, onRedoReq, onTrackHovered, onJsLog,
+                        onCameraChanged, initLat, initLon, initZoom, initBaseLayer);
                 }
             }
             catch (Exception ex)
@@ -350,9 +382,9 @@ namespace PointedWaymarks.Controls
             try
             {
                 var baseLayer = _viewModel.LayerOptions.SelectedBaseLayer;
-                var styleFile = _viewModel.LayerOptions.SelectedStyle;
+                var styleFile = OfflineDataService.SelectedStyleFile;
                 var padus = _viewModel.LayerOptions.IsPadUsEnabled;
-                var terrain = _viewModel.LayerOptions.Is3dTerrainEnabled;
+                var terrain = true; // Always true per requirement
 
                 string? pmtilesJson = null;
                 if (OfflineDataService.IsPmTilesSupported)

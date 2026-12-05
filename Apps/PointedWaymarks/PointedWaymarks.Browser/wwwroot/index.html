@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="applibs/maplibre/maplibre-gl.css" />
     <script src="applibs/maplibre/pmtiles.js"></script>
     <script src="applibs/maplibre/maplibre-gl.js"></script>
+    <script src="applibs/maplibre/maptiler-weather.umd.min.js"></script>
     <script src="js/map-editor.js"></script>
     <script>
         (function () {
@@ -49,7 +50,7 @@
         (function () {
             const script = document.createElement('script');
             script.setAttribute('type', 'application/javascript');
-            script.setAttribute('src', 'libs/opensilver.js?date=' + new Date().toISOString());
+            script.setAttribute('src', 'libs/OpenSilver.js?date=' + new Date().toISOString());
             script.addEventListener('load', function () {
                 const scriptWebAssembly = document.createElement('script');
                 scriptWebAssembly.setAttribute('type', 'application/javascript');

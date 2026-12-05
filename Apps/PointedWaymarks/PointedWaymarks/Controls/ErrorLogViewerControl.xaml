@@ -1,0 +1,70 @@
+<UserControl x:Class="PointedWaymarks.Controls.ErrorLogViewerControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="520" d:DesignWidth="620">
+
+    <Grid x:Name="DialogRoot">
+        <Border x:Name="CardBorder" BorderThickness="1" CornerRadius="12" Padding="14,12"
+                HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="620" MaxHeight="520" Margin="10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- Header (Always visible at top) -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Divider -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Scrollable Log Content -->
+                    <RowDefinition Height="*" />
+                    <!-- Footer Actions -->
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 1. Header Bar -->
+                <Grid Grid.Row="0" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="📋" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TxtDialogTitle" Text="Application Error Log (Last 48 Hours)" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button x:Name="BtnCloseHeader" Grid.Column="1" Content="✕" Click="BtnClose_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="8,3" FontSize="11" FontWeight="Bold"
+                            ToolTipService.ToolTip="Close Error Log" />
+                </Grid>
+
+                <Border x:Name="Divider1" Grid.Row="1" Height="1" Margin="0,0,0,8" />
+
+                <!-- 2. Scrollable Items -->
+                <ScrollViewer Grid.Row="2" x:Name="LogScrollViewer"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Margin="0,0,0,8">
+                    <StackPanel x:Name="PanelErrorLogItems" Orientation="Vertical" />
+                </ScrollViewer>
+
+                <!-- 3. Footer Bar -->
+                <Grid Grid.Row="3" Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="BtnCopyLog" Content="📋 Copy to Clipboard" Click="BtnCopyLog_Click"
+                                Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="0,0,6,0" FontSize="11"
+                                ToolTipService.ToolTip="Copy entire error log to clipboard" />
+                        <Button x:Name="BtnClearLog" Content="🗑️ Clear Log" Click="BtnClearLog_Click"
+                                Style="{StaticResource PillButtonStyle}" Padding="10,5" FontSize="11"
+                                ToolTipService.ToolTip="Clear all recorded errors" />
+                    </StackPanel>
+
+                    <Button x:Name="BtnCloseBottom" Grid.Column="1" Content="Close" Click="BtnClose_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="16,6" FontSize="11" FontWeight="SemiBold" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

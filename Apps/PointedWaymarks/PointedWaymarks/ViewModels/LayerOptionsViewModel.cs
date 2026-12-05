@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using PointedWaymarks.Services;
@@ -10,24 +9,23 @@ namespace PointedWaymarks.ViewModels
     public class LayerOptionsViewModel : INotifyPropertyChanged
     {
         private string _selectedBaseLayer = "topo";
-        private string _selectedStyle = OfflineDataService.DefaultStyleFileName;
         private bool _isPadUsEnabled;
-        private bool _is3dTerrainEnabled;
         private bool _isHillshadeEnabled;
         private bool _isContoursEnabled;
         private bool _isWeatherEnabled;
-        private string? _selectedPmTilesFile;
 
         public event PropertyChangedEventHandler? PropertyChanged;
         public event EventHandler? LayerSettingsChanged;
 
-        public ObservableCollection<string> AvailableStyles { get; } = new();
-        public ObservableCollection<string> AvailablePmTilesFiles { get; } = new();
-
         public LayerOptionsViewModel()
         {
+            _selectedBaseLayer = AppSettingsService.LoadBaseLayer();
             RefreshAvailableFiles();
-            OfflineDataService.ConfigChanged += (_, _) => RefreshAvailableFiles();
+            OfflineDataService.ConfigChanged += (_, _) =>
+            {
+                RefreshAvailableFiles();
+                LayerSettingsChanged?.Invoke(this, EventArgs.Empty);
+            };
         }
 
         public string SelectedBaseLayer
@@ -35,39 +33,12 @@ namespace PointedWaymarks.ViewModels
             get => _selectedBaseLayer;
             set
             {
-                if (_selectedBaseLayer != value)
+                var normalized = AppSettingsService.NormalizeBaseLayer(value);
+                if (_selectedBaseLayer != normalized)
                 {
-                    _selectedBaseLayer = value;
+                    _selectedBaseLayer = normalized;
+                    AppSettingsService.SaveBaseLayer(normalized);
                     OnPropertyChanged(nameof(SelectedBaseLayer));
-                    LayerSettingsChanged?.Invoke(this, EventArgs.Empty);
-                }
-            }
-        }
-
-        public string SelectedStyle
-        {
-            get => _selectedStyle;
-            set
-            {
-                if (_selectedStyle != value)
-                {
-                    _selectedStyle = value;
-                    OfflineDataService.SelectedStyleFile = value;
-                    OnPropertyChanged(nameof(SelectedStyle));
-                    LayerSettingsChanged?.Invoke(this, EventArgs.Empty);
-                }
-            }
-        }
-
-        public string? SelectedPmTilesFile
-        {
-            get => _selectedPmTilesFile;
-            set
-            {
-                if (_selectedPmTilesFile != value)
-                {
-                    _selectedPmTilesFile = value;
-                    OnPropertyChanged(nameof(SelectedPmTilesFile));
                     LayerSettingsChanged?.Invoke(this, EventArgs.Empty);
                 }
             }
@@ -89,16 +60,8 @@ namespace PointedWaymarks.ViewModels
 
         public bool Is3dTerrainEnabled
         {
-            get => _is3dTerrainEnabled;
-            set
-            {
-                if (_is3dTerrainEnabled != value)
-                {
-                    _is3dTerrainEnabled = value;
-                    OnPropertyChanged(nameof(Is3dTerrainEnabled));
-                    LayerSettingsChanged?.Invoke(this, EventArgs.Empty);
-                }
-            }
+            get => true; // Always considered true per requirement
+            set { }
         }
 
         public bool IsHillshadeEnabled
@@ -149,31 +112,13 @@ namespace PointedWaymarks.ViewModels
             {
                 if (!OfflineDataService.IsPmTilesSupported) return "Offline PMTiles: Unsupported in Web browser";
                 var pmtiles = OfflineDataService.GetAvailablePmTileFiles();
-                return $"{pmtiles.Count} offline PMTiles available";
+                var activeCount = OfflineDataService.GetConfiguredLayers().Count(l => l.IsEnabled);
+                return $"{activeCount} enabled / {pmtiles.Count} offline PMTiles available";
             }
         }
 
         public void RefreshAvailableFiles()
         {
-            AvailableStyles.Clear();
-            var styles = OfflineDataService.GetAvailableStyleFiles();
-            foreach (var s in styles) AvailableStyles.Add(s);
-
-            if (!AvailableStyles.Contains(OfflineDataService.DefaultStyleFileName))
-            {
-                AvailableStyles.Insert(0, OfflineDataService.DefaultStyleFileName);
-            }
-
-            AvailablePmTilesFiles.Clear();
-            var pmtiles = OfflineDataService.GetAvailablePmTileFiles();
-            foreach (var f in pmtiles) AvailablePmTilesFiles.Add(f.FileName);
-
-            if (AvailablePmTilesFiles.Count > 0 && string.IsNullOrEmpty(_selectedPmTilesFile))
-            {
-                _selectedPmTilesFile = AvailablePmTilesFiles[0];
-                OnPropertyChanged(nameof(SelectedPmTilesFile));
-            }
-
             OnPropertyChanged(nameof(StorageSummaryText));
         }
 

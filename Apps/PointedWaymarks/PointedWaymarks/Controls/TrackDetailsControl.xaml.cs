@@ -1,10 +1,12 @@
 #nullable enable
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using OpenSilver;
 using PointedWaymarks.Models;
 using PointedWaymarks.ViewModels;
 
@@ -29,6 +31,7 @@ namespace PointedWaymarks.Controls
             {
                 HookViewModel(vm);
             }
+            UpdateTrackDropdownToolTip();
         }
 
         private void TrackDetailsControl_Unloaded(object sender, RoutedEventArgs e)
@@ -50,6 +53,7 @@ namespace PointedWaymarks.Controls
             _vm = vm;
             _vm.PropertyChanged += Vm_PropertyChanged;
             _vm.TrackPointsSelectionFromMap += Vm_TrackPointsSelectionFromMap;
+            UpdateTrackDropdownToolTip();
         }
 
         private void UnhookViewModel()
@@ -86,6 +90,10 @@ namespace PointedWaymarks.Controls
                     }
                 }
             }
+            else if (e.PropertyName == nameof(MainViewModel.ActiveDocument))
+            {
+                UpdateTrackDropdownToolTip();
+            }
             else if (e.PropertyName == nameof(MainViewModel.ActiveTrack) || e.PropertyName == nameof(MainViewModel.IsTrackEditingMode))
             {
                 _isSyncingSelection = true;
@@ -97,7 +105,61 @@ namespace PointedWaymarks.Controls
                 {
                     _isSyncingSelection = false;
                 }
+
+                if (e.PropertyName == nameof(MainViewModel.ActiveTrack))
+                {
+                    UpdateTrackDropdownToolTip();
+                }
             }
+        }
+
+        private void UpdateTrackDropdownToolTip()
+        {
+            if (CmbTracks == null) return;
+
+            var doc = _vm?.ActiveDocument;
+            var track = _vm?.ActiveTrack;
+
+            string? tip = null;
+            if (doc != null)
+            {
+                string fileName = !string.IsNullOrWhiteSpace(doc.FilePath) ? doc.FilePath! : doc.Name;
+                if (!string.IsNullOrWhiteSpace(fileName))
+                {
+                    if (track != null && !string.IsNullOrWhiteSpace(track.Name) &&
+                        !string.Equals(track.Name, Path.GetFileNameWithoutExtension(fileName), StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(track.Name, fileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        tip = $"{fileName}\nTrack: {track.Name}";
+                    }
+                    else
+                    {
+                        tip = fileName;
+                    }
+                }
+            }
+            else if (track != null && !string.IsNullOrWhiteSpace(track.Name))
+            {
+                tip = track.Name;
+            }
+
+            ToolTipService.SetToolTip(CmbTracks, tip);
+
+            try
+            {
+                object? dom = Interop.GetDiv(CmbTracks);
+                if (dom != null)
+                {
+                    Interop.ExecuteJavaScriptVoid(@"
+                        (function(el, title) {
+                            if (!el) return;
+                            if (title) el.title = title;
+                            else el.removeAttribute('title');
+                        })($0, $1);
+                    ", dom, tip ?? string.Empty);
+                }
+            }
+            catch { }
         }
 
         private void Vm_TrackPointsSelectionFromMap(object? sender, int[] indices)

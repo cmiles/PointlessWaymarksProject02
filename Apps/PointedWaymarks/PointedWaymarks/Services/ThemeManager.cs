@@ -156,6 +156,8 @@ namespace PointedWaymarks.Services
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PageBackground)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeaderBackground)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HeaderBorder)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardBackground)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardBorder)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MapOverlayBackground)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MapOverlayBorder)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextPrimary)));
@@ -168,6 +170,8 @@ namespace PointedWaymarks.Services
         public SolidColorBrush PageBackground => IsDark ? BrushDarkPageBg : BrushLightPageBg;
         public SolidColorBrush HeaderBackground => IsDark ? BrushDarkHeaderBg : BrushLightHeaderBg;
         public SolidColorBrush HeaderBorder => IsDark ? BrushDarkHeaderBorder : BrushLightHeaderBorder;
+        public SolidColorBrush CardBackground => IsDark ? BrushDarkCardBg : BrushLightCardBg;
+        public SolidColorBrush CardBorder => IsDark ? BrushDarkCardBorder : BrushLightCardBorder;
         public SolidColorBrush MapOverlayBackground => IsDark ? BrushDarkMapOverlayBg : BrushLightMapOverlayBg;
         public SolidColorBrush MapOverlayBorder => IsDark ? BrushDarkMapOverlayBorder : BrushLightMapOverlayBorder;
         public SolidColorBrush SplitBarBackground => IsDark ? BrushDarkSplitBarBg : BrushLightSplitBarBg;
@@ -197,6 +201,11 @@ namespace PointedWaymarks.Services
 
         public static readonly SolidColorBrush BrushLightHeaderBorder = new(Color.FromArgb(255, 226, 232, 240));
         public static readonly SolidColorBrush BrushDarkHeaderBorder = new(Color.FromArgb(255, 30, 41, 59));
+
+        public static readonly SolidColorBrush BrushLightCardBg = new(Color.FromArgb(255, 255, 255, 255));
+        public static readonly SolidColorBrush BrushDarkCardBg = new(Color.FromArgb(255, 30, 41, 59));
+        public static readonly SolidColorBrush BrushLightCardBorder = new(Color.FromArgb(255, 203, 213, 225));
+        public static readonly SolidColorBrush BrushDarkCardBorder = new(Color.FromArgb(255, 51, 65, 85));
 
         public static readonly SolidColorBrush BrushLightMapOverlayBg = new(Color.FromArgb(240, 255, 255, 255));
         public static readonly SolidColorBrush BrushDarkMapOverlayBg = new(Color.FromArgb(230, 15, 23, 42));

@@ -3,6 +3,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using PointedWaymarks.Services;
 
 namespace PointedWaymarks.Models
 {
@@ -12,6 +13,7 @@ namespace PointedWaymarks.Models
         private string _name = "Track";
         private string _description = string.Empty;
         private string _color = "#0284C7";
+        private bool _isVisible = true;
         private bool _isSelected;
         private bool _isEditing;
 
@@ -28,6 +30,45 @@ namespace PointedWaymarks.Models
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public ObservableCollection<TrackPointModel> Points { get; } = new();
+
+        public TrackModel()
+        {
+            AppSettingsService.UnitsChanged += (_, _) => NotifyUnitsChanged();
+        }
+
+        public string PrimaryDistanceText => AppSettingsService.LoadUnitsIsMetric()
+            ? $"{TotalDistanceKm:F2} km"
+            : $"{TotalDistanceMiles:F2} mi";
+
+        public string SecondaryDistanceText => AppSettingsService.LoadUnitsIsMetric()
+            ? $"{TotalDistanceMiles:F2} mi"
+            : $"{TotalDistanceKm:F2} km";
+
+        public string ClimbText => AppSettingsService.LoadUnitsIsMetric()
+            ? $"+ {TotalClimbMeters:N0} m"
+            : $"+ {TotalClimbFeet:N0} ft";
+
+        public string DescentText => AppSettingsService.LoadUnitsIsMetric()
+            ? $"- {TotalDescentMeters:N0} m"
+            : $"- {TotalDescentFeet:N0} ft";
+
+        public string ElevationRangeText => AppSettingsService.LoadUnitsIsMetric()
+            ? $"{MinElevationMeters:N0} - {MaxElevationMeters:N0} m"
+            : $"{MinElevationFeet:N0} - {MaxElevationFeet:N0} ft";
+
+        public string AvgSpeedText => AppSettingsService.LoadUnitsIsMetric()
+            ? $"{AvgSpeedKmH:F1} km/h"
+            : $"{AvgSpeedMph:F1} mph";
+
+        public void NotifyUnitsChanged()
+        {
+            OnPropertyChanged(nameof(PrimaryDistanceText));
+            OnPropertyChanged(nameof(SecondaryDistanceText));
+            OnPropertyChanged(nameof(ClimbText));
+            OnPropertyChanged(nameof(DescentText));
+            OnPropertyChanged(nameof(ElevationRangeText));
+            OnPropertyChanged(nameof(AvgSpeedText));
+        }
 
         public string Id
         {
@@ -51,6 +92,12 @@ namespace PointedWaymarks.Models
         {
             get => _color;
             set { if (_color != value) { _color = value; OnPropertyChanged(nameof(Color)); } }
+        }
+
+        public bool IsVisible
+        {
+            get => _isVisible;
+            set { if (_isVisible != value) { _isVisible = value; OnPropertyChanged(nameof(IsVisible)); } }
         }
 
         public bool IsSelected

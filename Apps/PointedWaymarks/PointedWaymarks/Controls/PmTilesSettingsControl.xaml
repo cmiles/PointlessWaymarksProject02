@@ -1,0 +1,136 @@
+<UserControl x:Class="PointedWaymarks.Controls.PmTilesSettingsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="540">
+
+    <Grid x:Name="DialogRoot">
+        <Border x:Name="CardBorder" BorderThickness="1" CornerRadius="12" Padding="14,12"
+                HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="540" Margin="8,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- Row 0: Title Bar (Fixed & Always Visible at Top) -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Row 1: Divider -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Row 2: Scrollable PMTiles Body -->
+                    <RowDefinition Height="*" />
+                    <!-- Row 3: Bottom Divider -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Row 4: Footer Action Buttons (Fixed at Bottom) -->
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Title Bar -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="🗺️" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtDialogTitle" Text="PMTiles Settings" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button x:Name="BtnCloseDialog" Grid.Column="1" Content="✕" Click="BtnClose_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="8,3" FontSize="11" FontWeight="Bold"
+                            ToolTipService.ToolTip="Close PMTiles settings" />
+                </Grid>
+
+                <Border x:Name="Divider1" Grid.Row="1" Height="1" Margin="0,0,0,10" />
+
+                <!-- Loading Indicator -->
+                <StackPanel x:Name="LoadingPanel" Grid.Row="2" Orientation="Vertical"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Margin="0,30" Visibility="Collapsed">
+                    <ProgressBar x:Name="LoadingProgressBar" IsIndeterminate="True" Width="140" Height="4" Margin="0,0,0,12" />
+                    <TextBlock x:Name="TxtLoadingStatus" Text="Scanning PMTiles directory &amp; layers..."
+                               FontSize="11" FontWeight="SemiBold" TextAlignment="Center" />
+                </StackPanel>
+
+                <!-- Scrollable Dialog Body -->
+                <ScrollViewer x:Name="DialogScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+                    <StackPanel Orientation="Vertical" Background="Transparent">
+
+                        <!-- SECTION 1: MAP STYLE FILE -->
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtSectionStyle" Text="MAP STYLE FILE (Optional)" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TxtStyleFoundCount" Grid.Column="1" Text="" FontSize="10" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock x:Name="TxtStyleInstructions" Text="Select a MapLibre JSON style file located in the PMTiles folder to apply custom layer rendering, colors, and styling." FontSize="10" Margin="0,0,0,6" TextWrapping="Wrap" />
+                        <ComboBox x:Name="CmbStyleFile" Margin="0,2,0,12" Height="28" VerticalAlignment="Center" FontSize="11" />
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,12" />
+
+                        <!-- SECTION 2: SELECTED PMTILES LAYERS -->
+                        <TextBlock x:Name="TxtSectionLayers" Text="SELECTED PMTILES LAYERS" FontSize="10" FontWeight="Bold" Margin="0,0,0,6" />
+                        <TextBlock x:Name="TxtLayerInstructions" Text="Top layers render above bottom layers (drag rows ⋮⋮ or move down to place underneath layers above). Check/uncheck visibility, adjust opacity, reorder with [▲]/[▼], or remove with [✕]." FontSize="10" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+                        <!-- Selected Layers List -->
+                        <StackPanel x:Name="LayersListPanel" Orientation="Vertical" Margin="0,0,0,4" />
+
+                        <!-- Empty Selected Layers Message -->
+                        <Border x:Name="NoSelectedLayersBorder" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10" Visibility="Collapsed">
+                            <TextBlock x:Name="TxtNoSelectedLayers" Text="No layers currently selected. Add layers from the available files list below." FontSize="10.5" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        </Border>
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,6,0,10" />
+
+                        <!-- SECTION 3: AVAILABLE FILES (NOT IN SELECTED LIST) -->
+                        <TextBlock x:Name="TxtSectionAvailable" Text="AVAILABLE FILES (NOT IN SELECTED LIST)" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" TextWrapping="Wrap" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtAvailableCount" Grid.Column="0" Text="" FontSize="10" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0" />
+                            <Button x:Name="BtnRefreshFiles" Grid.Column="1" Content="🔄 Refresh Files" Click="BtnRefreshFiles_Click"
+                                    Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="10" FontWeight="SemiBold"
+                                    ToolTipService.ToolTip="Rescan PMTiles directory for newly added or changed files"/>
+                        </Grid>
+
+                        <TextBlock x:Name="TxtAvailableInstructions" Text="Files in PMTiles directory. Sorted alphabetically. Click [➕ Add] to add to your selected layers." FontSize="10" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+                        <!-- Search / Filter Available Files -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtLayerFilter" Grid.Column="0" FontSize="11" Padding="6,4"
+                                     TextChanged="TxtLayerFilter_TextChanged" ToolTipService.ToolTip="Filter available files..." />
+                            <Button x:Name="BtnClearFilter" Grid.Column="1" Content="Clear" Click="BtnClearFilter_Click"
+                                    Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="8,4" FontSize="10" />
+                        </Grid>
+
+                        <!-- Available Files Container List -->
+                        <StackPanel x:Name="AvailableFilesListPanel" Orientation="Vertical" Margin="0,0,0,12" />
+
+                        <!-- Empty Available Files Message -->
+                        <Border x:Name="NoAvailableFilesBorder" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10" Visibility="Collapsed">
+                            <TextBlock x:Name="TxtNoAvailableFiles" Text="No available files to add." FontSize="10.5" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Bottom Divider -->
+                <Border x:Name="Divider4" Grid.Row="3" Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,8" />
+
+                <!-- Footer Action Buttons (Fixed at Bottom) -->
+                <StackPanel x:Name="FooterButtonsPanel" Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                    <Button x:Name="BtnCancel" Content="Cancel" Click="BtnClose_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="12,6" Margin="0,0,6,0" FontSize="11" />
+                    <Button x:Name="BtnSaveOnly" Content="Save" Click="BtnSaveOnly_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="12,6" Margin="0,0,6,0" FontSize="11" FontWeight="SemiBold"/>
+                    <Button x:Name="BtnApplyAndUse" Content="✓ Apply &amp; Use" Click="BtnApplyAndUse_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="14,6" FontSize="11" FontWeight="Bold"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

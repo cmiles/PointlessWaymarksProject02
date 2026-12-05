@@ -25,7 +25,7 @@
             <StackPanel Orientation="Vertical" Margin="10,8">
                 <!-- Basemap Selection -->
                 <TextBlock Text="BASEMAP STYLE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,4"/>
-                <ComboBox x:Name="CmbBaseLayer" SelectedIndex="0" SelectionChanged="CmbBaseLayer_SelectionChanged" Margin="0,0,0,8" FontSize="11">
+                <ComboBox x:Name="CmbBaseLayer" SelectionChanged="CmbBaseLayer_SelectionChanged" Margin="0,0,0,8" FontSize="11">
                     <ComboBoxItem Content="Topo (Esri World Topo)"/>
                     <ComboBoxItem Content="OpenStreetMap (Standard)"/>
                     <ComboBoxItem Content="Satellite Imagery (Esri World Imagery)"/>
@@ -35,34 +35,23 @@
                     <ComboBoxItem Content="Offline PMTiles Archive"/>
                 </ComboBox>
 
-                <!-- Vector Style File (when PMTiles selected) -->
-                <StackPanel x:Name="PnlStyleFile" Orientation="Vertical" Margin="0,0,0,8" Visibility="Collapsed">
-                    <TextBlock Text="Vector Style File:" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2"/>
-                    <ComboBox x:Name="CmbStyleFile" ItemsSource="{Binding LayerOptions.AvailableStyles}" SelectedItem="{Binding LayerOptions.SelectedStyle, Mode=TwoWay}" FontSize="10"/>
-                </StackPanel>
+                <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,4,0,8"/>
 
-                <!-- PMTiles File (when PMTiles selected) -->
-                <StackPanel x:Name="PnlPmTilesFile" Orientation="Vertical" Margin="0,0,0,8" Visibility="Collapsed">
-                    <TextBlock Text="PMTiles File:" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2"/>
-                    <ComboBox x:Name="CmbPmTilesFile" ItemsSource="{Binding LayerOptions.AvailablePmTilesFiles}" SelectedItem="{Binding LayerOptions.SelectedPmTilesFile, Mode=TwoWay}" FontSize="10"/>
-                </StackPanel>
+                <!-- Overlays Options -->
+                <TextBlock Text="OVERLAYS &amp; FEATURES" FontSize="10" FontWeight="Bold" Foreground="{StaticResource SkyAccentBrush}" Margin="0,4,0,6"/>
+
+                <CheckBox Content="🌲 Public Lands (PAD-US Overlay)" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="{Binding LayerOptions.IsPadUsEnabled, Mode=TwoWay}" Margin="0,0,0,8" FontSize="11" ToolTipService.ToolTip="Semi-transparent Federal &amp; State Public Lands overlay (BLM, USFS, NPS, State)"/>
+
+                <!-- Weather Overlays Button (Visible only when MapTiler API Key configured) -->
+                <Button x:Name="BtnWeatherOptions" Content="🌦️ Weather Overlays..." Click="BtnWeatherOptions_Click"
+                        Style="{StaticResource PillButtonStyle}" FontSize="11" Margin="0,0,0,8" HorizontalAlignment="Left"
+                        Visibility="Collapsed" ToolTipService.ToolTip="Open MapTiler live weather overlay options"/>
 
                 <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,4,0,8"/>
 
-                <!-- Overlays & DEM Options -->
-                <TextBlock Text="TERRAIN &amp; OVERLAYS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource SkyAccentBrush}" Margin="0,4,0,6"/>
-
-                <CheckBox Content="🌲 Public Lands (PAD-US Overlay)" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="{Binding LayerOptions.IsPadUsEnabled, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11" ToolTipService.ToolTip="Semi-transparent Federal &amp; State Public Lands overlay (BLM, USFS, NPS, State)"/>
-                <CheckBox Content="3D Terrain Mesh (DEM)" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="{Binding LayerOptions.Is3dTerrainEnabled, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11"/>
-                <CheckBox Content="Hillshade Shading Layer" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="{Binding LayerOptions.IsHillshadeEnabled, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11"/>
-                <CheckBox Content="Elevation Contours" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="{Binding LayerOptions.IsContoursEnabled, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11"/>
-                <CheckBox Content="Weather Radar Overlay" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="{Binding LayerOptions.IsWeatherEnabled, Mode=TwoWay}" Margin="0,0,0,10" FontSize="11"/>
-
-                <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,4,0,8"/>
-
-                <!-- Storage & Settings Button -->
+                <!-- PMTiles Settings Button -->
                 <TextBlock Text="{Binding LayerOptions.StorageSummaryText}" FontSize="9" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                <Button Content="⚙️ PMTiles &amp; DEM Storage Setup..." Command="{Binding TogglePmTilesConfigCommand}" Style="{StaticResource PillButtonStyle}" FontSize="10" Padding="8,4" HorizontalAlignment="Left" ToolTipService.ToolTip="Configure candidate PMTiles and DEM search directories"/>
+                <Button Content="⚙️ PMTiles Settings..." Command="{Binding TogglePmTilesSettingsCommand}" Style="{StaticResource PillButtonStyle}" FontSize="10" Padding="8,4" HorizontalAlignment="Left" ToolTipService.ToolTip="Configure PMTiles style file, active layers, and drawing order"/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -23,7 +23,7 @@
 
                 <StackPanel Orientation="Vertical">
                     <TextBlock Text="TRACK DETAILS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                    <ComboBox ItemsSource="{Binding ActiveDocument.Tracks}" SelectedItem="{Binding ActiveTrack, Mode=TwoWay}" DisplayMemberPath="Name" Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold"/>
+                    <ComboBox x:Name="CmbTracks" ItemsSource="{Binding ActiveDocument.Tracks}" SelectedItem="{Binding ActiveTrack, Mode=TwoWay}" DisplayMemberPath="Name" Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold"/>
                 </StackPanel>
 
                 <Button Grid.Column="1" Content="✏️ Edit Mode" Command="{Binding ToggleTrackEditModeCommand}" Style="{StaticResource PillButtonStyle}" VerticalAlignment="Bottom" Margin="6,0,0,0" Padding="8,4" FontSize="10" FontWeight="Bold"/>
@@ -48,29 +48,21 @@
                     <!-- Distance -->
                     <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Margin="0,0,6,8">
                         <TextBlock Text="DISTANCE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <TextBlock FontSize="13" FontWeight="Bold" Foreground="{StaticResource SkyAccentBrush}">
-                            <Run Text="{Binding ActiveTrack.TotalDistanceMiles, StringFormat='{}{0:F2}'}"/><Run Text=" mi" FontSize="10"/>
-                        </TextBlock>
-                        <TextBlock Text="{Binding ActiveTrack.TotalDistanceKm, StringFormat='{}{0:F2} km'}" FontSize="9" Foreground="{StaticResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding ActiveTrack.PrimaryDistanceText}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource SkyAccentBrush}"/>
+                        <TextBlock Text="{Binding ActiveTrack.SecondaryDistanceText}" FontSize="9" Foreground="{StaticResource TextMutedBrush}"/>
                     </StackPanel>
 
                     <!-- Elevation Gain -->
                     <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Vertical" Margin="0,0,6,8">
                         <TextBlock Text="CLIMB / DESCENT" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource EmeraldAccentBrush}">
-                            <Run Text="+ "/><Run Text="{Binding ActiveTrack.TotalClimbFeet, StringFormat='{}{0:N0}'}"/><Run Text=" ft" FontSize="9"/>
-                        </TextBlock>
-                        <TextBlock FontSize="11" Foreground="{StaticResource RedAccentBrush}">
-                            <Run Text="- "/><Run Text="{Binding ActiveTrack.TotalDescentFeet, StringFormat='{}{0:N0}'}"/><Run Text=" ft" FontSize="9"/>
-                        </TextBlock>
+                        <TextBlock Text="{Binding ActiveTrack.ClimbText}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource EmeraldAccentBrush}"/>
+                        <TextBlock Text="{Binding ActiveTrack.DescentText}" FontSize="11" Foreground="{StaticResource RedAccentBrush}"/>
                     </StackPanel>
 
                     <!-- Min / Max Elevation -->
                     <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Vertical" Margin="0,0,0,8">
                         <TextBlock Text="ELEV RANGE" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <TextBlock FontSize="11" Foreground="{StaticResource TextHeadingBrush}">
-                            <Run Text="{Binding ActiveTrack.MinElevationFeet, StringFormat='{}{0:N0}'}"/><Run Text=" - "/><Run Text="{Binding ActiveTrack.MaxElevationFeet, StringFormat='{}{0:N0}'}"/><Run Text=" ft" FontSize="9"/>
-                        </TextBlock>
+                        <TextBlock Text="{Binding ActiveTrack.ElevationRangeText}" FontSize="11" Foreground="{StaticResource TextHeadingBrush}"/>
                         <TextBlock Text="{Binding ActiveTrack.PointCount, StringFormat='{}{0:N0} points'}" FontSize="9" Foreground="{StaticResource TextMutedBrush}"/>
                     </StackPanel>
 
@@ -83,9 +75,7 @@
                     <!-- Avg Speed -->
                     <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Vertical">
                         <TextBlock Text="AVG SPEED" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}">
-                            <Run Text="{Binding ActiveTrack.AvgSpeedMph, StringFormat='{}{0:F1}'}"/><Run Text=" mph" FontSize="9"/>
-                        </TextBlock>
+                        <TextBlock Text="{Binding ActiveTrack.AvgSpeedText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
                     </StackPanel>
 
                     <!-- Actions -->

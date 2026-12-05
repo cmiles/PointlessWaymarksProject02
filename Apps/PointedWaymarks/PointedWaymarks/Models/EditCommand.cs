@@ -466,4 +466,51 @@ namespace PointedWaymarks.Models
             _onChanged?.Invoke();
         }
     }
+
+    public class ReplaceTrackPointsCommand : IEditCommand
+    {
+        private readonly TrackModel _track;
+        private readonly List<TrackPointModel> _oldPoints;
+        private readonly List<TrackPointModel> _newPoints;
+        private readonly string _description;
+        private readonly Action? _onChanged;
+
+        public string Description => _description;
+
+        public ReplaceTrackPointsCommand(
+            TrackModel track,
+            List<TrackPointModel> oldPoints,
+            List<TrackPointModel> newPoints,
+            string description,
+            Action? onChanged = null)
+        {
+            _track = track;
+            _oldPoints = oldPoints.Select(p => p.Clone()).ToList();
+            _newPoints = newPoints.Select(p => p.Clone()).ToList();
+            _description = description;
+            _onChanged = onChanged;
+        }
+
+        public void Execute()
+        {
+            _track.Points.Clear();
+            foreach (var p in _newPoints)
+            {
+                _track.Points.Add(p.Clone());
+            }
+            _track.RecalculateStatistics();
+            _onChanged?.Invoke();
+        }
+
+        public void Undo()
+        {
+            _track.Points.Clear();
+            foreach (var p in _oldPoints)
+            {
+                _track.Points.Add(p.Clone());
+            }
+            _track.RecalculateStatistics();
+            _onChanged?.Invoke();
+        }
+    }
 }

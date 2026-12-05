@@ -7,7 +7,7 @@
              mc:Ignorable="d"
              d:DesignHeight="900" d:DesignWidth="1400">
 
-    <Grid Background="{StaticResource AppBackgroundBrush}">
+    <Grid x:Name="OuterRootGrid" Background="{StaticResource AppBackgroundBrush}">
         <Grid.RowDefinitions>
             <!-- Top Menu Bar -->
             <RowDefinition Height="Auto"/>
@@ -18,64 +18,59 @@
         </Grid.RowDefinitions>
 
         <!-- TOP MENU BAR & TOOLBAR -->
-        <Border Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}" BorderBrush="{StaticResource HeaderBorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <Border x:Name="TopBarBorder" Grid.Row="0" Background="{StaticResource HeaderBackgroundBrush}" BorderBrush="{StaticResource HeaderBorderBrush}" BorderThickness="0,0,0,1" Padding="10,4">
+            <controls:WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- File Actions -->
+                <Button Content="📂 Open" Command="{Binding OpenFileCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Open GPX or FIT file(s)"/>
+                <Button Content="✨ Sample" Command="{Binding LoadSampleCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Load Grand Canyon sample track and waypoints"/>
+                <Button Content="💾 Save" Command="{Binding SaveActiveCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Save changes to active file"/>
+                <Button Content="⬇️ Export GPX" Command="{Binding SaveAsGpxCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,8,2" ToolTipService.ToolTip="Export active file as GPX"/>
 
-                <!-- App Brand & Title -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
-                    <TextBlock Text="🧭" FontSize="18" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="PointedWaymarks" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
-                    <Border Background="{StaticResource SkyAccentBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="GPX &amp; FIT EDITOR" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF"/>
-                    </Border>
-                </StackPanel>
+                <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,2,8,2"/>
 
-                <!-- Action Ribbon Buttons -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- File Actions -->
-                    <Button Content="📂 Open" Command="{Binding OpenFileCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Open GPX or FIT file(s)"/>
-                    <Button Content="✨ Sample" Command="{Binding LoadSampleCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Load Grand Canyon sample track and waypoints"/>
-                    <Button Content="💾 Save" Command="{Binding SaveActiveCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Save changes to active file"/>
-                    <Button Content="⬇️ Export GPX" Command="{Binding SaveAsGpxCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" ToolTipService.ToolTip="Export active file as GPX"/>
+                <!-- Undo / Redo -->
+                <Button Content="↩️ Undo" Command="{Binding UndoCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="{Binding UndoRedo.CurrentUndoDescription}"/>
+                <Button Content="↪️ Redo" Command="{Binding RedoCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,8,2" ToolTipService.ToolTip="{Binding UndoRedo.CurrentRedoDescription}"/>
 
-                    <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,0,8,0"/>
+                <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,2,8,2"/>
 
-                    <!-- Undo / Redo -->
-                    <Button Content="↩️ Undo" Command="{Binding UndoCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="{Binding UndoRedo.CurrentUndoDescription}"/>
-                    <Button Content="↪️ Redo" Command="{Binding RedoCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" ToolTipService.ToolTip="{Binding UndoRedo.CurrentRedoDescription}"/>
+                <!-- Editing Tools -->
+                <Button Content="✏️ Edit Track" Command="{Binding ToggleTrackEditModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2"
+                        Background="{Binding EditTrackButtonBackground}"
+                        Foreground="{Binding EditTrackButtonForeground}"
+                        BorderBrush="{Binding EditTrackButtonBorderBrush}"
+                        FontWeight="{Binding EditTrackButtonFontWeight}"
+                        ToolTipService.ToolTip="Start track point editing mode"/>
+                <Button Content="⬚ Box Select" Command="{Binding ToggleBoxSelectModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Drag rectangle to select multiple track points"/>
+                <Button Content="📍 Add Waypoint" Command="{Binding ToggleAddWaypointModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Click on map to place a waypoint"/>
+                <Button Content="🗑️ Del Points" Command="{Binding DeleteSelectedPointsCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" Foreground="{StaticResource RedAccentBrush}" ToolTipService.ToolTip="Delete selected track points"/>
+                <Button Content="✂️ Split" Command="{Binding SplitTrackCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,8,2" ToolTipService.ToolTip="Split track into two parts at selected point"/>
 
-                    <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,0,8,0"/>
+                <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,2,8,2"/>
 
-                    <!-- Editing Tools -->
-                    <Button Content="✏️ Edit Track" Command="{Binding ToggleTrackEditModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0"
-                            Background="{Binding EditTrackButtonBackground}"
-                            Foreground="{Binding EditTrackButtonForeground}"
-                            BorderBrush="{Binding EditTrackButtonBorderBrush}"
-                            FontWeight="{Binding EditTrackButtonFontWeight}"
-                            ToolTipService.ToolTip="Start track point editing mode"/>
-                    <Button Content="⬚ Box Select" Command="{Binding ToggleBoxSelectModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Drag rectangle to select multiple track points"/>
-                    <Button Content="📍 Add Waypoint" Command="{Binding ToggleAddWaypointModeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Click on map to place a waypoint"/>
-                    <Button Content="🗑️ Del Points" Command="{Binding DeleteSelectedPointsCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0" Foreground="{StaticResource RedAccentBrush}" ToolTipService.ToolTip="Delete selected track points"/>
+                <!-- Zoom Controls -->
+                <Button Content="🔍 Track" Command="{Binding ZoomToActiveTrackCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Zoom to active track"/>
+                <Button Content="🌍 All" Command="{Binding ZoomToAllCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,8,2" ToolTipService.ToolTip="Zoom to fit all visible files"/>
 
-                    <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,0,8,0"/>
+                <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,2,8,2"/>
 
-                    <!-- Panel Toggles -->
-                    <Button Content="📁 Files" Command="{Binding ToggleLeftPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Toggle left files and layers panel"/>
-                    <Button Content="📊 Details" Command="{Binding ToggleRightPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Toggle right details panel"/>
-                    <Button Content="📈 Profile" Command="{Binding ToggleBottomPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,4,0" ToolTipService.ToolTip="Toggle bottom elevation graph / inspector"/>
-                </StackPanel>
+                <!-- Tools Dropdown -->
+                <Button x:Name="BtnTools" Content="🛠️ Tools" Command="{Binding ToggleToolsMenuCommand}" Click="BtnTools_Click" Style="{StaticResource PillButtonStyle}" Margin="0,2,8,2" ToolTipService.ToolTip="Tools &amp; track operations"/>
 
-                <!-- Right Utilities -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="⚙️ Storage" Command="{Binding TogglePmTilesConfigCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,0,6,0" ToolTipService.ToolTip="Configure PMTiles &amp; DEM folders"/>
-                    <Button Content="🌓 Theme" Command="{Binding ToggleThemeCommand}" Style="{StaticResource PillButtonStyle}" ToolTipService.ToolTip="Toggle Light / Dark theme"/>
-                </StackPanel>
-            </Grid>
+                <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,2,8,2"/>
+
+                <!-- Panel Toggles -->
+                <Button Content="📁 Files" Command="{Binding ToggleLeftPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Toggle left files and layers panel"/>
+                <Button Content="📊 Details" Command="{Binding ToggleRightPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Toggle right details panel"/>
+                <Button Content="📈 Profile" Command="{Binding ToggleBottomPanelCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,8,2" ToolTipService.ToolTip="Toggle bottom elevation graph / inspector"/>
+
+                <Border Width="1" Height="18" Background="{StaticResource DividerBrush}" Margin="2,2,8,2"/>
+
+                <!-- Utilities -->
+                <Button x:Name="BtnSearchLocation" Content="🔍 Search" Command="{Binding OpenGeoNamesSearchCommand}" Visibility="{Binding SearchButtonVisibility}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Search worldwide places with GeoNames"/>
+                <Button Content="⚙️ Settings" Command="{Binding TogglePmTilesConfigCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,4,2" ToolTipService.ToolTip="Configure application settings, offline storage, API keys"/>
+                <Button Content="🌓 Theme" Command="{Binding ToggleThemeCommand}" Style="{StaticResource PillButtonStyle}" Margin="0,2,0,2" ToolTipService.ToolTip="Toggle Light / Dark theme"/>
+            </controls:WrapPanel>
         </Border>
 
         <!-- MAIN 3-PANEL CONTENT AREA -->
@@ -103,7 +98,7 @@
                 </Grid.RowDefinitions>
 
                 <controls:FileListControl Grid.Row="0"/>
-                <controls:LayerViewOptionsControl Grid.Row="1" MaxHeight="350"/>
+                <controls:LayerViewOptionsControl x:Name="PnlLayerViewOptions" Grid.Row="1" MaxHeight="350"/>
             </Grid>
 
             <!-- Left Splitter -->
@@ -173,11 +168,197 @@
             </Grid>
         </Border>
 
-        <!-- MODAL OVERLAY: PMTiles & Storage Configuration Dialog -->
+        <!-- FLOATING IN-APP TOOLS & ACTIONS DROPDOWN MENU BACKDROP -->
+        <Grid Grid.RowSpan="3" Visibility="{Binding ToolsMenuVisibility}" Canvas.ZIndex="600">
+            <!-- Fullscreen Transparent Backdrop (click anywhere outside to dismiss) -->
+            <Grid Background="#01000000" MouseLeftButtonDown="ToolsMenu_Backdrop_MouseLeftButtonDown" />
+        </Grid>
+
+        <!-- FLOATING IN-APP TOOLS & ACTIONS DROPDOWN MENU CARD -->
+        <Grid Grid.RowSpan="3" Visibility="{Binding ToolsMenuVisibility}" Canvas.ZIndex="601">
+            <Border x:Name="ToolsMenuCard" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,42,0,0"
+                    Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1.5"
+                    CornerRadius="8" Padding="12" Width="340" MaxWidth="360">
+                <StackPanel>
+                    <!-- Header -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="🛠️ TOOLS &amp; ACTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="✕" Command="{Binding CloseToolsMenuCommand}"
+                                Style="{StaticResource PillButtonStyle}" Padding="6,2" FontSize="10" FontWeight="Bold" Cursor="Hand"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,8"/>
+
+                    <!-- 1. Simplify Track (with feet tolerance) -->
+                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="6"
+                            Padding="10,6" Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="🎯" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Simplify Track" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Douglas-Peucker reduction" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="4,2" Margin="0,0,6,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Tol:" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                                        <TextBox Text="{Binding SimplifyToleranceFeetText, Mode=TwoWay}"
+                                                 Width="36" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Background="Transparent" BorderThickness="0"
+                                                 TextAlignment="Center" VerticalAlignment="Center" Padding="0"/>
+                                        <TextBlock Text="ft" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Button Content="Apply" Command="{Binding SimplifyWithToleranceCommand}"
+                                        Style="{StaticResource PillButtonStyle}" Padding="8,4" FontSize="10" FontWeight="Bold" Cursor="Hand"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 2. Reverse Track -->
+                    <Button Command="{Binding ReverseTrackCommand}"
+                            Style="{StaticResource PillButtonStyle}"
+                            HorizontalContentAlignment="Stretch" Margin="0,0,0,6" Padding="10,8" Cursor="Hand"
+                            ToolTipService.ToolTip="Reverse entire route direction with forward timestamps">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="🔄" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Reverse Track" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Invert direction with chronological timestamps" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+
+                    <!-- 3. Add End to Beginning -->
+                    <Button Command="{Binding AddEndToBeginningCommand}"
+                            Style="{StaticResource PillButtonStyle}"
+                            HorizontalContentAlignment="Stretch" Margin="0,0,0,6" Padding="10,8" Cursor="Hand"
+                            ToolTipService.ToolTip="Add reversed route to end, creating an out-and-back trail with forward timestamps">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="🔁" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Add End to Beginning" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Out-and-back trail with forward timestamps" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+
+                    <!-- 4. Simplify Pace (with mph entry box) -->
+                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="6"
+                            Padding="10,6" Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="⏱" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Simplify Pace" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Standardize speed from distance" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="4,2" Margin="0,0,6,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBox Text="{Binding SimplifyPaceMphText, Mode=TwoWay}"
+                                                 Width="36" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Background="Transparent" BorderThickness="0"
+                                                 TextAlignment="Center" VerticalAlignment="Center" Padding="0"/>
+                                        <TextBlock Text="mph" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Button Content="Apply" Command="{Binding SimplifyPaceCommand}"
+                                        Style="{StaticResource PillButtonStyle}" Padding="8,4" FontSize="10" FontWeight="Bold" Cursor="Hand"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 5. Replace Elevations -->
+                    <Button Command="{Binding ReplaceElevationsCommand}"
+                            Style="{StaticResource PillButtonStyle}"
+                            HorizontalContentAlignment="Stretch" Margin="0,0,0,6" Padding="10,8" Cursor="Hand"
+                            ToolTipService.ToolTip="Retrieve and replace point elevations from DEM tiles">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="🏔️" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Replace Elevations" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Query and update elevations from DEM tiles" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+
+                    <!-- 6. Clear Points w/o Location -->
+                    <Button Command="{Binding ClearPointsWithoutLocationCommand}"
+                            Style="{StaticResource PillButtonStyle}"
+                            HorizontalContentAlignment="Stretch" Padding="10,8" Cursor="Hand"
+                            ToolTipService.ToolTip="Remove points that have missing, zero, or invalid GPS coordinates">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="🧹" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Clear Points w/o Location" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Remove invalid or zero 0,0 coordinates" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- MODAL OVERLAY: Settings Dialog -->
         <Grid x:Name="ModalOverlay" Grid.RowSpan="3" Background="#80000000" Visibility="Collapsed" MouseLeftButtonDown="ModalOverlay_MouseLeftButtonDown">
             <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" MaxHeight="700" CornerRadius="12" Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
-                <controls:PmTilesConfigControl x:Name="StorageConfigDialog" CloseRequested="StorageConfigDialog_CloseRequested"/>
+                <controls:PmTilesConfigControl x:Name="StorageConfigDialog" CloseRequested="StorageConfigDialog_CloseRequested" ApplyAndUseRequested="StorageConfigDialog_ApplyAndUseRequested" ViewErrorLogRequested="StorageConfigDialog_ViewErrorLogRequested" CheckUpdatesRequested="StorageConfigDialog_CheckUpdatesRequested"/>
             </Border>
+        </Grid>
+
+        <!-- MODAL OVERLAY: PMTiles Settings Dialog -->
+        <Grid x:Name="PmTilesSettingsModal" Grid.RowSpan="3" Background="#80000000" Visibility="Collapsed" MouseLeftButtonDown="PmTilesSettingsModal_MouseLeftButtonDown">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" MaxHeight="700" CornerRadius="12" Background="{StaticResource AppBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1">
+                <controls:PmTilesSettingsControl x:Name="PmTilesSettingsDialog" CloseRequested="PmTilesSettingsDialog_CloseRequested" ApplyAndUseRequested="PmTilesSettingsDialog_ApplyAndUseRequested"/>
+            </Border>
+        </Grid>
+
+        <!-- MODAL OVERLAY: GeoNames Search Dialog -->
+        <Grid x:Name="GeoNamesSearchModal" Grid.RowSpan="3" Background="#80000000" Visibility="Collapsed" MouseLeftButtonDown="GeoNamesSearchModal_MouseLeftButtonDown">
+            <controls:GeoNamesSearchControl x:Name="GeoNamesSearchDialog" CloseRequested="GeoNamesSearchDialog_CloseRequested" LocationSelected="GeoNamesSearchDialog_LocationSelected"/>
+        </Grid>
+
+        <!-- MODAL OVERLAY: Weather Options Dialog -->
+        <Grid x:Name="WeatherOptionsModal" Grid.RowSpan="3" Background="#80000000" Visibility="Collapsed" MouseLeftButtonDown="WeatherOptionsModal_MouseLeftButtonDown">
+            <controls:WeatherOptionsControl x:Name="WeatherOptionsDialog" CloseRequested="WeatherOptionsDialog_CloseRequested" WeatherOverlayToggled="WeatherOptionsDialog_WeatherOverlayToggled" AllWeatherOverlaysTurnedOff="WeatherOptionsDialog_AllWeatherOverlaysTurnedOff"/>
+        </Grid>
+
+        <!-- MODAL OVERLAY: Error Log Viewer Dialog -->
+        <Grid x:Name="ErrorLogModal" Grid.RowSpan="3" Background="#80000000" Visibility="Collapsed" MouseLeftButtonDown="ErrorLogModal_MouseLeftButtonDown">
+            <controls:ErrorLogViewerControl x:Name="ErrorLogDialog" CloseRequested="ErrorLogDialog_CloseRequested" ErrorsUpdated="ErrorLogDialog_ErrorsUpdated"/>
+        </Grid>
+
+        <!-- MODAL OVERLAY: Application Updates Dialog -->
+        <Grid x:Name="AppUpdateModal" Grid.RowSpan="3" Background="#80000000" Visibility="{Binding UpdateWindowVisibility}">
+            <controls:AppUpdateWindowControl x:Name="AppUpdateDialog" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"/>
         </Grid>
     </Grid>
 </UserControl>

@@ -4,142 +4,195 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="600" d:DesignWidth="540">
+             d:DesignHeight="700" d:DesignWidth="560">
 
     <Grid x:Name="DialogRoot">
         <Border x:Name="CardBorder" BorderThickness="1" CornerRadius="12" Padding="14,12"
-                HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Margin="8,10">
-            <ScrollViewer x:Name="DialogScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
-                <StackPanel Orientation="Vertical" Background="Transparent">
-                    <!-- Title Bar -->
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="🗺️" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtDialogTitle" Text="PMTiles &amp; Offline Storage" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <Button x:Name="BtnCloseDialog" Grid.Column="1" Content="✕" Click="BtnClose_Click"
-                                Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="11" FontWeight="Bold" />
-                    </Grid>
+                HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="540" Margin="8,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- Row 0: Title Bar (Fixed & Always Visible at Top) -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Row 1: Divider -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Row 2: Scrollable Settings Body -->
+                    <RowDefinition Height="*" />
+                    <!-- Row 3: Bottom Divider -->
+                    <RowDefinition Height="Auto" />
+                    <!-- Row 4: Footer Action Buttons (Fixed at Bottom) -->
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                    <Border x:Name="Divider1" Height="1" Margin="0,0,0,10" />
-
-                    <!-- SECTION 1: Folder Configuration -->
-                    <TextBlock x:Name="TxtSectionFolders" Text="STORAGE FOLDERS" FontSize="10" FontWeight="Bold" Margin="0,0,0,6" />
-
-                    <!-- Storage Permission Warning (Android) -->
-                    <Border x:Name="PermissionWarningBorder" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10" Visibility="Collapsed">
-                        <StackPanel Orientation="Vertical">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                <TextBlock Text="⚠️" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="TxtPermissionWarningTitle" Text="All Files Access Permission Needed" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                            </StackPanel>
-                            <TextBlock x:Name="TxtPermissionWarningMsg" Text="On Android 11+, Android restricts Pointed Horizons from reading files placed by other apps (Files app, Downloads, USB) until 'All files access' is granted." FontSize="10" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                            <Button x:Name="BtnGrantStoragePermission" Content="📁 Grant All Files Access in Settings..." Click="BtnGrantStoragePermission_Click"
-                                    Style="{StaticResource PillButtonStyle}" Padding="10,5" FontSize="10" FontWeight="Bold" HorizontalAlignment="Left"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- PMTiles Folder -->
-                    <TextBlock Text="PMTiles Directory (.pmtiles files):" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,3"/>
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtPmTilesDir" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
-                        <Button x:Name="BtnResetPmTiles" Grid.Column="1" Content="Reset" Click="BtnResetPmTiles_Click"
-                                Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="6,4" FontSize="10" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <!-- Local DEM Folder -->
-                    <TextBlock Text="Local DEM Directory (.hgt files &amp; cache):" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,3"/>
-                    <Grid Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtDemDir" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
-                        <Button x:Name="BtnResetDem" Grid.Column="1" Content="Reset" Click="BtnResetDem_Click"
-                                Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="6,4" FontSize="10" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <!-- GPX & Tracks Folder -->
-                    <TextBlock Text="Tracks Directory (.gpx, .tcx, .fit files):" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,3"/>
-                    <Grid Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtGpxDir" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
-                        <Button x:Name="BtnResetGpx" Grid.Column="1" Content="Reset" Click="BtnResetGpx_Click"
-                                Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="6,4" FontSize="10" VerticalAlignment="Center"/>
-                    </Grid>
-
-                    <!-- Platform Storage Note / DEM Status Badge -->
-                    <Border x:Name="StorageInfoBadge" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,2,0,10">
-                        <StackPanel Orientation="Vertical">
-                            <TextBlock x:Name="TxtDemStatus" Text="Local DEMs: Scanning..." FontSize="10" FontWeight="SemiBold" />
-                            <TextBlock x:Name="TxtStorageHint" Text="Downloaded DEMs are automatically cached here. Users can also drop in .hgt or .zip files." FontSize="10" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border x:Name="Divider2" Height="1" Margin="0,0,0,10" />
-
-                    <!-- SECTION 2: Style File Selection -->
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="TxtSectionStyle" Text="MAP STYLE FILE (Optional)" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
-                        <TextBlock x:Name="TxtStyleFoundCount" Grid.Column="1" Text="" FontSize="10" VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock x:Name="TxtStyleInstructions" Text="Select a MapLibre JSON style file located in the PMTiles folder to apply custom layer rendering, colors, and styling." FontSize="10" Margin="0,0,0,6" TextWrapping="Wrap" />
-
-                    <ComboBox x:Name="CmbStyleFile" Margin="0,2,0,12" Height="28" VerticalAlignment="Center" FontSize="11" />
-
-                    <Border x:Name="Divider3" Height="1" Margin="0,0,0,10" />
-
-                    <!-- SECTION 3: Layered PMTiles Management -->
-                    <Grid Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="TxtSectionLayers" Text="OFFLINE PMTILES LAYERS" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
-                        <Button x:Name="BtnRefreshFiles" Grid.Column="1" Content="🔄 Refresh Files" Click="BtnRefreshFiles_Click"
-                                Style="{StaticResource PillButtonStyle}" Padding="7,3" FontSize="10" FontWeight="SemiBold"/>
-                    </Grid>
-
-                    <TextBlock x:Name="TxtLayerInstructions" Text="Check files to display. Reorder layers with [▲]/[▼] to control which files render on top." FontSize="10" Margin="0,0,0,8" TextWrapping="Wrap" />
-
-                    <!-- No Files Message -->
-                    <Border x:Name="NoFilesBorder" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10" Visibility="Collapsed">
-                        <TextBlock x:Name="TxtNoFiles" Text="No .pmtiles files found in the folder. Place .pmtiles files in the directory above and click 'Refresh Files'." FontSize="11" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"/>
-                    </Border>
-
-                    <!-- Layers Container List -->
-                    <StackPanel x:Name="LayersListPanel" Orientation="Vertical" Margin="0,0,0,12" />
-
-                    <Border x:Name="Divider4" Height="1" Margin="0,0,0,10" />
-
-                    <!-- Footer Action Buttons -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="BtnCancel" Content="Cancel" Click="BtnClose_Click"
-                                Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="0,0,6,0" FontSize="11" />
-                        <Button x:Name="BtnSaveOnly" Content="Save" Click="BtnSaveOnly_Click"
-                                Style="{StaticResource PillButtonStyle}" Padding="10,5" Margin="0,0,6,0" FontSize="11" FontWeight="SemiBold"/>
-                        <Button x:Name="BtnApplyAndUse" Content="✓ Apply &amp; Use" Click="BtnApplyAndUse_Click"
-                                Style="{StaticResource PillButtonStyle}" Padding="12,5" FontSize="11" FontWeight="Bold"/>
+                <!-- 1. Title Bar (Always Visible at Top) -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="⚙️" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtDialogTitle" Text="Settings" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
                     </StackPanel>
+                    <Button x:Name="BtnCloseDialog" Grid.Column="1" Content="✕" Click="BtnClose_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="8,3" FontSize="11" FontWeight="Bold"
+                            ToolTipService.ToolTip="Close settings" />
+                </Grid>
+
+                <Border x:Name="Divider1" Grid.Row="1" Height="1" Margin="0,0,0,10" />
+
+                <!-- Loading Indicator -->
+                <StackPanel x:Name="LoadingPanel" Grid.Row="2" Orientation="Vertical"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Margin="0,30" Visibility="Collapsed">
+                    <ProgressBar x:Name="LoadingProgressBar" IsIndeterminate="True" Width="140" Height="4" Margin="0,0,0,12" />
+                    <TextBlock x:Name="TxtLoadingStatus" Text="Loading offline storage &amp; files..."
+                               FontSize="11" FontWeight="SemiBold" TextAlignment="Center" />
                 </StackPanel>
-            </ScrollViewer>
+
+                <!-- Scrollable Dialog Body -->
+                <ScrollViewer x:Name="DialogScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+                    <StackPanel Orientation="Vertical" Background="Transparent">
+
+                        <!-- SECTION 1: UNITS -->
+                        <TextBlock x:Name="TxtSectionUnits" Text="UNITS OF MEASUREMENT" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock x:Name="TxtUnitsInstructions" Text="Select distance and elevation display preference:" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="BtnUnitsFeet" Grid.Column="0" Content="Feet (ft / mi)" Click="BtnUnitsFeet_Click"
+                                    Style="{StaticResource PillButtonStyle}" MinHeight="36" Padding="8,6" Margin="0,0,3,0" FontSize="11" FontWeight="Bold"
+                                    ToolTipService.ToolTip="Use Imperial units (miles, feet, mph)" />
+                            <Button x:Name="BtnUnitsMeters" Grid.Column="1" Content="Meters (m / km)" Click="BtnUnitsMeters_Click"
+                                    Style="{StaticResource PillButtonStyle}" MinHeight="36" Padding="8,6" Margin="3,0,0,0" FontSize="11" FontWeight="Bold"
+                                    ToolTipService.ToolTip="Use Metric units (kilometers, meters, km/h)" />
+                        </Grid>
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,12" />
+
+                        <!-- SECTION 2: GEONAMES SEARCH API -->
+                        <TextBlock x:Name="TxtSectionGeoNames" Text="GEONAMES SEARCH API" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock x:Name="TxtGeoNamesInstructions" Text="Enter a free GeoNames.org username to enable worldwide place, mountain, and city search." FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtGeoNamesUsername" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
+                            <Button x:Name="BtnSaveGeoNames" Grid.Column="1" Content="Save" Click="BtnSaveGeoNames_Click"
+                                    Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="12,4" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock x:Name="TxtGeoNamesStatus" Text="" FontSize="9.5" Margin="0,0,0,12" TextWrapping="Wrap" />
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,12" />
+
+                        <!-- SECTION 3: MAPTILER CLOUD API -->
+                        <TextBlock x:Name="TxtSectionMapTiler" Text="MAPTILER CLOUD API KEY" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock x:Name="TxtMapTilerInstructions" Text="Enter your MapTiler API key to enable live weather overlays (temperature, wind, radar, rain/snow, clouds, pressure)." FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtMapTilerApiKey" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
+                            <Button x:Name="BtnSaveMapTiler" Grid.Column="1" Content="Save" Click="BtnSaveMapTiler_Click"
+                                    Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="12,4" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock x:Name="TxtMapTilerStatus" Text="" FontSize="9.5" Margin="0,0,0,12" TextWrapping="Wrap" />
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,12" />
+
+                        <!-- SECTION 4: APPLICATION ERROR LOG -->
+                        <TextBlock x:Name="TxtSectionErrors" Text="APPLICATION ERROR LOG (LAST 48 HOURS)" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtErrorLogStatus" Grid.Column="0" Text="Errors in last 48 hours: 0" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button x:Name="BtnViewErrorLog" Grid.Column="1" Content="📋 View Error Log..." Click="BtnViewErrorLog_Click"
+                                    Style="{StaticResource PillButtonStyle}" Padding="10,5" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,12" />
+
+                        <!-- SECTION 5: APPLICATION UPDATES -->
+                        <TextBlock x:Name="TxtSectionUpdates" Text="APPLICATION UPDATES" FontSize="10" FontWeight="Bold" Margin="0,0,0,4" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtUpdateStatus" Grid.Column="0" Text="Check online catalog for Pointed Waymarks releases." FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button x:Name="BtnCheckUpdates" Grid.Column="1" Content="🚀 Check for Updates..." Click="BtnCheckUpdates_Click"
+                                    Style="{StaticResource PillButtonStyle}" Padding="12,5" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,12" />
+
+                        <!-- SECTION 6: STORAGE FOLDERS -->
+                        <TextBlock x:Name="TxtSectionFolders" Text="STORAGE FOLDERS" FontSize="10" FontWeight="Bold" Margin="0,0,0,6" />
+
+                        <!-- PMTiles Folder -->
+                        <TextBlock Text="PMTiles Directory (.pmtiles files):" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,3"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtPmTilesDir" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
+                            <Button x:Name="BtnResetPmTiles" Grid.Column="1" Content="Reset" Click="BtnResetPmTiles_Click"
+                                    Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="6,4" FontSize="10" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <!-- Local DEM Folder -->
+                        <TextBlock Text="Local DEM Directory (.hgt files &amp; cache):" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,3"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtDemDir" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
+                            <Button x:Name="BtnResetDem" Grid.Column="1" Content="Reset" Click="BtnResetDem_Click"
+                                    Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="6,4" FontSize="10" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <!-- GPX & Tracks Folder -->
+                        <TextBlock Text="Tracks Directory (.gpx, .tcx, .fit files):" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,3"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtGpxDir" Grid.Column="0" FontSize="11" Padding="6,4" VerticalAlignment="Center" />
+                            <Button x:Name="BtnResetGpx" Grid.Column="1" Content="Reset" Click="BtnResetGpx_Click"
+                                    Style="{StaticResource PillButtonStyle}" Margin="4,0,0,0" Padding="6,4" FontSize="10" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <!-- Storage Note Badge -->
+                        <Border x:Name="StorageInfoBadge" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,2,0,10">
+                            <StackPanel Orientation="Vertical">
+                                <TextBlock x:Name="TxtDemStatus" Text="Local DEMs: Scanning..." FontSize="10" FontWeight="SemiBold" />
+                                <TextBlock x:Name="TxtStorageHint" Text="Downloaded DEMs are automatically cached here. You can also add offline .hgt or .zip files." FontSize="10" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Bottom Divider -->
+                <Border Grid.Row="3" Height="1" Background="{StaticResource DividerBrush}" Margin="0,8,0,8" />
+
+                <!-- Footer Action Buttons (Fixed at Bottom) -->
+                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                    <Button x:Name="BtnCancel" Content="Cancel" Click="BtnClose_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="12,6" Margin="0,0,6,0" FontSize="11" />
+                    <Button x:Name="BtnSaveOnly" Content="Save" Click="BtnSaveOnly_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="12,6" Margin="0,0,6,0" FontSize="11" FontWeight="SemiBold"/>
+                    <Button x:Name="BtnApplyAndUse" Content="✓ Apply &amp; Use" Click="BtnApplyAndUse_Click"
+                            Style="{StaticResource PillButtonStyle}" Padding="14,6" FontSize="11" FontWeight="Bold"/>
+                </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>
-
-

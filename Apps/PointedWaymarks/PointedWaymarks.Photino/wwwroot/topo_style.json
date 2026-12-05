@@ -453,9 +453,91 @@
           "!=",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
         ],
         [
           "!=",
@@ -557,9 +639,91 @@
           "!=",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
         ],
         [
           "!=",
@@ -1185,9 +1349,91 @@
           "!=",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
         ],
         [
           "!=",
@@ -1287,9 +1533,151 @@
           "==",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "==",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "true"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          1
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:cartpath"
+          ],
+          "1"
+        ],
+        [
+          "all",
+          [
+            "has",
+            "golf:cartpath"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            "no"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            "false"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            0
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:cartpath"
+            ],
+            "0"
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "==",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "all",
+          [
+            "has",
+            "golf:path"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            "no"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            "false"
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            0
+          ],
+          [
+            "!=",
+            [
+              "get",
+              "golf:path"
+            ],
+            "0"
+          ]
         ],
         [
           "==",
@@ -1939,9 +2327,91 @@
           "!=",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
         ],
         [
           "!=",
@@ -2528,9 +2998,91 @@
           "!=",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
         ],
         [
           "!=",
@@ -3121,9 +3673,91 @@
           "!=",
           [
             "get",
+            "golf"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
             "golf:cartpath"
           ],
           "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "yes"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "true"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          1
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf:path"
+          ],
+          "1"
+        ],
+        [
+          "!",
+          [
+            "all",
+            [
+              "has",
+              "golf:path"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "no"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "false"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              0
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "golf:path"
+              ],
+              "0"
+            ]
+          ]
         ],
         [
           "!=",
@@ -3209,6 +3843,651 @@
       },
       "paint": {
         "text-color": "#b71c1c",
+        "text-halo-color": "rgba(255, 255, 255, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "roads-major-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 10.0,
+      "filter": [
+        "all",
+        [
+          "any",
+          [
+            "all",
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name"
+              ],
+              ""
+            ]
+          ],
+          [
+            "all",
+            [
+              "has",
+              "name:en"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name:en"
+              ],
+              ""
+            ]
+          ],
+          [
+            "all",
+            [
+              "has",
+              "ref"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "ref"
+              ],
+              ""
+            ]
+          ]
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "highway",
+                "major_road"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "literal",
+              [
+                "motorway",
+                "trunk",
+                "primary",
+                "secondary",
+                "tertiary"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "highway"
+            ],
+            [
+              "literal",
+              [
+                "motorway",
+                "motorway_link",
+                "trunk",
+                "trunk_link",
+                "primary",
+                "primary_link",
+                "secondary",
+                "secondary_link",
+                "tertiary",
+                "tertiary_link"
+              ]
+            ]
+          ]
+        ]
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 350,
+        "text-field": [
+          "case",
+          [
+            "all",
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "name"
+          ],
+          [
+            "all",
+            [
+              "has",
+              "name:en"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name:en"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "all",
+            [
+              "has",
+              "ref"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "ref"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "ref"
+          ],
+          ""
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          10.0,
+          9.0,
+          12.0,
+          10.5,
+          14.0,
+          12.0,
+          16.0,
+          13.5
+        ],
+        "text-letter-spacing": 0.05,
+        "text-max-angle": 35
+      },
+      "paint": {
+        "text-color": "#1e293b",
+        "text-halo-color": "rgba(255, 255, 255, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "roads-minor-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 12.5,
+      "filter": [
+        "all",
+        [
+          "any",
+          [
+            "all",
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name"
+              ],
+              ""
+            ]
+          ],
+          [
+            "all",
+            [
+              "has",
+              "name:en"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name:en"
+              ],
+              ""
+            ]
+          ],
+          [
+            "all",
+            [
+              "has",
+              "ref"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "ref"
+              ],
+              ""
+            ]
+          ]
+        ],
+        [
+          "any",
+          [
+            "in",
+            [
+              "get",
+              "kind"
+            ],
+            [
+              "literal",
+              [
+                "minor_road",
+                "medium_road"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "literal",
+              [
+                "minor",
+                "service",
+                "residential",
+                "unclassified"
+              ]
+            ]
+          ],
+          [
+            "in",
+            [
+              "get",
+              "highway"
+            ],
+            [
+              "literal",
+              [
+                "residential",
+                "unclassified",
+                "service",
+                "living_street",
+                "road"
+              ]
+            ]
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "class"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "highway"
+          ],
+          "track"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind"
+          ],
+          "path"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "golf"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "cartpath"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "sidewalk"
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "crossing"
+        ]
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 250,
+        "text-field": [
+          "case",
+          [
+            "all",
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "name"
+          ],
+          [
+            "all",
+            [
+              "has",
+              "name:en"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name:en"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "all",
+            [
+              "has",
+              "ref"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "ref"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "ref"
+          ],
+          ""
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12.5,
+          9.0,
+          14.0,
+          10.5,
+          15.0,
+          11.5,
+          17.0,
+          13.0
+        ],
+        "text-letter-spacing": 0.04,
+        "text-max-angle": 30
+      },
+      "paint": {
+        "text-color": "#334155",
+        "text-halo-color": "rgba(255, 255, 255, 0.95)",
+        "text-halo-width": 2.0
+      }
+    },
+    {
+      "id": "roads-track-labels",
+      "type": "symbol",
+      "source": "base",
+      "source-layer": "roads",
+      "minzoom": 12.0,
+      "filter": [
+        "all",
+        [
+          "any",
+          [
+            "all",
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name"
+              ],
+              ""
+            ]
+          ],
+          [
+            "all",
+            [
+              "has",
+              "name:en"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name:en"
+              ],
+              ""
+            ]
+          ],
+          [
+            "all",
+            [
+              "has",
+              "ref"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "ref"
+              ],
+              ""
+            ]
+          ]
+        ],
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "track"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "track"
+          ],
+          [
+            "==",
+            [
+              "get",
+              "highway"
+            ],
+            "track"
+          ]
+        ]
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "symbol-spacing": 250,
+        "text-field": [
+          "case",
+          [
+            "all",
+            [
+              "has",
+              "name"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "name"
+          ],
+          [
+            "all",
+            [
+              "has",
+              "name:en"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "name:en"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "name:en"
+          ],
+          [
+            "all",
+            [
+              "has",
+              "ref"
+            ],
+            [
+              "!=",
+              [
+                "get",
+                "ref"
+              ],
+              ""
+            ]
+          ],
+          [
+            "get",
+            "ref"
+          ],
+          ""
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12.0,
+          9.0,
+          14.0,
+          10.5,
+          16.0,
+          12.0
+        ],
+        "text-letter-spacing": 0.05,
+        "text-max-angle": 30
+      },
+      "paint": {
+        "text-color": "#78350f",
         "text-halo-color": "rgba(255, 255, 255, 0.95)",
         "text-halo-width": 2.0
       }
@@ -6373,7 +7652,7 @@
     }
   ],
   "metadata": {
-    "version": 10,
-    "pointedhorizons:style_version": 10
+    "version": 15,
+    "pointedhorizons:style_version": 15
   }
 }
