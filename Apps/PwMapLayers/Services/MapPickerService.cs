@@ -17,9 +17,12 @@ public class MapPickerService
         string instruction,
         BoundingBox? initialBox = null,
         bool isFsTopoMode = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        double? maxAreaSqDeg = null,
+        bool isUsgsQuadMode = false,
+        bool isDemHgtMode = false)
     {
-        var res = await PickAreaAsync(title, instruction, initialBox, isFsTopoMode, ct);
+        var res = await PickAreaAsync(title, instruction, initialBox, isFsTopoMode, ct, maxAreaSqDeg, isUsgsQuadMode, isDemHgtMode);
         return res?.BBox;
     }
 
@@ -28,7 +31,10 @@ public class MapPickerService
         string instruction,
         BoundingBox? initialBox = null,
         bool isFsTopoMode = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        double? maxAreaSqDeg = null,
+        bool isUsgsQuadMode = false,
+        bool isDemHgtMode = false)
     {
         int port = GetAvailablePort();
         string prefix = $"http://127.0.0.1:{port}/";
@@ -39,10 +45,14 @@ public class MapPickerService
 
         var tcs = new TaskCompletionSource<MapPickerResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var initBbox = initialBox ?? new BoundingBox(-111.2, 32.1, -110.5, 32.7); // Coronado / Mount Lemmon region
+        var initBbox = initialBox ?? (isUsgsQuadMode
+            ? new BoundingBox(-111.0, 32.125, -110.5, 32.625)
+            : isDemHgtMode
+                ? new BoundingBox(-112.0, 31.5, -109.5, 34.0)
+                : new BoundingBox(-111.2, 32.1, -110.5, 32.7)); // Coronado / Mount Lemmon region
 
         string fstopoJson = isFsTopoMode ? FsTopoService.GetQuadsJson() : "[]";
-        string html = GenerateMapHtml(title, instruction, initBbox, isFsTopoMode, fstopoJson);
+        string html = GenerateMapHtml(title, instruction, initBbox, isFsTopoMode, fstopoJson, maxAreaSqDeg, isUsgsQuadMode, isDemHgtMode);
 
         _ = Task.Run(async () =>
         {
@@ -73,6 +83,18 @@ public class MapPickerService
                         double minLat = root.GetProperty("minLat").GetDouble();
                         double maxLon = root.GetProperty("maxLon").GetDouble();
                         double maxLat = root.GetProperty("maxLat").GetDouble();
+                        var pickedBox = new BoundingBox(minLon, minLat, maxLon, maxLat);
+
+                        if (maxAreaSqDeg.HasValue && pickedBox.AreaSqDeg > maxAreaSqDeg.Value + 1e-6)
+                        {
+                            byte[] errBuf = Encoding.UTF8.GetBytes($"{{\"status\":\"error\",\"message\":\"Selection area ({pickedBox.AreaSqDeg:F2} sq deg) exceeds max allowed ({maxAreaSqDeg.Value:F2} sq deg).\"}}");
+                            resp.StatusCode = 400;
+                            resp.ContentType = "application/json";
+                            resp.ContentLength64 = errBuf.Length;
+                            await resp.OutputStream.WriteAsync(errBuf, ct);
+                            resp.OutputStream.Close();
+                            continue;
+                        }
 
                         var quadIds = new List<string>();
                         if (root.TryGetProperty("selectedQuadIds", out var qArray))
@@ -90,7 +112,7 @@ public class MapPickerService
                         await resp.OutputStream.WriteAsync(buffer, ct);
                         resp.OutputStream.Close();
 
-                        tcs.TrySetResult(new MapPickerResult(new BoundingBox(minLon, minLat, maxLon, maxLat), quadIds));
+                        tcs.TrySetResult(new MapPickerResult(pickedBox, quadIds));
                         break;
                     }
                     else if (req.HttpMethod == "POST" && req.Url?.AbsolutePath == "/cancel")
@@ -151,11 +173,29 @@ public class MapPickerService
         return ((IPEndPoint)socket.LocalEndPoint!).Port;
     }
 
-    private static string GenerateMapHtml(string title, string instruction, BoundingBox init, bool isFsTopo, string fstopoJson)
+    private static string GenerateMapHtml(string title, string instruction, BoundingBox init, bool isFsTopo, string fstopoJson, double? maxAreaSqDeg = null, bool isUsgsQuad = false, bool isDemHgt = false)
     {
         string confirmBtnText = isFsTopo
             ? "✓ Confirm Selection &amp; Generate Mosaic PMTiles"
-            : "✓ Confirm Selection &amp; Return to Console";
+            : isUsgsQuad
+                ? "✓ Confirm Area &amp; Query USGS Topo API"
+                : isDemHgt
+                    ? "✓ Confirm Area &amp; Choose Destination Folder"
+                    : "✓ Confirm Selection &amp; Return to Console";
+        string maxAreaJs = maxAreaSqDeg.HasValue
+            ? maxAreaSqDeg.Value.ToString("G", System.Globalization.CultureInfo.InvariantCulture)
+            : "null";
+        string dblClickInstruction = (isFsTopo || isUsgsQuad || isDemHgt)
+            ? "Double-click anywhere on the map to center the selection rectangle."
+            : "";
+        string extraInstruction = isFsTopo
+            ? " Hold <b>Ctrl</b> and click any quad boundary to toggle its selection."
+            : (maxAreaSqDeg.HasValue ? $" Max area: <b>{maxAreaSqDeg.Value:F2} sq deg</b>." : "");
+        string presetButtons = isDemHgt
+            ? "<button class=\"btn-tool\" onclick=\"setBounds(31.0, -115.0, 37.0, -109.0)\">Arizona</button>\n      <button class=\"btn-tool\" onclick=\"setBounds(37.0, -109.0, 41.0, -102.0)\">Colorado</button>\n      <button class=\"btn-tool\" onclick=\"setBounds(45.5, -124.5, 49.0, -117.0)\">Washington</button>\n      <button class=\"btn-tool\" onclick=\"setBounds(42.5, -73.0, 45.5, -70.0)\">NH / VT / ME</button>\n      <button class=\"btn-tool\" onclick=\"setBounds(59.5, -152.0, 64.0, -145.0)\">Alaska Central</button>"
+            : (maxAreaSqDeg.HasValue && maxAreaSqDeg.Value < 2.0)
+                ? "<button class=\"btn-tool\" onclick=\"resetToCoronado()\">Coronado / Tucson</button>\n      <button class=\"btn-tool\" onclick=\"resetToSedona()\">Sedona / Oak Creek</button>\n      <button class=\"btn-tool\" onclick=\"resetToYosemite()\">Yosemite Valley</button>"
+                : "<button class=\"btn-tool\" onclick=\"resetToCoronado()\">Coronado / Tucson</button>\n      <button class=\"btn-tool\" onclick=\"resetToFourCorners()\">Four Corners</button>\n      <button class=\"btn-tool\" onclick=\"resetToSierra()\">Sierra Nevada</button>";
 
         return $$"""
 <!DOCTYPE html>
@@ -188,8 +228,10 @@ public class MapPickerService
     button {
       padding: 8px 16px; font-size: 13px; font-weight: 600; border-radius: 6px; cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
     }
+    button:disabled { opacity: 0.45; cursor: not-allowed !important; }
     .btn-confirm { background: #238636; color: #ffffff; border-color: #2ea043; }
-    .btn-confirm:hover { background: #2ea043; }
+    .btn-confirm:hover:not(:disabled) { background: #2ea043; }
+    .stats-item span.warn { color: #f85149; }
     .btn-cancel { background: #373e47; color: #adbac7; border-color: #444c56; }
     .btn-cancel:hover { background: #444c56; }
     .btn-tool { background: #2d333b; color: #539bf5; border-color: #444c56; font-size: 12px; padding: 5px 10px; }
@@ -210,7 +252,7 @@ public class MapPickerService
       <span>{{title}}</span>
       <span style="font-size: 12px; color: #768390;">PwMapLayers</span>
     </h2>
-    <p>{{instruction}} Drag the rectangle or adjust its corners. {{(isFsTopo ? "Hold <b>Ctrl</b> and click any quad boundary to toggle its selection." : "")}}</p>
+    <p>{{instruction}} Drag the rectangle or adjust its corners. {{dblClickInstruction}}{{extraInstruction}}</p>
     <div class="stats-bar">
       <div class="stats-item">West: <span id="valWest">{{init.MinLon:F4}}</span></div>
       <div class="stats-item">South: <span id="valSouth">{{init.MinLat:F4}}</span></div>
@@ -218,16 +260,16 @@ public class MapPickerService
       <div class="stats-item">North: <span id="valNorth">{{init.MaxLat:F4}}</span></div>
       <div class="stats-item">Size: <span id="valSize">--</span></div>
       <div class="stats-item">Area: <span id="valArea">--</span></div>
+      {{(isUsgsQuad ? "<div class=\"stats-item\">Approx 7.5' Quads: <span id=\"valUsgsQuads\" class=\"highlight\">--</span></div>" : "")}}
+      {{(isDemHgt ? "<div class=\"stats-item\">1°×1° .hgt Tiles: <span id=\"valDemTiles\" class=\"highlight\">--</span></div>" : "")}}
       {{(isFsTopo ? "<div class=\"stats-item\">FSTopo Quads Selected: <span id=\"valQuads\" class=\"highlight\">0 quads</span></div>" : "")}}
     </div>
     <div class="btn-row">
       {{(isFsTopo ? "<button class=\"btn-tool\" id=\"btnClearOverrides\" onclick=\"clearOverrides()\" style=\"display:none; color: #f85149;\">Clear Overrides</button>" : "")}}
       {{(isFsTopo ? "<button class=\"btn-tool\" id=\"btnMode\" onclick=\"toggleClickMode()\" title=\"Toggle whether clicks require holding the Control key\">Mode: Ctrl+Click</button>" : "")}}
-      <button class="btn-tool" onclick="resetToCoronado()">Coronado / Tucson</button>
-      <button class="btn-tool" onclick="resetToFourCorners()">Four Corners</button>
-      <button class="btn-tool" onclick="resetToSierra()">Sierra Nevada</button>
+      {{presetButtons}}
       <button class="btn-cancel" onclick="cancelSelection()">Cancel</button>
-      <button class="btn-confirm" onclick="confirmSelection()">{{confirmBtnText}}</button>
+      <button class="btn-confirm" id="btnConfirm" onclick="confirmSelection()">{{confirmBtnText}}</button>
     </div>
   </div>
 
@@ -244,6 +286,9 @@ public class MapPickerService
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const isFsTopo = {{isFsTopo.ToString().ToLowerInvariant()}};
+    const isUsgsQuad = {{isUsgsQuad.ToString().ToLowerInvariant()}};
+    const isDemHgt = {{isDemHgt.ToString().ToLowerInvariant()}};
+    const maxAreaSqDeg = {{maxAreaJs}};
     const rawFstopoQuads = {{fstopoJson}};
 
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -262,8 +307,9 @@ public class MapPickerService
     });
 
     const map = L.map('map', {
-      center: [{{(init.MinLat + init.MaxLat)/2.0}}, {{(init.MinLon + init.MaxLon)/2.0}}],
-      zoom: 8,
+      center: isDemHgt ? [39.5, -98.5] : [{{(init.MinLat + init.MaxLat)/2.0}}, {{(init.MinLon + init.MaxLon)/2.0}}],
+      zoom: isDemHgt ? 4 : (isUsgsQuad ? 9 : 8),
+      doubleClickZoom: !(isFsTopo || isUsgsQuad || isDemHgt),
       layers: [topo]
     });
 
@@ -399,6 +445,84 @@ public class MapPickerService
     markerNW.on('drag', updateFromMarkers);
     markerSE.on('drag', updateFromMarkers);
 
+    function centerRectAt(latlng) {
+      const halfLat = Math.abs(n - s) / 2.0;
+      const halfLon = Math.abs(e - w) / 2.0;
+      const clampedLat = halfLat < 85
+        ? Math.max(-85 + halfLat, Math.min(85 - halfLat, latlng.lat))
+        : latlng.lat;
+
+      s = clampedLat - halfLat;
+      n = clampedLat + halfLat;
+      w = latlng.lng - halfLon;
+      e = latlng.lng + halfLon;
+
+      markerNW.setLatLng([n, w]);
+      markerSE.setLatLng([s, e]);
+      rect.setBounds([[s, w], [n, e]]);
+      updateStats();
+    }
+
+    if (isFsTopo || isUsgsQuad || isDemHgt) {
+      map.on('dblclick', function(ev) {
+        if (ev.originalEvent && (ev.originalEvent.ctrlKey || ev.originalEvent.metaKey)) {
+          return;
+        }
+        centerRectAt(ev.latlng);
+      });
+    }
+
+    // Draw reference 1-degree DEM tile boundaries when in US .hgt Download mode
+    if (isDemHgt) {
+      const demGridGroup = L.layerGroup().addTo(map);
+      layerControl.addOverlay(demGridGroup, "1°×1° DEM Grid (.hgt)");
+      function updateDemGrid() {
+        demGridGroup.clearLayers();
+        if (map.getZoom() < 4) return;
+        const b = map.getBounds();
+        const minLat = Math.max(-85, Math.floor(b.getSouth()));
+        const maxLat = Math.min(85, Math.ceil(b.getNorth()));
+        const minLon = Math.max(-180, Math.floor(b.getWest()));
+        const maxLon = Math.min(180, Math.ceil(b.getEast()));
+        if ((maxLat - minLat) > 65 || (maxLon - minLon) > 95) return;
+
+        for (let lat = minLat; lat <= maxLat; lat += 1) {
+          L.polyline([[lat, minLon], [lat, maxLon]], { color: '#e67e22', weight: 1, opacity: 0.45, interactive: false }).addTo(demGridGroup);
+        }
+        for (let lon = minLon; lon <= maxLon; lon += 1) {
+          L.polyline([[minLat, lon], [maxLat, lon]], { color: '#e67e22', weight: 1, opacity: 0.45, interactive: false }).addTo(demGridGroup);
+        }
+      }
+      map.on('moveend zoomend', updateDemGrid);
+      updateDemGrid();
+    }
+
+    // Draw reference 7.5-minute (0.125 deg) quad boundaries when in USGS 1:24k Quad mode
+    if (isUsgsQuad) {
+      const quadGridGroup = L.layerGroup().addTo(map);
+      layerControl.addOverlay(quadGridGroup, "7.5' Quad Grid (1:24,000)");
+      function updateQuadGrid() {
+        quadGridGroup.clearLayers();
+        if (map.getZoom() < 8) return;
+        const b = map.getBounds();
+        const step = 0.125;
+        const minLat = Math.max(15, Math.floor(b.getSouth() / step) * step);
+        const maxLat = Math.min(72, Math.ceil(b.getNorth() / step) * step);
+        const minLon = Math.max(-180, Math.floor(b.getWest() / step) * step);
+        const maxLon = Math.min(180, Math.ceil(b.getEast() / step) * step);
+        if ((maxLat - minLat) / step > 45 || (maxLon - minLon) / step > 45) return;
+
+        for (let lat = minLat; lat <= maxLat + 1e-6; lat += step) {
+          L.polyline([[lat, minLon], [lat, maxLon]], { color: '#e67e22', weight: 1, opacity: 0.45, interactive: false }).addTo(quadGridGroup);
+        }
+        for (let lon = minLon; lon <= maxLon + 1e-6; lon += step) {
+          L.polyline([[minLat, lon], [maxLat, lon]], { color: '#e67e22', weight: 1, opacity: 0.45, interactive: false }).addTo(quadGridGroup);
+        }
+      }
+      map.on('moveend zoomend', updateQuadGrid);
+      updateQuadGrid();
+    }
+
     function setBounds(newS, newW, newN, newE) {
       s = newS; w = newW; n = newN; e = newE;
       markerNW.setLatLng([n, w]);
@@ -421,7 +545,39 @@ public class MapPickerService
       const area = dLon * dLat;
 
       document.getElementById('valSize').textContent = `${dLon.toFixed(2)}° × ${dLat.toFixed(2)}°`;
-      document.getElementById('valArea').textContent = `${area.toFixed(2)} sq deg`;
+      const areaEl = document.getElementById('valArea');
+      const btnConfirm = document.getElementById('btnConfirm');
+      const exceedsMax = maxAreaSqDeg !== null && area > maxAreaSqDeg;
+      if (maxAreaSqDeg !== null) {
+        areaEl.textContent = exceedsMax
+          ? `${area.toFixed(2)} sq deg (Exceeds max ${maxAreaSqDeg.toFixed(2)}!)`
+          : `${area.toFixed(2)} / ${maxAreaSqDeg.toFixed(2)} sq deg`;
+        areaEl.className = exceedsMax ? 'warn' : '';
+        if (btnConfirm) {
+          btnConfirm.disabled = exceedsMax;
+          btnConfirm.title = exceedsMax
+            ? `Reduce selection box area below ${maxAreaSqDeg.toFixed(2)} sq deg`
+            : '';
+        }
+      } else {
+        areaEl.textContent = `${area.toFixed(2)} sq deg`;
+      }
+
+      const uqElem = document.getElementById('valUsgsQuads');
+      if (uqElem) {
+        const cols = Math.max(1, Math.ceil(e / 0.125 - 1e-5) - Math.floor(w / 0.125 + 1e-5));
+        const rows = Math.max(1, Math.ceil(n / 0.125 - 1e-5) - Math.floor(s / 0.125 + 1e-5));
+        uqElem.textContent = `~${cols * rows} quads`;
+        uqElem.className = exceedsMax ? 'warn' : 'highlight';
+      }
+
+      const demElem = document.getElementById('valDemTiles');
+      if (demElem) {
+        const demCols = Math.max(1, Math.floor(e - 1e-5) - Math.floor(w + 1e-5) + 1);
+        const demRows = Math.max(1, Math.floor(n - 1e-5) - Math.floor(s + 1e-5) + 1);
+        demElem.textContent = `${demCols * demRows} tiles`;
+        demElem.className = exceedsMax ? 'warn' : 'highlight';
+      }
 
       if (isFsTopo && fstopoQuadItems.length > 0) {
         currentSelectedQuadIds = [];
@@ -530,7 +686,17 @@ public class MapPickerService
 
     function resetToCoronado() {
       clearOverrides();
-      setBounds(32.1, -111.2, 32.7, -110.5);
+      setBounds(32.125, -111.0, 32.625, -110.5);
+    }
+
+    function resetToSedona() {
+      clearOverrides();
+      setBounds(34.75, -112.0, 35.125, -111.5);
+    }
+
+    function resetToYosemite() {
+      clearOverrides();
+      setBounds(37.5, -119.75, 37.875, -119.375);
     }
 
     function resetToFourCorners() {
@@ -544,6 +710,10 @@ public class MapPickerService
     }
 
     function confirmSelection() {
+      if (maxAreaSqDeg !== null && Math.abs(e - w) * Math.abs(n - s) > maxAreaSqDeg) {
+        alert(`Selected area exceeds maximum allowed size (${maxAreaSqDeg.toFixed(2)} sq deg). Please shrink the selection box.`);
+        return;
+      }
       fetch('/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -554,7 +724,12 @@ public class MapPickerService
           maxLat: n,
           selectedQuadIds: currentSelectedQuadIds
         })
-      }).then(() => {
+      }).then(async resp => {
+        if (!resp.ok) {
+          const msg = await resp.text();
+          alert('Selection rejected: ' + msg);
+          return;
+        }
         document.getElementById('successModal').style.display = 'flex';
       }).catch(err => {
         alert('Error sending selection to console: ' + err);

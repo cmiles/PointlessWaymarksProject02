@@ -8,6 +8,8 @@ namespace PwMapLayers.Services;
 
 public class GeoPdfService
 {
+    private const string GdalImage = "ghcr.io/osgeo/gdal:alpine-normal-latest";
+
     public static async Task<bool> ConvertAsync(
         List<string> inputFiles,
         string outputPmTilesName,
@@ -20,6 +22,15 @@ public class GeoPdfService
         {
             AnsiConsole.MarkupLine("[yellow]No input files provided for conversion.[/]");
             return false;
+        }
+
+        if (!await DockerRunner.ImageExistsAsync(GdalImage, ct))
+        {
+            if (!await DockerRunner.PullImageAsync(GdalImage, ct))
+            {
+                AnsiConsole.MarkupLine($"[red]✗ Required Docker image {GdalImage} could not be pulled.[/]");
+                return false;
+            }
         }
 
         var absOutputDir = Path.GetFullPath(settings.OutputDir);
@@ -42,6 +53,121 @@ public class GeoPdfService
         }
     }
 
+    private static string BuildPrepareSourceBash(string rawSrcExpr, int pdfDpi, string vrtPath, string warpSrcVar, string dstAlphaVar)
+    {
+        return $$"""
+SRC="{{rawSrcExpr}}"
+INFO=$(gdalinfo --config GDAL_PDF_DPI {{pdfDpi}} "$SRC" 2>&1 || true)
+
+if echo "$INFO" | grep -q "^  SUBDATASET_1_NAME="; then
+    FOUND_SUB=""
+    while IFS= read -r sub; do
+        [ -z "$sub" ] && continue
+        SUB_INFO=$(gdalinfo --config GDAL_PDF_DPI {{pdfDpi}} "$sub" 2>&1 || true)
+        if echo "$SUB_INFO" | grep -qE "PROJCRS|GEOGCRS|Coordinate System is|GCP\["; then
+            FOUND_SUB="$sub"
+            INFO="$SUB_INFO"
+            break
+        fi
+    done < <(echo "$INFO" | grep -E "^  SUBDATASET_[0-9]+_NAME=" | cut -d= -f2-)
+    if [ -z "$FOUND_SUB" ]; then
+        FOUND_SUB=$(echo "$INFO" | grep "^  SUBDATASET_1_NAME=" | head -n1 | cut -d= -f2-)
+        INFO=$(gdalinfo --config GDAL_PDF_DPI {{pdfDpi}} "$FOUND_SUB" 2>&1 || true)
+    fi
+    SRC="$FOUND_SUB"
+fi
+
+if ! echo "$INFO" | grep -q "Band 1 "; then
+    echo "ERROR: $SRC does not contain readable raster bands." >&2
+    echo "$INFO" >&2
+    exit 1
+fi
+
+if ! echo "$INFO" | grep -qE "PROJCRS|GEOGCRS|Coordinate System is|GCP\["; then
+    echo "ERROR: $SRC has no geospatial coordinate system or GCPs (not a GeoPDF/GeoTIFF)." >&2
+    exit 1
+fi
+
+if echo "$INFO" | grep -q "ColorInterp=Palette"; then
+    echo "  [$(date +%T)] Paletted raster detected -> expanding color table to 32-bit RGBA..."
+    gdal_translate -of VRT -expand rgba --config GDAL_PDF_DPI {{pdfDpi}} "$SRC" "{{vrtPath}}"
+    {{warpSrcVar}}="{{vrtPath}}"
+    {{dstAlphaVar}}=""
+elif echo "$INFO" | grep -q "ColorInterp=Alpha"; then
+    {{warpSrcVar}}="$SRC"
+    {{dstAlphaVar}}=""
+else
+    {{warpSrcVar}}="$SRC"
+    {{dstAlphaVar}}="-dstalpha"
+fi
+""".Replace("\r\n", "\n");
+    }
+
+    private static string BuildPackagePmTilesBash(string inputRasterPath)
+    {
+        return $$"""
+echo "  [$(date +%T)] Packaging into MBTiles raster archive..."
+gdal_translate -of MBTiles -co ZOOM_LEVEL_STRATEGY=LOWER \
+    -co "NAME=${TILE_NAME}" -co "DESCRIPTION=${TILE_NAME}" \
+    --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
+    "{{inputRasterPath}}" /tmp/warped.mbtiles
+rm -rf "{{inputRasterPath}}"
+
+echo "  [$(date +%T)] Generating pyramid overviews..."
+gdaladdo --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
+    -r average /tmp/warped.mbtiles 2 4 8 16 32 64
+
+echo "  [$(date +%T)] Writing PMTiles archive..."
+gdal_translate -of PMTiles \
+    --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 \
+    /tmp/warped.mbtiles "/out/${OUT_FILE}"
+rm -f /tmp/warped.mbtiles
+echo "  [$(date +%T)] -> Saved /out/${OUT_FILE}"
+""".Replace("\r\n", "\n");
+    }
+
+    private static string[] BuildDockerArgs(
+        string mountInDir,
+        string absOutputDir,
+        string outputFileName,
+        string tileName,
+        string bash,
+        string? inputFileName = null)
+    {
+        var args = new List<string>
+        {
+            "run", "--rm",
+            "--shm-size=2g",
+            "-e", "GDAL_PAM_ENABLED=NO",
+            "-e", $"OUT_FILE={outputFileName}",
+            "-e", $"TILE_NAME={tileName}",
+        };
+
+        if (!string.IsNullOrEmpty(inputFileName))
+        {
+            args.Add("-e");
+            args.Add($"IN_FILE={inputFileName}");
+        }
+
+        args.Add("-v");
+        args.Add($"{mountInDir}:/in:ro");
+        args.Add("-v");
+        args.Add($"{absOutputDir}:/out");
+
+        var fontsDir = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+        if (!string.IsNullOrWhiteSpace(fontsDir) && Directory.Exists(fontsDir))
+        {
+            args.Add("-v");
+            args.Add($"{fontsDir}:/usr/share/fonts/windows:ro");
+        }
+
+        args.Add(GdalImage);
+        args.Add("bash");
+        args.Add("-c");
+        args.Add(bash);
+        return [.. args];
+    }
+
     private static async Task<bool> ConvertSingleAsync(
         string inputFile,
         string outputFileName,
@@ -52,6 +178,8 @@ public class GeoPdfService
         var absInput = Path.GetFullPath(inputFile);
         var inputDir = Path.GetDirectoryName(absInput)!;
         var fileName = Path.GetFileName(absInput);
+        var tileName = Path.GetFileNameWithoutExtension(outputFileName);
+        var pdfDpi = maxZoom >= 17 ? 300 : 250;
 
         var outFile = Path.Combine(absOutputDir, outputFileName);
         AnsiConsole.MarkupLine($"[cyan]Converting[/] [yellow]{Markup.Escape(fileName)}[/] -> [bold]{Markup.Escape(outputFileName)}[/] (Max Zoom: {maxZoom})...");
@@ -59,49 +187,25 @@ public class GeoPdfService
         double targetRes = 40075016.68557849 / (256.0 * Math.Pow(2, maxZoom));
         string resStr = targetRes.ToString("F6", CultureInfo.InvariantCulture);
 
+        var prepareBash = BuildPrepareSourceBash("/in/${IN_FILE}", pdfDpi, "/tmp/src.vrt", "WARP_SRC", "DSTALPHA_OPT");
+        var packageBash = BuildPackagePmTilesBash("/tmp/warped.tif");
+
         var bash = $$"""
 set -e
-echo "  [$(date +%T)] Inspecting color palette..."
-if gdalinfo "/in/{{fileName}}" | grep -q "ColorInterp=Palette"; then
-    echo "  [$(date +%T)] Paletted raster detected -> expanding color table to 32-bit RGBA..."
-    gdal_translate -of VRT -expand rgba "/in/{{fileName}}" /tmp/src.vrt
-    WARP_SRC="/tmp/src.vrt"
-else
-    WARP_SRC="/in/{{fileName}}"
-fi
+echo "  [$(date +%T)] Inspecting dataset..."
+{{prepareBash}}
 
-echo "  [$(date +%T)] Warping {{fileName}} to Web Mercator (EPSG:3857) at Zoom {{maxZoom}} (~{{targetRes:F2}}m/px)..."
-gdalwarp -t_srs EPSG:3857 -tr {{resStr}} {{resStr}} -r bilinear -multi \
-    --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 \
+echo "  [$(date +%T)] Warping ${IN_FILE} to Web Mercator (EPSG:3857) at Zoom {{maxZoom}} (~{{targetRes:F2}}m/px)..."
+gdalwarp -t_srs EPSG:3857 -tr {{resStr}} {{resStr}} -r bilinear -multi $DSTALPHA_OPT \
+    --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 --config GDAL_PDF_DPI {{pdfDpi}} \
     -co COMPRESS=DEFLATE -co TILED=YES -co BIGTIFF=YES \
     "$WARP_SRC" /tmp/warped.tif
 rm -f /tmp/src.vrt
 
-echo "  [$(date +%T)] Packaging into MBTiles raster archive..."
-gdal_translate -of MBTiles -co ZOOM_LEVEL_STRATEGY=LOWER \
-    --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
-    /tmp/warped.tif /tmp/warped.mbtiles
-rm -f /tmp/warped.tif
+{{packageBash}}
+""".Replace("\r\n", "\n");
 
-echo "  [$(date +%T)] Generating pyramid overviews..."
-gdaladdo --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
-    -r average /tmp/warped.mbtiles 2 4 8 16 32 64
-
-echo "  [$(date +%T)] Converting MBTiles to PMTiles..."
-pmtiles convert --force /tmp/warped.mbtiles "/out/{{outputFileName}}"
-rm -f /tmp/warped.mbtiles
-echo "  [$(date +%T)] -> Saved /out/{{outputFileName}}"
-""";
-
-        var dockerArgs = new[]
-        {
-            "run", "--rm",
-            "--shm-size=2g",
-            "-v", $"{inputDir}:/in:ro",
-            "-v", $"{absOutputDir}:/out",
-            "jimmyrocks/gdaltippe:latest",
-            "bash", "-c", bash
-        };
+        var dockerArgs = BuildDockerArgs(inputDir, absOutputDir, outputFileName, tileName, bash, fileName);
 
         var sw = Stopwatch.StartNew();
         var res = await DockerRunner.RunContainerAsync(
@@ -132,6 +236,8 @@ echo "  [$(date +%T)] -> Saved /out/{{outputFileName}}"
     {
         var firstFile = inputFiles[0];
         var commonDir = Path.GetDirectoryName(Path.GetFullPath(firstFile))!;
+        var tileName = Path.GetFileNameWithoutExtension(outputFileName);
+        var pdfDpi = maxZoom >= 17 ? 300 : 250;
 
         bool allInSameDir = inputFiles.All(f => Path.GetDirectoryName(Path.GetFullPath(f))!.Equals(commonDir, StringComparison.OrdinalIgnoreCase));
         string mountDir = commonDir;
@@ -161,55 +267,39 @@ echo "  [$(date +%T)] -> Saved /out/{{outputFileName}}"
             double targetRes = 40075016.68557849 / (256.0 * Math.Pow(2, maxZoom));
             string resStr = targetRes.ToString("F6", CultureInfo.InvariantCulture);
 
+            var prepareBash = BuildPrepareSourceBash("$RAW_SRC", pdfDpi, "/tmp/sheet_src.vrt", "WARP_SRC", "DSTALPHA_OPT");
+            var packageBash = BuildPackagePmTilesBash("/tmp/mosaic.vrt");
+
             var bash = $$"""
 set -e
 echo "{{fileListB64}}" | base64 -d > /tmp/input_files.txt
+mkdir -p /tmp/sheets
 
-echo "  [$(date +%T)] Building Virtual Raster Mosaic (VRT)..."
-gdalbuildvrt -input_file_list /tmp/input_files.txt /tmp/mosaic.vrt
+idx=0
+while IFS= read -r RAW_SRC; do
+    [ -z "$RAW_SRC" ] && continue
+    idx=$((idx + 1))
+    BASE_NAME=$(basename "$RAW_SRC")
+    echo "  [$(date +%T)] Preparing sheet $idx: $BASE_NAME..."
+
+{{prepareBash}}
+
+    gdalwarp -t_srs EPSG:3857 -tr {{resStr}} {{resStr}} -r bilinear -multi $DSTALPHA_OPT \
+        --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 --config GDAL_PDF_DPI {{pdfDpi}} \
+        -co COMPRESS=DEFLATE -co TILED=YES -co BIGTIFF=YES \
+        "$WARP_SRC" "/tmp/sheets/sheet_${idx}.tif"
+    rm -f /tmp/sheet_src.vrt
+done < /tmp/input_files.txt
 rm -f /tmp/input_files.txt
 
-echo "  [$(date +%T)] Inspecting color palette..."
-if gdalinfo /tmp/mosaic.vrt | grep -q "ColorInterp=Palette"; then
-    echo "  [$(date +%T)] Paletted raster detected -> expanding color table to 32-bit RGBA..."
-    gdal_translate -of VRT -expand rgba /tmp/mosaic.vrt /tmp/input.vrt
-    WARP_INPUT="/tmp/input.vrt"
-else
-    WARP_INPUT="/tmp/mosaic.vrt"
-fi
+echo "  [$(date +%T)] Building Virtual Raster Mosaic (VRT)..."
+gdalbuildvrt /tmp/mosaic.vrt /tmp/sheets/sheet_*.tif
 
-echo "  [$(date +%T)] Warping Mosaic to Web Mercator (EPSG:3857) at Zoom {{maxZoom}} (~{{targetRes:F2}}m/px)..."
-gdalwarp -t_srs EPSG:3857 -tr {{resStr}} {{resStr}} -r bilinear -multi \
-    --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 1024 \
-    -co COMPRESS=DEFLATE -co TILED=YES -co BIGTIFF=YES \
-    "$WARP_INPUT" /tmp/warped.tif
-rm -f /tmp/mosaic.vrt /tmp/input.vrt
+{{packageBash}}
+rm -rf /tmp/sheets
+""".Replace("\r\n", "\n");
 
-echo "  [$(date +%T)] Packaging into MBTiles raster archive..."
-gdal_translate -of MBTiles -co ZOOM_LEVEL_STRATEGY=LOWER \
-    --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
-    /tmp/warped.tif /tmp/warped.mbtiles
-rm -f /tmp/warped.tif
-
-echo "  [$(date +%T)] Generating pyramid overviews..."
-gdaladdo --config GDAL_NUM_THREADS 4 --config GDAL_CACHEMAX 1024 --config SQLITE_SYNCHRONOUS OFF \
-    -r average /tmp/warped.mbtiles 2 4 8 16 32 64
-
-echo "  [$(date +%T)] Converting MBTiles to PMTiles..."
-pmtiles convert --force /tmp/warped.mbtiles "/out/{{outputFileName}}"
-rm -f /tmp/warped.mbtiles
-echo "  [$(date +%T)] -> Saved /out/{{outputFileName}}"
-""";
-
-            var dockerArgs = new[]
-            {
-                "run", "--rm",
-                "--shm-size=2g",
-                "-v", $"{mountDir}:/in:ro",
-                "-v", $"{absOutputDir}:/out",
-                "jimmyrocks/gdaltippe:latest",
-                "bash", "-c", bash
-            };
+            var dockerArgs = BuildDockerArgs(mountDir, absOutputDir, outputFileName, tileName, bash);
 
             var sw = Stopwatch.StartNew();
             var res = await DockerRunner.RunContainerAsync(

@@ -13,6 +13,7 @@ if (!TerminalLauncher.EnsureRunningInDedicatedWindow(args))
 }
 
 Console.Title = "PW Map Layers - PointlessWaymarks Map Processing Suite";
+TerminalLauncher.EnsureMinimumWindowSize();
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (s, e) =>

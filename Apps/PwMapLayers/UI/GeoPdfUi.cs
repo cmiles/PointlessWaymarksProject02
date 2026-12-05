@@ -6,6 +6,14 @@ namespace PwMapLayers.UI;
 
 public static class GeoPdfUi
 {
+    private static readonly (string Name, string Spec)[] GeoFileFilters =
+    [
+        ("GeoPDF & GeoTIFF Files", "*.pdf;*.tif;*.tiff"),
+        ("GeoPDF Files (*.pdf)", "*.pdf"),
+        ("GeoTIFF Files (*.tif;*.tiff)", "*.tif;*.tiff"),
+        ("All Files (*.*)", "*.*")
+    ];
+
     public static async Task ShowAsync(AppSettings settings, CancellationToken ct = default)
     {
         AnsiConsole.Clear();
@@ -18,7 +26,7 @@ public static class GeoPdfUi
             new SelectionPrompt<string>()
                 .Title("Select conversion mode:")
                 .AddChoices(
-                    "Convert a single GeoPDF or GeoTIFF file",
+                    "Select GeoPDF or GeoTIFF file(s)",
                     "Convert all GeoPDF / GeoTIFF files in a folder (Individual PMTiles)",
                     "Convert all GeoPDF / GeoTIFF files in a folder (Seamless Mosaic PMTiles)",
                     "Cancel"));
@@ -29,25 +37,103 @@ public static class GeoPdfUi
         string outputName = "map.pmtiles";
         bool isMosaic = mode.Contains("Mosaic");
 
-        if (mode.StartsWith("Convert a single"))
+        if (mode.StartsWith("Select GeoPDF"))
         {
-            var filePath = AnsiConsole.Ask<string>("Enter full path to the [green]GeoPDF or GeoTIFF[/] file:");
-            filePath = filePath.Trim('"', '\'');
+            AnsiConsole.MarkupLine("[grey]Opening file chooser...[/]");
+            var dialogResult = FileDialogService.PickFiles(
+                "Select GeoPDF or GeoTIFF File(s)",
+                GeoFileFilters,
+                multiselect: true);
 
-            if (!File.Exists(filePath))
+            if (dialogResult.Failed)
             {
-                AnsiConsole.MarkupLine($"[red]File not found:[/] {Markup.Escape(filePath)}");
+                var filePath = AnsiConsole.Ask<string>("Enter full path to the [green]GeoPDF or GeoTIFF[/] file:");
+                filePath = filePath.Trim('"', '\'');
+
+                if (!File.Exists(filePath))
+                {
+                    AnsiConsole.MarkupLine($"[red]File not found:[/] {Markup.Escape(filePath)}");
+                    Console.ReadKey(true);
+                    return;
+                }
+
+                files.Add(filePath);
+            }
+            else if (dialogResult.IsCancelled || dialogResult.Paths.Count == 0)
+            {
+                AnsiConsole.MarkupLine("[yellow]No files selected.[/]");
+                AnsiConsole.MarkupLine("[grey]Press any key to return...[/]");
+                Console.ReadKey(true);
+                return;
+            }
+            else
+            {
+                files.AddRange(dialogResult.Paths.Where(File.Exists));
+            }
+
+            if (files.Count == 0)
+            {
+                AnsiConsole.MarkupLine("[red]None of the selected files exist.[/]");
                 Console.ReadKey(true);
                 return;
             }
 
-            files.Add(filePath);
-            outputName = Path.GetFileNameWithoutExtension(filePath) + ".pmtiles";
+            if (files.Count == 1)
+            {
+                AnsiConsole.MarkupLine($"[cyan]Selected file:[/] {Markup.Escape(files[0])}");
+                outputName = Path.GetFileNameWithoutExtension(files[0]) + ".pmtiles";
+            }
+            else
+            {
+                AnsiConsole.MarkupLine($"[cyan]Selected [bold]{files.Count}[/] map files:[/]");
+                foreach (var f in files.Take(10))
+                {
+                    AnsiConsole.MarkupLine($"  [grey]• {Markup.Escape(Path.GetFileName(f))}[/]");
+                }
+                if (files.Count > 10)
+                {
+                    AnsiConsole.MarkupLine($"  [grey]... and {files.Count - 10} more[/]");
+                }
+                AnsiConsole.WriteLine();
+
+                var multiChoice = AnsiConsole.Prompt(
+                    new SelectionPrompt<string>()
+                        .Title($"How should the {files.Count} selected files be converted?")
+                        .AddChoices(
+                            "Individual PMTiles (one .pmtiles file per input file)",
+                            "Seamless Mosaic PMTiles (combine all selected files into one archive)",
+                            "Cancel"));
+
+                if (multiChoice == "Cancel") return;
+                isMosaic = multiChoice.StartsWith("Seamless Mosaic");
+
+                if (isMosaic)
+                {
+                    outputName = PromptMosaicOutputName();
+                }
+            }
         }
         else
         {
-            var folderPath = AnsiConsole.Ask<string>("Enter full path to the folder containing map files:");
-            folderPath = folderPath.Trim('"', '\'');
+            string? folderPath = null;
+            AnsiConsole.MarkupLine("[grey]Opening folder chooser...[/]");
+            var folderResult = FileDialogService.PickFolder("Select Folder Containing GeoPDF / GeoTIFF Files");
+
+            if (folderResult.Failed)
+            {
+                folderPath = AnsiConsole.Ask<string>("Enter full path to the folder containing map files:").Trim('"', '\'');
+            }
+            else if (folderResult.IsCancelled || folderResult.Paths.Count == 0)
+            {
+                AnsiConsole.MarkupLine("[yellow]No folder selected.[/]");
+                AnsiConsole.MarkupLine("[grey]Press any key to return...[/]");
+                Console.ReadKey(true);
+                return;
+            }
+            else
+            {
+                folderPath = folderResult.Paths[0];
+            }
 
             if (!Directory.Exists(folderPath))
             {
@@ -68,15 +154,11 @@ public static class GeoPdfUi
                 return;
             }
 
-            AnsiConsole.MarkupLine($"[cyan]Found [bold]{files.Count}[/] map files in folder.[/]");
+            AnsiConsole.MarkupLine($"[cyan]Found [bold]{files.Count}[/] map files in[/] {Markup.Escape(folderPath)}");
 
             if (isMosaic)
             {
-                outputName = AnsiConsole.Ask<string>("Enter output name for the combined mosaic (e.g. [green]my_mosaic.pmtiles[/]):");
-                if (!outputName.EndsWith(".pmtiles", StringComparison.OrdinalIgnoreCase))
-                {
-                    outputName += ".pmtiles";
-                }
+                outputName = PromptMosaicOutputName();
             }
         }
 
@@ -108,5 +190,15 @@ public static class GeoPdfUi
         }
         AnsiConsole.MarkupLine("[grey]Press any key to return to main menu...[/]");
         Console.ReadKey(true);
+    }
+
+    private static string PromptMosaicOutputName()
+    {
+        var outputName = AnsiConsole.Ask<string>("Enter output name for the combined mosaic (e.g. [green]my_mosaic.pmtiles[/]):");
+        if (!outputName.EndsWith(".pmtiles", StringComparison.OrdinalIgnoreCase))
+        {
+            outputName += ".pmtiles";
+        }
+        return outputName;
     }
 }

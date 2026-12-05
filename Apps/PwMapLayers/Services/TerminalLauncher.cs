@@ -6,6 +6,8 @@ public static class TerminalLauncher
 {
     public const string InWindowFlag = "--in-window";
     public const string DirectFlag = "--direct";
+    public const int DefaultColumns = 120;
+    public const int DefaultRows = 42;
 
     public static bool EnsureRunningInDedicatedWindow(string[] args)
     {
@@ -51,7 +53,7 @@ public static class TerminalLauncher
                 var psi = new ProcessStartInfo
                 {
                     FileName = "wt.exe",
-                    Arguments = $"-w new --title \"PW Map Layers\" \"{processPath}\" {forwardedString}",
+                    Arguments = $"-w new --size {DefaultColumns},{DefaultRows} --title \"PW Map Layers\" \"{processPath}\" {forwardedString}",
                     UseShellExecute = true
                 };
                 var p = Process.Start(psi);
@@ -86,5 +88,51 @@ public static class TerminalLauncher
 
         // Return false if successfully launched in a separate window (telling parent to exit)
         return !launched;
+    }
+
+    /// <summary>
+    /// Ensures classic conhost console windows are tall/wide enough to display the full first screen.
+    /// Windows Terminal ignores Win32 console resize calls and is sized at launch via <c>wt.exe --size</c>.
+    /// </summary>
+    public static void EnsureMinimumWindowSize(int minWidth = DefaultColumns, int minHeight = DefaultRows)
+    {
+        if (!OperatingSystem.IsWindows() || Console.IsOutputRedirected)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WT_SESSION")))
+        {
+            return;
+        }
+
+        try
+        {
+            int maxW = Console.LargestWindowWidth;
+            int maxH = Console.LargestWindowHeight;
+            if (maxW <= 0 || maxH <= 0)
+            {
+                return;
+            }
+
+            int targetW = Math.Min(Math.Max(Console.WindowWidth, minWidth), maxW);
+            int targetH = Math.Min(Math.Max(Console.WindowHeight, minHeight), maxH);
+
+            if (targetW > Console.WindowWidth || targetH > Console.WindowHeight)
+            {
+                int bufW = Math.Max(Console.BufferWidth, targetW);
+                int bufH = Math.Max(Console.BufferHeight, targetH);
+                if (bufW != Console.BufferWidth || bufH != Console.BufferHeight)
+                {
+                    Console.SetBufferSize(bufW, bufH);
+                }
+
+                Console.SetWindowSize(targetW, targetH);
+            }
+        }
+        catch
+        {
+            // Ignore resize failures on unsupported or constrained console hosts
+        }
     }
 }

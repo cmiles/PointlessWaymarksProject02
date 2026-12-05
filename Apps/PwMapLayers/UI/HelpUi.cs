@@ -37,6 +37,16 @@ This tool wraps all offline map layer generation for PointedHorizons and outdoor
 * Lets you browse by state, search by quad name, or enter coordinates to download official FSTopo 7.5-minute GeoTIFFs and GeoPDFs.
 * Downloaded quads can be automatically converted into individual PMTiles or combined into a multi-quad seamless mosaic.
 
+[bold green]6. USGS Topo PMTiles Assembler (Historic and US Topo)[/]
+* Select an area rectangle on a web map (capped to a practical regional size).
+* Queries the USGS The National Map (TNM) REST API across all available scales (Historical Topographic Maps & US Topo).
+* Groups available maps by scale (most to least detailed) and shows top map years per scale, downloads each quad's closest edition, strips collars via GDAL neatline cropping, and builds a seamless PMTiles mosaic.
+
+[bold green]7. Download US Elevation DEM Tiles (.hgt)[/]
+* Select an area rectangle on a US overview web map with live 1°×1° DEM tile grid preview.
+* Choose the destination folder in a folder picker (pre-selected to your configured DEM directory) and opt to skip or overwrite existing .hgt files.
+* Downloads 1-arc-second (~30m, 3601×3601) .hgt.gz elevation tiles from AWS Open Data Terrain Tiles (Skadi) and unzips them into ready-to-use .hgt files.
+
 [bold yellow]Prerequisites:[/]
 * Docker Desktop must be running for GDAL/Tippecanoe and Planetiler container tasks.
 * DEM .hgt files are expected in your DEM Directory (default [cyan]M:\PointlessWaymarksPublications\dem[/]).

@@ -51,6 +51,8 @@ public static class MainMenu
             const string optDemPeaks = "Extract DEM Peaks & Summits to GPX";
             const string optGeoPdf = "Convert GeoPDF / GeoTIFF to PMTiles";
             const string optFsTopo = "USDA Forest Service FSTopo Maps (Download & Convert)";
+            const string optUsgsQuad = "USGS Topo PMTiles Assembler (Historic and US Topo)";
+            const string optDownloadDem = "Download US Elevation DEM Tiles (.hgt)";
             const string optSettings = "Working Directories & Settings";
             const string optAbout = "About PW Map Layers";
             const string optHelp = "Help & Documentation";
@@ -63,13 +65,15 @@ public static class MainMenu
             var choice = AnsiConsole.Prompt(
                 new SelectionPrompt<string>()
                     .Title("[bold]Main Menu[/] (Use arrow keys, press [green]<Enter>[/]):")
-                    .PageSize(12)
+                    .PageSize(13)
                     .AddChoices(
-                        optContours,
                         optBasemap,
-                        optDemPeaks,
                         optGeoPdf,
                         optFsTopo,
+                        optUsgsQuad,
+                        optDownloadDem,
+                        optContours,
+                        optDemPeaks,
                         optSettings,
                         optAbout,
                         optHelp,
@@ -119,6 +123,20 @@ public static class MainMenu
             else if (choice == optFsTopo)
             {
                 await FsTopoUi.ShowAsync(settings, ct);
+            }
+            else if (choice == optUsgsQuad)
+            {
+                if (!diagnostics.DockerAvailable)
+                {
+                    AnsiConsole.MarkupLine("[red]Error: Docker is required to remove collars and assemble PMTiles. Please start Docker Desktop.[/]");
+                    Console.ReadKey(true);
+                    continue;
+                }
+                await UsgsQuadUi.ShowAsync(settings, ct);
+            }
+            else if (choice == optDownloadDem)
+            {
+                await DemDownloadUi.ShowAsync(settings, ct);
             }
             else if (choice == optSettings)
             {
