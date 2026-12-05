@@ -33,6 +33,9 @@ namespace PointlessWaymarks.PhotoMetadataBasicsGui.Controls;
 [GenerateStatusCommands]
 public partial class PhotoListContext : IDropTarget
 {
+    private static readonly Regex NameIncrementRegex = new(@"\s+\d{2,3}\s*$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     private bool _previewFilterUnratedOnly;
     private PhotoPreviewLauncher? _previewLauncher;
     private PhotoListGroupListItem? _previouslySelectedItem;
@@ -52,6 +55,16 @@ public partial class PhotoListContext : IDropTarget
     public PhotoListGroupListItem? SelectedItem { get; set; }
     public List<PhotoListGroupListItem> SelectedItems { get; set; } = [];
     public required StatusControlContext StatusContext { get; set; }
+
+    internal static string AddNameIncrement(string? title, int increment)
+    {
+        return $"{RemoveNameIncrement(title)} {increment:00}";
+    }
+
+    internal static string RemoveNameIncrement(string? title)
+    {
+        return NameIncrementRegex.Replace(title ?? string.Empty, string.Empty).Trim();
+    }
 
     public void DragOver(IDropInfo dropInfo)
     {
@@ -319,6 +332,35 @@ public partial class PhotoListContext : IDropTarget
         foreach (var group in frozenSelected) group.RatingEntry.UserValue = 0;
 
         await StatusContext.ToastSuccess($"Cleared ratings for {frozenSelected.Count} selected group(s).");
+    }
+
+    [BlockingCommand]
+    [StopAndWarnIfNoSelectedListItems]
+    public async Task IncrementNameSelectedGroups()
+    {
+        await ThreadSwitcher.ResumeBackgroundAsync();
+
+        var selectedGroups = Items.Where(SelectedItems.Contains).ToList();
+        for (var index = 0; index < selectedGroups.Count; index++)
+        {
+            var group = selectedGroups[index];
+            group.TitleEntryContext.UserValue = AddNameIncrement(group.TitleEntryContext.UserValue, index + 1);
+        }
+
+        await StatusContext.ToastSuccess($"Added name increments to {selectedGroups.Count} selected group(s).");
+    }
+
+    [BlockingCommand]
+    [StopAndWarnIfNoSelectedListItems]
+    public async Task RemoveIncrementSelectedGroups()
+    {
+        await ThreadSwitcher.ResumeBackgroundAsync();
+
+        var selectedGroups = Items.Where(SelectedItems.Contains).ToList();
+        foreach (var group in selectedGroups)
+            group.TitleEntryContext.UserValue = RemoveNameIncrement(group.TitleEntryContext.UserValue);
+
+        await StatusContext.ToastSuccess($"Removed name increments from {selectedGroups.Count} selected group(s).");
     }
 
     /// <summary>

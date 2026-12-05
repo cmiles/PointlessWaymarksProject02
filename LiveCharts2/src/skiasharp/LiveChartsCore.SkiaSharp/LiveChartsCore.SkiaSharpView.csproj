@@ -1,45 +1,44 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <PropertyGroup>
+        <TargetFramework>net11.0-windows10.0.17763.0</TargetFramework>
+        <AssemblyName>LiveChartsCore.SkiaSharpView</AssemblyName>
+        <RootNamespace>LiveChartsCore.SkiaSharpView</RootNamespace>
+        <PathToPackAssets>../../../</PathToPackAssets>
+    </PropertyGroup>
 
-    <AssemblyName>LiveChartsCore.SkiaSharpView</AssemblyName>
-    <RootNamespace>LiveChartsCore.SkiaSharpView</RootNamespace>
-    <PathToPackAssets>../../../</PathToPackAssets>
-  </PropertyGroup>
+    <Import Project="../../../nuget.props"/>
+    <PropertyGroup>
+        <Description>
+            $(Description) This package renders charts using SkiaSharp, this is enough if you only need to render images otherwise you probably need another package that is compatible with your UI framework.
+        </Description>
+    </PropertyGroup>
 
-  <Import Project="../../../nuget.props" />
-  <PropertyGroup>
-    <Description>
-      $(Description) This package renders charts using SkiaSharp, this is enough if you only need to render images otherwise you probably need another package that is compatible with your UI framework.
-    </Description>
-  </PropertyGroup>
+    <Import Project="../_Shared/_Shared.projitems" Label="Shared"/>
+    <Import Project="./../../../build/RenderSettings.Build.props"/>
 
-  <Import Project="../_Shared/_Shared.projitems" Label="Shared" />
-  <Import Project="./../../../build/RenderSettings.Build.props" />
+    <PropertyGroup>
+        <DefineConstants>$(DefineConstants);SKIA_IMAGE_LVC;</DefineConstants>
+    </PropertyGroup>
 
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);SKIA_IMAGE_LVC;</DefineConstants>
-  </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp"/>
+        <PackageReference Include="SkiaSharp.HarfBuzz"/>
+    </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="SkiaSharp" />
-    <PackageReference Include="SkiaSharp.HarfBuzz" />
-  </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../LiveChartsCore/LiveChartsCore.csproj"/>
+    </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="../../LiveChartsCore/LiveChartsCore.csproj" />
-  </ItemGroup>
+    <PropertyGroup Condition="'$(TargetFramework)' == 'net462'">
+        <DefineConstants>$(DefineConstants);STRONG_NAMED_ASSEMBLIES</DefineConstants>
+    </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net462'">
-    <DefineConstants>$(DefineConstants);STRONG_NAMED_ASSEMBLIES</DefineConstants>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="../../../generators/LiveChartsGenerators/LiveChartsGenerators.csproj">
-      <OutputItemType>Analyzer</OutputItemType>
-      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-    </ProjectReference>
-  </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../../generators/LiveChartsGenerators/LiveChartsGenerators.csproj">
+            <OutputItemType>Analyzer</OutputItemType>
+            <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+        </ProjectReference>
+    </ItemGroup>
 
 </Project>

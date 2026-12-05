@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using CommunityToolkit.Mvvm.Messaging;
 using MathNet.Numerics;
@@ -35,6 +36,31 @@ public partial class PhotoListGroupListItem : IHasChanges, ICheckForChangesAndVa
         ".orf", ".nef", ".cr2", ".cr3", ".arw", ".dng", ".raf", ".rw2", ".pef",
         ".srw", ".x3f", ".3fr", ".nrw", ".raw", ".rwl", ".mrw", ".iiq", ".erf"
     };
+
+    private static readonly HashSet<string> ImageExtensions = new(RawExtensions, StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".tif", ".tiff", ".png", ".heic", ".heif", ".webp", ".bmp", ".gif", ".avif", ".jxl"
+    };
+
+    private const string GreycardSidecarExtension = ".gcd";
+
+    private static readonly HashSet<string> SidecarExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".xmp", ".dop", ".pp3"
+    };
+
+    private static readonly Regex GreycardTokenRegex = new(@"\.?greycard\.?",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private sealed class RenameFileAction
+    {
+        public PhotoListFileItem? Item { get; init; }
+        public required string OriginalPath { get; init; }
+        public required string TargetPath { get; init; }
+        public string TemporaryPath { get; set; } = string.Empty;
+        public bool IsStaged { get; set; }
+        public bool IsFinalized { get; set; }
+    }
 
     public bool BestGuessPrimaryIsRaw { get; set; }
 
@@ -570,6 +596,153 @@ public partial class PhotoListGroupListItem : IHasChanges, ICheckForChangesAndVa
         if (Items.Count > 0 && !Items.Any(x => x.IsPrimaryPhoto)) DesignateBestGuessPrimary();
     }
 
+    /// <summary>
+    ///     Greycard stores edits in a sidecar named with the full file name of the edited file plus '.gcd'
+    ///     (e.g. _B271189.dng -> _B271189.dng.gcd). Returns the path of the file the sidecar belongs to,
+    ///     or the path unchanged if it is not a Greycard sidecar.
+    /// </summary>
+    internal static string GetGreycardSidecarParentPath(string path)
+    {
+        while (path.EndsWith(GreycardSidecarExtension, StringComparison.OrdinalIgnoreCase) &&
+               path.Length > GreycardSidecarExtension.Length)
+            path = path[..^GreycardSidecarExtension.Length];
+
+        return path;
+    }
+
+    /// <summary>
+    ///     Finds existing Greycard '.gcd' sidecar files on disk for the source files that are not
+    ///     already part of the source list so they can be renamed along with the file they belong to.
+    /// </summary>
+    internal static List<string> FindUnlistedGreycardSidecars(List<string> sourcePaths)
+    {
+        var sourcePathSet = sourcePaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return sourcePaths
+            .Where(x => !x.EndsWith(GreycardSidecarExtension, StringComparison.OrdinalIgnoreCase))
+            .Select(x => x + GreycardSidecarExtension)
+            .Where(x => !sourcePathSet.Contains(x) && File.Exists(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    internal static (string GroupKey, string DxoSuffix, bool IsGreycard, string ExtensionChain)
+        GetRenameFileNameParts(string fileName)
+    {
+        var extension = Path.GetExtension(fileName);
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+
+        // A Greycard sidecar is named for the full file name of the file it belongs to - it takes
+        // all of its naming parts from that file and only adds '.gcd' at the end.
+        if (extension.Equals(GreycardSidecarExtension, StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrEmpty(stem))
+        {
+            var parentParts = GetRenameFileNameParts(stem);
+            return (parentParts.GroupKey, parentParts.DxoSuffix, parentParts.IsGreycard,
+                parentParts.ExtensionChain + extension);
+        }
+
+        var extensionChain = extension;
+
+        if (SidecarExtensions.Contains(extension))
+        {
+            var innerExtension = Path.GetExtension(stem);
+            if (ImageExtensions.Contains(innerExtension))
+            {
+                extensionChain = innerExtension + extension;
+                stem = Path.GetFileNameWithoutExtension(stem);
+            }
+        }
+
+        var isGreycard = GreycardTokenRegex.IsMatch(stem);
+        stem = GreycardTokenRegex.Replace(stem, string.Empty);
+
+        var dxoIndex = stem.LastIndexOf("-DxO_", StringComparison.OrdinalIgnoreCase);
+        var dxoSuffix = dxoIndex > 0 ? stem[dxoIndex..] : string.Empty;
+        var groupKey = dxoIndex > 0 ? stem[..dxoIndex] : stem;
+
+        return (groupKey, dxoSuffix, isGreycard, extensionChain);
+    }
+
+    private static bool IsImageExtensionChain(string extensionChain)
+    {
+        return ImageExtensions.Any(extension =>
+            extensionChain.Equals(extension, StringComparison.OrdinalIgnoreCase) ||
+            extensionChain.StartsWith($"{extension}.", StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static (Dictionary<string, string> TargetNamesBySourcePath, List<string> Collisions)
+        BuildRenameTargetFileNames(List<string> sourcePaths, string primaryPath, string baseName)
+    {
+        var parsedFiles = sourcePaths
+            .Select(path => (SourcePath: path, Parts: GetRenameFileNameParts(Path.GetFileName(path))))
+            .ToList();
+
+        var primaryParts = parsedFiles
+            .First(x => x.SourcePath.Equals(primaryPath, StringComparison.OrdinalIgnoreCase))
+            .Parts;
+
+        var primaryGroupKey = primaryParts.GroupKey;
+        var newBaseNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [primaryGroupKey] = baseName
+        };
+
+        var groupedFiles = parsedFiles
+            .GroupBy(x => x.Parts.GroupKey, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var suffix = 1;
+        foreach (var group in groupedFiles.Where(x =>
+                     !x.Key.Equals(primaryGroupKey, StringComparison.OrdinalIgnoreCase)))
+            newBaseNames[group.Key] = $"{baseName}-{suffix++:00}";
+
+        // Distinguishing suffix decisions are made per parent file so Greycard sidecars follow it.
+        var preserveDxoSuffixParentPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var preserveGreycardParentPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var keepGreycardInTitle = baseName.Contains("greycard", StringComparison.OrdinalIgnoreCase);
+
+        string TargetName((string SourcePath, (string GroupKey, string DxoSuffix, bool IsGreycard,
+            string ExtensionChain) Parts) file)
+        {
+            var targetBaseName = newBaseNames[file.Parts.GroupKey];
+            var parentPath = GetGreycardSidecarParentPath(file.SourcePath);
+            if (preserveDxoSuffixParentPaths.Contains(parentPath))
+                targetBaseName += file.Parts.DxoSuffix;
+            if (file.Parts.IsGreycard &&
+                (keepGreycardInTitle || !IsImageExtensionChain(file.Parts.ExtensionChain) ||
+                 preserveGreycardParentPaths.Contains(parentPath)))
+                targetBaseName += ".greycard";
+            return targetBaseName + file.Parts.ExtensionChain;
+        }
+
+        var initiallyDuplicateTargets = parsedFiles
+            .GroupBy(TargetName, StringComparer.OrdinalIgnoreCase)
+            .Where(x => x.Count() > 1)
+            .SelectMany(x => x)
+            .ToList();
+
+        foreach (var file in initiallyDuplicateTargets)
+        {
+            var parentPath = GetGreycardSidecarParentPath(file.SourcePath);
+            if (!string.IsNullOrEmpty(file.Parts.DxoSuffix))
+                preserveDxoSuffixParentPaths.Add(parentPath);
+            if (file.Parts.IsGreycard)
+                preserveGreycardParentPaths.Add(parentPath);
+        }
+
+        var targetNamesBySourcePath = parsedFiles.ToDictionary(x => x.SourcePath, TargetName,
+            StringComparer.OrdinalIgnoreCase);
+        var collisions = targetNamesBySourcePath.Values
+            .GroupBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .Where(x => x.Count() > 1)
+            .Select(x => x.Key)
+            .ToList();
+
+        return (targetNamesBySourcePath, collisions);
+    }
+
     [BlockingCommand]
     public async Task RenameFiles()
     {
@@ -592,7 +765,6 @@ public partial class PhotoListGroupListItem : IHasChanges, ICheckForChangesAndVa
         }
 
         var baseDirectory = primaryPhoto.PhotoFile.DirectoryName;
-
         var baseName = SlugTagTools.CreateSlug(false, title, 240);
         if (string.IsNullOrWhiteSpace(baseDirectory))
         {
@@ -604,51 +776,45 @@ public partial class PhotoListGroupListItem : IHasChanges, ICheckForChangesAndVa
 
         StatusContext.Progress($"Renaming files in {baseDirectoryInfo.FullName}...");
 
-        // Strip a trailing "-DxO_…" segment so that e.g. "Photo DxO_DeepPRIME" and "Photo"
-        // are treated as the same group during renaming.
-        static string GetGroupKey(string fileName)
+        var itemPaths = Items.Select(i => i.PhotoFile.FullName).ToList();
+
+        // Greycard sidecars that exist on disk but are not in the group still need to be renamed
+        // so they stay associated with the file they belong to.
+        var unlistedGreycardSidecars = FindUnlistedGreycardSidecars(itemPaths);
+
+        var renamePlan = BuildRenameTargetFileNames([..itemPaths, ..unlistedGreycardSidecars],
+            primaryPhoto.PhotoFile.FullName, baseName);
+
+        if (renamePlan.Collisions.Count > 0)
         {
-            var nameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
-            var dxoIndex = nameWithoutExt.LastIndexOf("-DxO_", StringComparison.OrdinalIgnoreCase);
-            return dxoIndex > 0 ? nameWithoutExt[..dxoIndex] : nameWithoutExt;
+            await StatusContext.ToastError("Rename would produce duplicate target file names. Aborting.");
+            return;
         }
 
-        // 1) Group files by filename without extension (DxO suffix stripped for grouping).
-        var grouped = Items
-            .GroupBy(i => GetGroupKey(i.PhotoFile.Name), StringComparer.OrdinalIgnoreCase)
-            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var sourcePaths = itemPaths.Concat(unlistedGreycardSidecars)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        StatusContext.Progress("Calculated filename groups.");
-
-        // 2) Assign new base names: primary group gets baseName; others get baseName-01, -02, ...
-        var primaryGroupKey = GetGroupKey(primaryPhoto.PhotoFile.Name);
-        var newBaseNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            [primaryGroupKey] = baseName
-        };
-
-        var suffix = 1;
-        foreach (var group in grouped.Where(g => !g.Key.Equals(primaryGroupKey, StringComparison.OrdinalIgnoreCase)))
-        {
-            newBaseNames[group.Key] = $"{baseName}-{suffix:00}";
-            suffix++;
-        }
-
-        StatusContext.Progress("Assigned new base names.");
-
-        // 3) Build target file paths and check for conflicts in the directory.
-        var sourcePaths = Items.Select(i => i.PhotoFile.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var targetPaths = Items
-            .Select(i =>
+        var renameActions = Items
+            .Select(i => new RenameFileAction
             {
-                var oldBase = GetGroupKey(i.PhotoFile.Name);
-                var newBase = newBaseNames[oldBase];
-                return Path.Combine(baseDirectoryInfo.FullName, newBase + i.PhotoFile.Extension);
+                Item = i,
+                OriginalPath = i.PhotoFile.FullName,
+                TargetPath = Path.Combine(baseDirectoryInfo.FullName,
+                    renamePlan.TargetNamesBySourcePath[i.PhotoFile.FullName])
             })
+            .Concat(unlistedGreycardSidecars.Select(x => new RenameFileAction
+            {
+                OriginalPath = x,
+                TargetPath = Path.Combine(baseDirectoryInfo.FullName, renamePlan.TargetNamesBySourcePath[x])
+            }))
             .ToList();
 
+        static void UpdateItemFile(RenameFileAction action, string path)
+        {
+            if (action.Item is not null) action.Item.PhotoFile = new FileInfo(path);
+        }
+
+        var targetPaths = renameActions.Select(x => x.TargetPath).ToList();
         var targetPathSet = targetPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var conflicting = baseDirectoryInfo
@@ -662,28 +828,83 @@ public partial class PhotoListGroupListItem : IHasChanges, ICheckForChangesAndVa
             return;
         }
 
-        StatusContext.Progress("No conflicts detected; performing renames...");
+        var moves = renameActions
+            .Where(x => !x.OriginalPath.Equals(x.TargetPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
-        // 4) Perform the renames.
-        foreach (var item in Items)
+        string GetUniqueTemporaryPath()
         {
-            var oldPath = item.PhotoFile.FullName;
-            var oldBase = GetGroupKey(item.PhotoFile.Name);
-            var newBase = newBaseNames[oldBase];
-            var newPath = Path.Combine(baseDirectoryInfo.FullName, newBase + item.PhotoFile.Extension);
-
-            if (oldPath.Equals(newPath, StringComparison.OrdinalIgnoreCase)) continue;
-
-            try
+            string temporaryPath;
+            do
             {
-                File.Move(oldPath, newPath);
-                item.PhotoFile = new FileInfo(newPath);
-            }
-            catch (Exception e)
+                temporaryPath = Path.Combine(baseDirectoryInfo.FullName, $".{Guid.NewGuid():N}.rename-tmp");
+            } while (File.Exists(temporaryPath) || targetPathSet.Contains(temporaryPath) ||
+                     sourcePaths.Contains(temporaryPath));
+
+            return temporaryPath;
+        }
+
+        StatusContext.Progress("No conflicts detected; staging file renames...");
+
+        try
+        {
+            foreach (var move in moves)
             {
-                await StatusContext.ToastError($"Rename failed for {item.PhotoFile.Name}: {e.Message}");
-                return;
+                move.TemporaryPath = GetUniqueTemporaryPath();
+                File.Move(move.OriginalPath, move.TemporaryPath);
+                move.IsStaged = true;
             }
+
+            StatusContext.Progress("Moving staged files to their new names...");
+
+            foreach (var move in renameActions.Where(x => x.IsStaged).ToList())
+            {
+                File.Move(move.TemporaryPath, move.TargetPath);
+                move.IsStaged = false;
+                move.IsFinalized = true;
+                UpdateItemFile(move, move.TargetPath);
+            }
+        }
+        catch (Exception e)
+        {
+            var rollbackErrors = new List<string>();
+
+            foreach (var move in renameActions.Where(x => x.IsFinalized).Reverse().ToList())
+            {
+                try
+                {
+                    File.Move(move.TargetPath, move.TemporaryPath);
+                    move.IsStaged = true;
+                    move.IsFinalized = false;
+                    UpdateItemFile(move, move.TemporaryPath);
+                }
+                catch (Exception rollbackException)
+                {
+                    rollbackErrors.Add(rollbackException.Message);
+                }
+            }
+
+            foreach (var move in renameActions.Where(x => x.IsStaged).Reverse().ToList())
+            {
+                try
+                {
+                    File.Move(move.TemporaryPath, move.OriginalPath);
+                    move.IsStaged = false;
+                    UpdateItemFile(move, move.OriginalPath);
+                }
+                catch (Exception rollbackException)
+                {
+                    rollbackErrors.Add(rollbackException.Message);
+                    if (File.Exists(move.TemporaryPath))
+                        UpdateItemFile(move, move.TemporaryPath);
+                }
+            }
+
+            var rollbackMessage = rollbackErrors.Count == 0
+                ? string.Empty
+                : $" Rollback also encountered an error: {string.Join("; ", rollbackErrors)}";
+            await StatusContext.ToastError($"Rename failed: {e.Message}.{rollbackMessage}");
+            return;
         }
 
         StatusContext.Progress("Rename complete.");

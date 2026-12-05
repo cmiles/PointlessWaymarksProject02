@@ -2106,6 +2106,5 @@ public static class UserSettingsUtilities
 
         await IntersectSettingTools.WriteCalTopoApi(toWrite.CalTopoApiKey, toWrite.FeatureIntersectionTagSettingsFile);
         await IntersectSettingTools.WriteStaticDemAddress(toWrite.DemStaticFilesAddress, toWrite.FeatureIntersectionTagSettingsFile);
-        ElevationService.StaticDemAddress = toWrite.DemStaticFilesAddress;
     }
 }

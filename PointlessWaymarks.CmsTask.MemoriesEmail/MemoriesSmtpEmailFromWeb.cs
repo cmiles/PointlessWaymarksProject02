@@ -14,6 +14,42 @@ namespace PointlessWaymarks.CmsTask.MemoriesEmail;
 
 public class MemoriesSmtpEmailFromWeb
 {
+    private static async Task<bool> PageExists(string url, NetworkCredential credentials)
+    {
+        try
+        {
+            var hasCredentials = !string.IsNullOrWhiteSpace(credentials.UserName) &&
+                                !string.IsNullOrWhiteSpace(credentials.Password);
+            using var handler = new HttpClientHandler();
+            if (hasCredentials)
+            {
+                handler.Credentials = credentials;
+                handler.PreAuthenticate = true;
+            }
+
+            using var client = new HttpClient(handler);
+            if (hasCredentials)
+                client.DefaultRequestHeaders.Authorization =
+                    new BasicAuthenticationHeaderValue(credentials.UserName, credentials.Password);
+
+            using var headRequest = new HttpRequestMessage(HttpMethod.Head, url);
+            using var headResponse = await client.SendAsync(headRequest);
+            if (headResponse.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
+            {
+                using var getRequest = new HttpRequestMessage(HttpMethod.Get, url);
+                using var getResponse = await client.SendAsync(getRequest, HttpCompletionOption.ResponseHeadersRead);
+                return getResponse.IsSuccessStatusCode;
+            }
+
+            return headResponse.IsSuccessStatusCode;
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Could not check whether Daily Photos page exists at {url}", url);
+            return false;
+        }
+    }
+
     public async Task GenerateEmail(MemoriesSmtpEmailFromWebSettings settings)
     {
         var notifier =
@@ -48,9 +84,19 @@ public class MemoriesSmtpEmailFromWeb
             allContentDoc.DocumentNode.InnerLength);
 
         //This should match the list nodes - FRAGILE, class changes will break this...
-        var items = allContentDoc.DocumentNode.SelectNodes("//div[contains(@class,'content-list-item-container')]");
-
-        if (items == null)
+        var allContentItems = allContentDoc.DocumentNode.SelectNodes("//div[contains(@class,'content-list-item-container')]");
+        
+        var items = allContentItems is null ? new List<HtmlNode>() : allContentItems.ToList();
+        
+        //Get the AllContentList from the site as a basis for finding items
+        var linkContentUrl = $"{settings.SiteUrl}/Links/LinkList.html";
+        var linkContentDoc = await allContent.LoadFromWebAsync(linkContentUrl, credentials);
+        
+        var linkItems = linkContentDoc.DocumentNode.SelectNodes("//div[contains(@class,'content-list-item-container')]");
+        
+        if(linkItems is not null) items.AddRange(linkItems);
+        
+        if (items.Count == 0)
         {
             Log.Error("No Content List Items Found from {allContentUrl}?", allContentUrl);
             await notifier.Error($"Error: No Content List Items Found from {allContentUrl}",
@@ -149,6 +195,13 @@ public class MemoriesSmtpEmailFromWeb
                 Log.Information("No Items Found on Target Date {targetDate} - Ending...", targetDateString);
                 continue;
             }
+            
+            // Probe for a Daily Photos page; the site may require the configured basic authentication.
+            var possibleDailyPhotosUrl =
+                $"{settings.SiteUrl.TrimEnd('/')}/Photos/Galleries/Daily/DailyPhotos-{targetDate:yyyy-MM-dd}.html";
+            var dailyPhotosLink = await PageExists(possibleDailyPhotosUrl, credentials)
+                ? $"<mj-text align=\"center\" font-size=\"14px\"><a href=\"{HtmlEntity.Entitize(possibleDailyPhotosUrl)}\">Daily Photos - {targetDateString}</a></mj-text>"
+                : string.Empty;
 
             yearsWithContent.Add(loopYearsBack);
 
@@ -160,6 +213,7 @@ public class MemoriesSmtpEmailFromWeb
                                                  {(string.IsNullOrWhiteSpace(siteTitle) ? "C" : $"{siteTitle} c")}ontent created {loopYearsBack}
                                                   year{(loopYearsBack > 1 ? "s" : "")} ago ({targetDateString}).
                                  				</mj-text>
+                                                {dailyPhotosLink}
                                              </mj-column>
                                          </mj-section>
                                  """);
