@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using OpenSilver;
 using PwTrackTrimmer.Models;
 using PwTrackTrimmer.Services;
@@ -23,6 +24,7 @@ namespace PwTrackTrimmer.Controls
         {
             this.InitializeComponent();
             this.Loaded += MapControl_Loaded;
+            this.Unloaded += MapControl_Unloaded;
             this.MapContainer.Loaded += MapContainer_Loaded;
             this.SizeChanged += MapControl_SizeChanged;
             this.DataContextChanged += MapControl_DataContextChanged;
@@ -30,11 +32,117 @@ namespace PwTrackTrimmer.Controls
 
             // Stop XAML routed MouseWheel bubbling to ancestor ScrollViewers
             LeafletScrollIsolationHelper.ProtectControl(this, MapContainer);
+
+            ApplyTheme();
         }
 
         private void MapControl_Loaded(object sender, RoutedEventArgs e)
         {
+            ThemeManager.Current.ThemeChanged -= ThemeManager_ThemeChanged;
+            ThemeManager.Current.ThemeChanged += ThemeManager_ThemeChanged;
+            ApplyTheme();
             InitializeMap();
+        }
+
+        private void MapControl_Unloaded(object sender, RoutedEventArgs e)
+        {
+            ThemeManager.Current.ThemeChanged -= ThemeManager_ThemeChanged;
+        }
+
+        private void ThemeManager_ThemeChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(ApplyTheme);
+        }
+
+        private void ApplyTheme()
+        {
+            bool isDark = ThemeManager.Current.IsDark;
+
+            if (MapRootGrid != null)
+            {
+                MapRootGrid.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 11, 15, 25)     // #0B0F19
+                    : Color.FromArgb(255, 248, 250, 252)); // #F8FAFC
+            }
+
+            if (MapContainer != null)
+            {
+                MapContainer.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 15, 23, 42)     // #0F172A
+                    : Color.FromArgb(255, 241, 245, 249)); // #F1F5F9
+            }
+
+            if (MapControlsBorder != null)
+            {
+                MapControlsBorder.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(204, 30, 41, 59)      // #CC1E293B
+                    : Color.FromArgb(242, 255, 255, 255)); // #F2FFFFFF
+                MapControlsBorder.BorderBrush = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 51, 65, 85)      // #334155
+                    : Color.FromArgb(255, 203, 213, 225)); // #CBD5E1
+            }
+
+            if (BtnFitBounds != null)
+            {
+                BtnFitBounds.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 2, 132, 199)     // #0284C7
+                    : Color.FromArgb(255, 224, 242, 254)); // #E0F2FE
+                BtnFitBounds.BorderBrush = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 3, 105, 161)     // #0369A1
+                    : Color.FromArgb(255, 125, 211, 252)); // #7DD3FC
+                BtnFitBounds.Foreground = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 255, 255, 255)   // #FFFFFF
+                    : Color.FromArgb(255, 3, 105, 161));   // #0369A1
+            }
+
+            UpdateTogglePointsStyle(isDark);
+
+            if (HelpHintBorder != null)
+            {
+                HelpHintBorder.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(204, 15, 23, 42)      // #CC0F172A
+                    : Color.FromArgb(242, 255, 255, 255)); // #F2FFFFFF
+                HelpHintBorder.BorderBrush = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 51, 65, 85)      // #334155
+                    : Color.FromArgb(255, 203, 213, 225)); // #CBD5E1
+            }
+
+            if (TxtHelpHint != null)
+            {
+                TxtHelpHint.Foreground = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 148, 163, 184)   // #94A3B8
+                    : Color.FromArgb(255, 51, 65, 85));    // #334155
+            }
+        }
+
+        private void UpdateTogglePointsStyle(bool isDark)
+        {
+            if (BtnTogglePoints == null) return;
+
+            if (_showWaypoints)
+            {
+                BtnTogglePoints.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 3, 105, 161)     // #0369A1
+                    : Color.FromArgb(255, 219, 234, 254)); // #DBEAFE
+                BtnTogglePoints.BorderBrush = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 56, 189, 248)    // #38BDF8
+                    : Color.FromArgb(255, 96, 165, 250));  // #60A5FA
+                BtnTogglePoints.Foreground = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 255, 255, 255)   // #FFFFFF
+                    : Color.FromArgb(255, 29, 78, 216));   // #1D4ED8
+            }
+            else
+            {
+                BtnTogglePoints.Background = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 51, 65, 85)      // #334155
+                    : Color.FromArgb(255, 241, 245, 249)); // #F1F5F9
+                BtnTogglePoints.BorderBrush = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 71, 85, 105)     // #475569
+                    : Color.FromArgb(255, 203, 213, 225)); // #CBD5E1
+                BtnTogglePoints.Foreground = new SolidColorBrush(isDark
+                    ? Color.FromArgb(255, 226, 232, 240)   // #E2E8F0
+                    : Color.FromArgb(255, 15, 23, 42));    // #0F172A
+            }
         }
 
         private void MapContainer_Loaded(object sender, RoutedEventArgs e)
@@ -821,6 +929,7 @@ namespace PwTrackTrimmer.Controls
         {
             _showWaypoints = !_showWaypoints;
             BtnTogglePoints.Content = _showWaypoints ? "Hide Waypoints" : "Show Waypoints";
+            UpdateTogglePointsStyle(ThemeManager.Current.IsDark);
             RefreshTrackOnMap(fitBounds: false);
         }
 

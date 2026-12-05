@@ -362,6 +362,13 @@ namespace PwTrackTrimmer
             }
 
             ElevationChartControlElement?.Redraw();
+
+            var tm = ThemeManager.Current;
+            if (ToolsMenuCard != null)
+            {
+                ToolsMenuCard.Background = tm.CardBackground;
+                ToolsMenuCard.BorderBrush = tm.CardBorder;
+            }
         }
 
     }

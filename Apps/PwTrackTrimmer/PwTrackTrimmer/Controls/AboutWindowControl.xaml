@@ -7,7 +7,7 @@
              mc:Ignorable="d"
              d:DesignHeight="550" d:DesignWidth="680">
 
-    <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HyperlinkBrush}" BorderThickness="1.5" CornerRadius="10"
+    <Border x:Name="WindowBorder" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HyperlinkBrush}" BorderThickness="1.5" CornerRadius="10"
             MaxWidth="680" MaxHeight="560">
         <Grid>
             <Grid.RowDefinitions>
@@ -17,7 +17,7 @@
             </Grid.RowDefinitions>
 
             <!-- Window Header -->
-            <Border Grid.Row="0" Background="{StaticResource SubtleCardBackgroundBrush}" CornerRadius="9,9,0,0" Padding="16,12" 
+            <Border x:Name="HeaderBorder" Grid.Row="0" Background="{StaticResource SubtleCardBackgroundBrush}" CornerRadius="9,9,0,0" Padding="16,12" 
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -27,10 +27,10 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="ℹ️" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="About Pointless Waymarks Track Trimmer" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtTitle" Text="About Pointless Waymarks Track Trimmer" FontWeight="Bold" FontSize="14" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
 
-                    <Button Grid.Column="1" Content="✕ Close" Command="{Binding CloseAboutWindowCommand}"
+                    <Button x:Name="BtnCloseHeader" Grid.Column="1" Content="✕ Close" Command="{Binding CloseAboutWindowCommand}"
                             Background="{StaticResource ControlBackgroundBrush}" Foreground="{StaticResource ControlForegroundBrush}"
                             BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="4"
                             Padding="10,4" FontSize="11" FontWeight="Bold" Cursor="Hand"/>
@@ -38,18 +38,18 @@
             </Border>
 
             <!-- Scrollable Content -->
-            <ScrollViewer Grid.Row="1" Background="{StaticResource AppBackgroundBrush}" Padding="18,14"
+            <ScrollViewer x:Name="ContentScrollViewer" Grid.Row="1" Background="{StaticResource AppBackgroundBrush}" Padding="18,14"
                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Orientation="Vertical">
                     <!-- Top Info Card -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,14">
+                    <Border x:Name="CardTopInfo" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,14">
                         <StackPanel Orientation="Vertical">
-                            <TextBlock Text="Pointless Waymarks Track Trimmer" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="TxtBioTitle" Text="Pointless Waymarks Track Trimmer" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,6"/>
 
-                            <TextBlock Text="A GPS track trimmer for FIT, GPX, and TCX files."
+                            <TextBlock x:Name="TxtBioDesc1" Text="A GPS track trimmer for FIT, GPX, and TCX files."
                                        FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,10"/>
 
-                            <TextBlock Text="App written and maintained by Charles Miles. A resident of the Tucson area since the late 1990s, I love getting outside to hike, run, and take photos which has resulted in a private library of thousands of gps tracks dating back to 2010. I have over two decades of experience in software development, data management, and inventory control, and I'm currently pursuing an AAS in Health Information Technology at Pima Community College to expand my skills into healthcare."
+                            <TextBlock x:Name="TxtBioDesc2" Text="App written and maintained by Charles Miles. A resident of the Tucson area since the late 1990s, I love getting outside to hike, run, and take photos which has resulted in a private library of thousands of gps tracks dating back to 2010. I have over two decades of experience in software development, data management, and inventory control, and I'm currently pursuing an AAS in Health Information Technology at Pima Community College to expand my skills into healthcare."
                                        FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,10"/>
 
                             <controls:WrapPanel Orientation="Horizontal">
@@ -61,7 +61,7 @@
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
-                                    <TextBlock Text="Personal Website: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtWebsiteLabel" Text="Personal Website: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                                     <HyperlinkButton Content="cmiles - info" NavigateUri="https://cmiles.info/" TargetName="_blank"
                                                      Click="Hyperlink_Click"
                                                      FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -69,7 +69,7 @@
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock Text="Photography: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtPhotoLabel" Text="Photography: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                                     <HyperlinkButton Content="Pointless Waymarks" NavigateUri="https://pointlesswaymarks.com/" TargetName="_blank"
                                                      Click="Hyperlink_Click"
                                                      FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -77,7 +77,7 @@
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
-                                    <TextBlock Text="LinkedIn: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtLinkedInLabel" Text="LinkedIn: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                                     <HyperlinkButton Content="Charles Miles" NavigateUri="https://www.linkedin.com/in/charlesamiles/" TargetName="_blank"
                                                      Click="Hyperlink_Click"
                                                      FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}" 
@@ -85,21 +85,21 @@
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <TextBlock Text="License: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="MIT License" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtLicenseLabel" Text="License: " FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtLicenseValue" Text="MIT License" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </controls:WrapPanel>
                         </StackPanel>
                     </Border>
 
                     <!-- Packages Section Header -->
-                    <TextBlock Text="PACKAGES &amp; TECHNOLOGIES USED" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="2,0,0,8"/>
+                    <TextBlock x:Name="TxtPackagesHeader" Text="PACKAGES &amp; TECHNOLOGIES USED" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="2,0,0,8"/>
 
                     <!-- Package 1: OpenSilver -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                    <Border x:Name="CardPkgOpenSilver" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="OpenSilver" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Open-source framework enabling XAML and C# execution via WebAssembly and HTML5."
+                            <TextBlock x:Name="TxtPkgOpenSilverTitle" Text="OpenSilver" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtPkgOpenSilverDesc" Text="Open-source framework enabling XAML and C# execution via WebAssembly and HTML5."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="opensilver.net ↗" NavigateUri="https://opensilver.net" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
@@ -107,10 +107,10 @@
                     </Border>
 
                     <!-- Package 2: Garmin FIT SDK -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                    <Border x:Name="CardPkgGarmin" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="Garmin.FIT.Sdk" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Official Garmin SDK for parsing and encoding binary Flexible and Interoperable Data Transfer (FIT) files."
+                            <TextBlock x:Name="TxtPkgGarminTitle" Text="Garmin.FIT.Sdk" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtPkgGarminDesc" Text="Official Garmin SDK for parsing and encoding binary Flexible and Interoperable Data Transfer (FIT) files."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="developer.garmin.com ↗" NavigateUri="https://developer.garmin.com/fit" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
@@ -118,10 +118,10 @@
                     </Border>
 
                     <!-- Package 3: NetTopologySuite.IO.GPX -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                    <Border x:Name="CardPkgNts" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="NetTopologySuite.IO.GPX" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Spatial topology, GPX parsing, and Douglas-Peucker geometric simplification algorithms."
+                            <TextBlock x:Name="TxtPkgNtsTitle" Text="NetTopologySuite.IO.GPX" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtPkgNtsDesc" Text="Spatial topology, GPX parsing, and Douglas-Peucker geometric simplification algorithms."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="github.com/NetTopologySuite ↗" NavigateUri="https://github.com/NetTopologySuite/NetTopologySuite.IO.GPX" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
@@ -129,10 +129,10 @@
                     </Border>
 
                     <!-- Package 4: Leaflet & OpenStreetMap -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                    <Border x:Name="CardPkgLeaflet" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="Leaflet.js &amp; OpenStreetMap" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Interactive web mapping engine providing responsive vector polylines, milestone markers, and tiles."
+                            <TextBlock x:Name="TxtPkgLeafletTitle" Text="Leaflet.js &amp; OpenStreetMap" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtPkgLeafletDesc" Text="Interactive web mapping engine providing responsive vector polylines, milestone markers, and tiles."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="leafletjs.com ↗" NavigateUri="https://leafletjs.com" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
@@ -140,10 +140,10 @@
                     </Border>
 
                     <!-- Package 5: Photino.NET -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                    <Border x:Name="CardPkgPhotino" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="Photino.NET" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Lightweight, cross-platform native desktop webview container for Windows, macOS, and Linux."
+                            <TextBlock x:Name="TxtPkgPhotinoTitle" Text="Photino.NET" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtPkgPhotinoDesc" Text="Lightweight, cross-platform native desktop webview container for Windows, macOS, and Linux."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="tryphotino.io ↗" NavigateUri="https://www.tryphotino.io" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
@@ -151,10 +151,10 @@
                     </Border>
 
                     <!-- Package 6: Viewfinderpanoramas DEM -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                    <Border x:Name="CardPkgDem" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="Viewfinderpanoramas DEM" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Digital elevation model (DEM) terrain elevation tiles curated by Jonathan de Ferranti for elevation adjustments."
+                            <TextBlock x:Name="TxtPkgDemTitle" Text="Viewfinderpanoramas DEM" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtPkgDemDesc" Text="Digital elevation model (DEM) terrain elevation tiles curated by Jonathan de Ferranti for elevation adjustments."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             <HyperlinkButton Content="viewfinderpanoramas.org ↗" NavigateUri="http://viewfinderpanoramas.org" TargetName="_blank"
                                              Click="Hyperlink_Click" FontSize="11" Foreground="{StaticResource HyperlinkBrush}" HorizontalAlignment="Left" Margin="0,6,0,0" Cursor="Hand" Padding="0"/>
@@ -162,10 +162,10 @@
                     </Border>
 
                     <!-- Application License: MIT -->
-                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                    <Border x:Name="CardAppLicense" Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
                         <StackPanel>
-                            <TextBlock Text="Application License (MIT)" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
-                            <TextBlock Text="Pointless Waymarks Track Trimmer is open-source software licensed under the MIT License. Copyright © 2026 Charles Miles."
+                            <TextBlock x:Name="TxtAppLicenseTitle" Text="Application License (MIT)" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextHeadingBrush}" Margin="0,0,0,3"/>
+                            <TextBlock x:Name="TxtAppLicenseDesc" Text="Pointless Waymarks Track Trimmer is open-source software licensed under the MIT License. Copyright © 2026 Charles Miles."
                                        FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
@@ -173,15 +173,15 @@
             </ScrollViewer>
 
             <!-- Window Footer -->
-            <Border Grid.Row="2" Background="{StaticResource SubtleCardBackgroundBrush}" CornerRadius="0,0,9,9" Padding="14,10" 
+            <Border x:Name="FooterBorder" Grid.Row="2" Background="{StaticResource SubtleCardBackgroundBrush}" CornerRadius="0,0,9,9" Padding="14,10" 
                     BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Pointless Waymarks Project • MIT License" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Content="Close" Command="{Binding CloseAboutWindowCommand}"
+                    <TextBlock x:Name="TxtFooterText" Grid.Column="0" Text="Pointless Waymarks Project • MIT License" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnCloseFooter" Grid.Column="1" Content="Close" Command="{Binding CloseAboutWindowCommand}"
                             Background="{StaticResource ControlBackgroundBrush}" Foreground="{StaticResource ControlForegroundBrush}"
                             BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="4"
                             Padding="14,5" FontSize="11" FontWeight="SemiBold" Cursor="Hand"/>

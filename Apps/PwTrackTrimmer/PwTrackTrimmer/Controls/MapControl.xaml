@@ -6,28 +6,28 @@
              mc:Ignorable="d"
              d:DesignHeight="500" d:DesignWidth="800">
 
-    <Grid Background="#0B0F19">
+    <Grid x:Name="MapRootGrid" Background="{StaticResource AppBackgroundBrush}">
         <!-- Leaflet Map Container -->
-        <Border x:Name="MapContainer" Background="#0F172A" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        <Border x:Name="MapContainer" Background="{StaticResource SubtleCardBackgroundBrush}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
         <!-- Floating Map Controls Overlay (Layer Switcher, Zoom, Center) -->
-        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" 
-                Background="#CC1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="6">
+        <Border x:Name="MapControlsBorder" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" 
+                Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="6">
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="BtnFitBounds" Content="Fit Track" Click="BtnFitBounds_Click" 
-                        Background="#0284C7" Foreground="#FFFFFF" BorderThickness="0" Padding="10,4" Margin="2"
+                        Background="#E0F2FE" Foreground="#0369A1" BorderBrush="#7DD3FC" BorderThickness="1" CornerRadius="4" Padding="10,4" Margin="2"
                         FontWeight="SemiBold" Cursor="Hand"/>
                 <Button x:Name="BtnTogglePoints" Content="Toggle Waypoints" Click="BtnTogglePoints_Click" 
-                        Background="#334155" Foreground="#E2E8F0" BorderThickness="0" Padding="10,4" Margin="2"
+                        Background="{StaticResource SubtleCardBackgroundBrush}" Foreground="{StaticResource ControlForegroundBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,4" Margin="2"
                         FontWeight="SemiBold" Cursor="Hand"/>
             </StackPanel>
         </Border>
 
         <!-- Help hint overlay -->
-        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14"
-                Background="#CC0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="6" Padding="8,4">
-            <TextBlock Text="💡 Click a point to select · Drag waypoint handles to move · Del key or right panel to delete" 
-                       FontSize="11" Foreground="#94A3B8"/>
+        <Border x:Name="HelpHintBorder" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14"
+                Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,4">
+            <TextBlock x:Name="TxtHelpHint" Text="💡 Click a point to select · Drag waypoint handles to move · Del key or right panel to delete" 
+                       FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
         </Border>
     </Grid>
 </UserControl>

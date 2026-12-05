@@ -154,7 +154,7 @@
         <!-- FLOATING IN-APP TOOLS & ACTIONS DROPDOWN MENU CARD -->
         <Grid Visibility="{Binding ToolsMenuVisibility}" Canvas.ZIndex="601">
             <Border x:Name="ToolsMenuCard" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,46,0,0"
-                    Background="#0F172A" BorderBrush="#334155" BorderThickness="1.5"
+                    Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1.5"
                     CornerRadius="8" Padding="12" Width="330" MaxWidth="350">
                 <StackPanel>
                     <!-- Header -->
@@ -167,15 +167,15 @@
                             <TextBlock Text="☰ TOOLS &amp; ACTIONS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Button Grid.Column="1" Content="✕" Command="{Binding CloseToolsMenuCommand}"
-                                Background="#1E293B" Foreground="#94A3B8" BorderThickness="0" CornerRadius="4"
+                                Background="{StaticResource SubtleCardBackgroundBrush}" Foreground="{StaticResource TextMutedBrush}" BorderThickness="0" CornerRadius="4"
                                 Width="22" Height="22" Padding="0" FontSize="11" FontWeight="Bold" Cursor="Hand"/>
                     </Grid>
 
-                    <Border Height="1" Background="#1E293B" Margin="0,0,0,8"/>
+                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,8"/>
 
                     <!-- 1. Reverse Track -->
                     <Button Command="{Binding ReverseTrackCommand}" Click="MenuItem_Click"
-                            Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
+                            Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6"
                             Padding="10,8" Margin="0,0,0,6" HorizontalContentAlignment="Stretch" Cursor="Hand"
                             ToolTipService.ToolTip="Reverse entire route direction with timestamps running earlier to later">
                         <Grid>
@@ -185,15 +185,15 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="🔄" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Reverse Track" FontSize="11" FontWeight="SemiBold"/>
-                                <TextBlock Text="Invert direction with chronological timestamps" FontSize="10" Foreground="#64748B"/>
+                                <TextBlock Text="Reverse Track" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Invert direction with chronological timestamps" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                         </Grid>
                     </Button>
 
                     <!-- 2. Add End to Start -->
                     <Button Command="{Binding AddEndToStartCommand}" Click="MenuItem_Click"
-                            Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
+                            Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6"
                             Padding="10,8" Margin="0,0,0,6" HorizontalContentAlignment="Stretch" Cursor="Hand"
                             ToolTipService.ToolTip="Add reversed route to end, creating an out-and-back trail with chronological timestamps">
                         <Grid>
@@ -203,14 +203,14 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="🔁" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Add End to Start" FontSize="11" FontWeight="SemiBold"/>
-                                <TextBlock Text="Out-and-back trail with forward timestamps" FontSize="10" Foreground="#64748B"/>
+                                <TextBlock Text="Add End to Start" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Out-and-back trail with forward timestamps" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                         </Grid>
                     </Button>
 
                     <!-- 3. Standardize Pace -->
-                    <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
+                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6"
                             Padding="10,6" Margin="0,0,0,6">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -220,17 +220,17 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="⏱" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Standardize Pace" FontSize="11" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                <TextBlock Text="Pace timestamps from distance" FontSize="10" Foreground="#64748B"/>
+                                <TextBlock Text="Standardize Pace" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Pace timestamps from distance" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Background="#090E17" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="5,2" Margin="0,0,6,0">
+                                <Border Background="{StaticResource ControlBackgroundBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="5,2" Margin="0,0,6,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBox Text="{Binding StandardizePaceMphText, Mode=TwoWay}"
-                                                 CaretBrush="#38BDF8"
-                                                 Width="36" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" Background="Transparent" BorderThickness="0"
+                                                 CaretBrush="{StaticResource HyperlinkBrush}"
+                                                 Width="36" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource ControlForegroundBrush}" Background="Transparent" BorderThickness="0"
                                                  TextAlignment="Center" VerticalAlignment="Center" Padding="0"/>
-                                        <TextBlock Text="mph" FontSize="10" Foreground="#94A3B8" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                        <TextBlock Text="mph" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0,0,0"/>
                                     </StackPanel>
                                 </Border>
                                 <Button Content="Apply" Command="{Binding StandardizePaceCommand}" Click="MenuItem_Click"
@@ -241,7 +241,7 @@
                     </Border>
 
                     <!-- 4. Simplify Track -->
-                    <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
+                    <Border Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6"
                             Padding="10,6" Margin="0,0,0,6">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -251,18 +251,18 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="✨" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Simplify Track" FontSize="11" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                <TextBlock Text="Douglas-Peucker reduction" FontSize="10" Foreground="#64748B"/>
+                                <TextBlock Text="Simplify Track" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Douglas-Peucker reduction" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Background="#090E17" BorderBrush="#475569" BorderThickness="1" CornerRadius="4" Padding="5,2" Margin="0,0,6,0">
+                                <Border Background="{StaticResource ControlBackgroundBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="5,2" Margin="0,0,6,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="Tol:" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                                        <TextBlock Text="Tol:" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,2,0"/>
                                         <TextBox Text="{Binding SimplifyToleranceText, Mode=TwoWay}"
-                                                 CaretBrush="#38BDF8"
-                                                 Width="36" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" Background="Transparent" BorderThickness="0"
+                                                 CaretBrush="{StaticResource HyperlinkBrush}"
+                                                 Width="36" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource ControlForegroundBrush}" Background="Transparent" BorderThickness="0"
                                                  TextAlignment="Center" VerticalAlignment="Center" Padding="0"/>
-                                        <TextBlock Text="ft" FontSize="10" Foreground="#94A3B8" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                        <TextBlock Text="ft" FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0,0,0"/>
                                     </StackPanel>
                                 </Border>
                                 <Button Content="Apply" Command="{Binding SimplifyTrackCommand}" Click="MenuItem_Click"
@@ -274,7 +274,7 @@
 
                     <!-- 5. Adjust Elevation from DEM -->
                     <Button Command="{Binding AdjustElevationsFromDemCommand}" Click="MenuItem_Click"
-                            Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
+                            Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource SubtleCardBorderBrush}" BorderThickness="1" CornerRadius="6"
                             Padding="10,8" Margin="0,0,0,6" HorizontalContentAlignment="Stretch" Cursor="Hand"
                             ToolTipService.ToolTip="Retrieve and update point elevations from Viewfinderpanoramas DEM tiles">
                         <Grid>
@@ -284,17 +284,17 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="🏔" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Adjust Elevation (DEM)" FontSize="11" FontWeight="SemiBold"/>
-                                <TextBlock Text="Fetch elevations from DEM raster tiles" FontSize="10" Foreground="#64748B"/>
+                                <TextBlock Text="Adjust Elevation (DEM)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextHeadingBrush}"/>
+                                <TextBlock Text="Fetch elevations from DEM raster tiles" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
                         </Grid>
                     </Button>
 
-                    <Border Height="1" Background="#1E293B" Margin="0,0,0,6"/>
+                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,0,0,6"/>
 
                     <!-- 6. Activity Log -->
                     <Button Command="{Binding ToggleLogWindowCommand}" Click="MenuItem_Click"
-                            Background="#1E293B" BorderBrush="#0284C7" BorderThickness="1" CornerRadius="6"
+                            Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource HyperlinkBrush}" BorderThickness="1" CornerRadius="6"
                             Padding="10,8" HorizontalContentAlignment="Stretch" Cursor="Hand"
                             ToolTipService.ToolTip="View execution logs and application diagnostics">
                         <Grid>
@@ -305,10 +305,10 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="📋" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Activity Log" FontSize="11" FontWeight="SemiBold" Foreground="#38BDF8"/>
-                                <TextBlock Text="View logs and diagnostics" FontSize="10" Foreground="#64748B"/>
+                                <TextBlock Text="Activity Log" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource HyperlinkBrush}"/>
+                                <TextBlock Text="View logs and diagnostics" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                             </StackPanel>
-                            <Border Grid.Column="2" Background="#0284C7" CornerRadius="8" Padding="6,2" VerticalAlignment="Center">
+                            <Border Grid.Column="2" Background="{StaticResource HyperlinkBrush}" CornerRadius="8" Padding="6,2" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Logs.Messages.Count, FallbackValue='0'}" FontSize="10" FontWeight="Bold" Foreground="White"/>
                             </Border>
                         </Grid>
@@ -316,9 +316,9 @@
 
                     <!-- 7. Check for Updates (Hidden in Dialog Mode) -->
                     <StackPanel Visibility="{Binding StandaloneVisibility}">
-                        <Border Height="1" Background="#1E293B" Margin="0,6,0,6"/>
+                        <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,6,0,6"/>
                         <Button Command="{Binding CheckForUpdatesManualCommand}" Click="MenuItem_Click"
-                                Background="#1E293B" BorderBrush="#059669" BorderThickness="1" CornerRadius="6"
+                                Background="{StaticResource SubtleCardBackgroundBrush}" BorderBrush="{StaticResource EmeraldAccentBrush}" BorderThickness="1" CornerRadius="6"
                                 Padding="10,8" HorizontalContentAlignment="Stretch" Cursor="Hand"
                                 ToolTipService.ToolTip="Check online catalog for software updates">
                             <Grid>
@@ -328,8 +328,8 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="🚀" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Check for Updates" FontSize="11" FontWeight="SemiBold" Foreground="#34D399"/>
-                                    <TextBlock Text="Scan online catalog for newer releases" FontSize="10" Foreground="#64748B"/>
+                                    <TextBlock Text="Check for Updates" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource EmeraldAccentBrush}"/>
+                                    <TextBlock Text="Scan online catalog for newer releases" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -340,21 +340,21 @@
 
         <!-- FLOATING IN-APP ACTIVITY LOG WINDOW OVERLAY -->
         <Grid Visibility="{Binding LogWindowVisibility}" 
-              Background="#99090D16" Canvas.ZIndex="700">
+              Background="#80000000" Canvas.ZIndex="700">
             <controls:ActivityLogWindowControl MaxWidth="740" MaxHeight="480" Margin="12"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Grid>
 
         <!-- FLOATING IN-APP ABOUT WINDOW OVERLAY -->
         <Grid Visibility="{Binding AboutWindowVisibility}" 
-              Background="#99090D16" Canvas.ZIndex="550">
+              Background="#80000000" Canvas.ZIndex="550">
             <controls:AboutWindowControl MaxWidth="680" MaxHeight="520" Margin="12"
                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Grid>
 
         <!-- FLOATING IN-APP UPDATE WINDOW OVERLAY -->
         <Grid x:Name="UpdateWindowOverlayGrid" Visibility="{Binding UpdateWindowVisibility}" 
-              Background="#99090D16" Canvas.ZIndex="850">
+              Background="#80000000" Canvas.ZIndex="850">
             <controls:AppUpdateWindowControl x:Name="UpdateWindowControlElement" MaxWidth="600" MaxHeight="480" Margin="12"
                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Grid>
