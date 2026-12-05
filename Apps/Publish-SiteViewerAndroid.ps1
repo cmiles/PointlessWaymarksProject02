@@ -69,7 +69,7 @@ Write-Host "Publishing PointlessWaymarks.SiteViewer MAUI Android app..." -Foregr
 $publishArgs = @(
     "publish",
     $projectPath,
-    "-f", "net10.0-android",
+    "-f", "net11.0-android",
     "-c", "Release",
     "-p:AndroidPackageFormat=apk",
     "-p:AndroidKeyStore=true",

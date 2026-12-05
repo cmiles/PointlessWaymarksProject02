@@ -73,7 +73,7 @@ Write-Host "Publishing PointedHorizons MAUI Android app..." -ForegroundColor Cya
 $publishArgs = @(
     "publish",
     $projectPath,
-    "-f", "net10.0-android",
+    "-f", "net11.0-android",
     "-c", "Release",
     "-p:AndroidPackageFormat=apk",
     "-p:AndroidKeyStore=true",

@@ -1,4 +1,4 @@
-# Publish for sideloading - apk will end up in \bin\Release\net10.0-android\publish
+# Publish for sideloading - apk will end up in \bin\Release\net11.0-android\publish
 # Currently using the signed version personally
 
 # Generate the datestamp and set destination
@@ -15,7 +15,7 @@ Set-Content -Path "$rawDir\PublishVersion--$dateStamp.txt" -Value $dateStamp
 
 # Run the publish command
 Write-Host "Publishing PointlessWaymarks.SiteViewer MAUI Android app ($dateStamp)..." -ForegroundColor Cyan
-dotnet publish -f net10.0-android -c Release -p:AndroidPackageFormat=apk -p:ApplicationDisplayVersion=$dateStamp -p:InformationalVersion=$dateStamp
+dotnet publish -f net11.0-android -c Release -p:AndroidPackageFormat=apk -p:ApplicationDisplayVersion=$dateStamp -p:InformationalVersion=$dateStamp
 
 if ($LASTEXITCODE -ne 0) { 
     throw ("Publish failed with exit code: " + $LASTEXITCODE) 
@@ -28,7 +28,7 @@ if (-not (Test-Path $outputFolder)) {
 
 # Find and copy the signed APK
 $found = $false
-Get-ChildItem -Path "bin\Release\net10.0-android" -Filter "*-Signed.apk" -Recurse | ForEach-Object {
+Get-ChildItem -Path "bin\Release\net11.0-android" -Filter "*-Signed.apk" -Recurse | ForEach-Object {
     $newName = "$($_.BaseName)--$dateStamp$($_.Extension)"
     Copy-Item $_.FullName -Destination (Join-Path $outputFolder $newName) -Force
     Write-Host "Copied: $newName -> $outputFolder" -ForegroundColor Green
@@ -36,5 +36,5 @@ Get-ChildItem -Path "bin\Release\net10.0-android" -Filter "*-Signed.apk" -Recurs
 }
 
 if (-not $found) {
-    Write-Host "Warning: No *-Signed.apk found in bin\Release\net10.0-android" -ForegroundColor Yellow
+    Write-Host "Warning: No *-Signed.apk found in bin\Release\net11.0-android" -ForegroundColor Yellow
 }
